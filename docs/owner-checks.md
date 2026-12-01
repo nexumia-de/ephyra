@@ -38,7 +38,9 @@ prints all thread stacks before a timeout.
 
 - [ ] If the test times out again, read "Captured log call" and the
   thread stacks of that run: a `call` without its `answer` names the
-  request that was lost. Open a new issue with both.
+  request that was lost. Open a new issue with both. (phone
+  2026-12-01: nothing to test on the phone – this waits for a CI run
+  that times out)
 
 ## Server certificate from a private CA (issue 6)
 
@@ -46,7 +48,7 @@ Decided: the CA goes into the phone's trust store
 ([decision](decisions/private-ca-system-trust.md)). Not checked on a
 device.
 
-- [ ] On the phone: copy the CA as `/usr/local/share/ca-certificates/<name>.crt`,
+- [ ] (owner only: root and the owner's CA and server) On the phone: copy the CA as `/usr/local/share/ca-certificates/<name>.crt`,
   run `sudo update-ca-certificates`, then set up Ephyra against a server
   signed by that CA; setup must pass without a TLS error.
 - [ ] If it fails, note the error in the decision record and reopen
@@ -59,7 +61,8 @@ Covered in the cloud by `tests/test_connection.py` and
 certificates made by openssl ([connection](connection.md)). Only the
 phone and the owner's server can show the rest.
 
-- [ ] Setup with the remote URL, the `.p12` client certificate and the
+- [ ] (owner only, whole section: the owner's server, certificate and
+  home Wi-Fi) Setup with the remote URL, the `.p12` client certificate and the
   local address; sign in.
 - [ ] "Add Current Wi-Fi" shows the home SSID (NetworkManager through
   `--system-talk-name` from the Flatpak).
@@ -80,11 +83,19 @@ cloud on x86_64 only; nothing below has run on the phone.
 
 - [ ] Play an H.264, an HEVC and an AV1 file with quality *Original*;
   note which play and which fail ("Convert on the Server" appears).
-- [ ] Run `EPHYRA_DEBUG=1 GST_DEBUG=2 flatpak run de.nexumia.Ephyra`:
+  (phone 2026-12-01: H.264 1080p from the public Jellyfin demo plays as
+  direct play; HEVC and AV1 not testable – the demo server has none,
+  [playback](playback.md))
+- [x] Run `EPHYRA_DEBUG=1 GST_DEBUG=2 flatpak run de.nexumia.Ephyra`:
   which decoder is used (hardware v4l2 or software `avdec_*`).
+  (phone 2026-12-01: software – the sandbox has only `avdec_*`, `dav1d`
+  and `aom`, no `/dev/video*`, VA-API fails)
 - [ ] CPU (`top`) and battery drain for 10 min of a 1080p movie, direct
-  play and converted on the server.
+  play and converted on the server. (phone 2026-12-01: not testable by an
+  agent – ≈ 27 MB per 12 s on mobile data; the first 12 s of direct play
+  took 0.93 core)
 - [ ] Throughput of the local media proxy for a high-bitrate file
-  (stutter?).
+  (stutter?). (phone 2026-12-01: not testable – needs a high-bitrate file
+  and a long run; the demo's highest is 6.9 Mbit/s)
 - [ ] Set `quality_home` and `quality_away` in `ephyra/settings.py`
   from the results and record the numbers in [playback](playback.md).

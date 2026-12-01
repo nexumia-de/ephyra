@@ -314,11 +314,36 @@ TrueHD 7.1 costs much battery ([owner checks](owner-checks.md)).
 - Screenshots of "Converting on the server…" at 360×720 and 1000×700,
   and of the sheet with a marked PGS subtitle.
 
+# Verified (2026-12-01, phone, nightly Flatpak, public demo server)
+
+An agent ran `de.nexumia.Ephyra.Devel` 0.4.0~dev.20261130.53b5901 in a
+hidden headless `cage` at 360×720 with empty data directories, the
+in-memory keyring and no audio socket, signed in to the public
+`demo.jellyfin.org/stable` (Jellyfin 12.4.0, user `demo`) on mobile
+data, with *Away* set to *Original*:
+
+- "Caminandes: Gran Dillama" (H.264 1080p in MP4, 6.9 Mbit/s) played
+  as `DirectPlay` (the server allowed direct play, stream and
+  transcoding); the picture showed after a few seconds.
+- The runtime's decoders in the Flatpak sandbox are software only:
+  `avdec_h264`, `avdec_h265`, `avdec_vp9`/`vp9dec`, `dav1ddec` and
+  `av1dec` (aom). The sandbox has no `/dev/video*` (the manifest gives
+  `devices=dri` only) and VA-API fails to initialise
+  (`vaInitialize: unknown libva error`), so H.264 runs through
+  `avdec_h264`; there is no v4l2 hardware decoding.
+- CPU of the whole process in the first 12 s (buffering and decoding):
+  0.93 core, main thread 0.26 core. The phone received ≈ 27 MB in those
+  12 s, so playback was stopped there; a 10-minute run does not fit an
+  agent's data budget.
+- The demo server has no HEVC or AV1 files (12 × H.264 480p,
+  4 × H.264 1080p, 1 × MPEG-4 Part 2), so those stay to check with the
+  owner's library.
+
 # Open, on the phone
 
-- Which codecs the GNOME 51 runtime's GStreamer decodes on the phone,
-  and whether H.264/HEVC are hardware-decoded; this decides the right
-  default for *Original*. Issue in milestone M1.
+
+- Whether HEVC and AV1 files play at *Original* (the decoders are
+  there, in software); this decides the right default for *Original*.
 - Battery and CPU while playing a 1080p file.
 
 [^jf-mediainfo]: Jellyfin server, MediaInfoController
