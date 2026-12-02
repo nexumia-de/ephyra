@@ -44,12 +44,36 @@ def _undo_toast(window, removals, title, add_toast=None):
     (add_toast or window.toasts.add_toast)(toast)
 
 
+def follow(downloads, widget, update):
+    """Call update() now, and whenever the downloads change while
+    `widget` is on screen (again when it comes back). A handler kept
+    until "destroy" would keep a closed page alive: the long-lived
+    Downloads holds it, so GTK never destroys it."""
+    handler = 0
+
+    def mapped(*_):
+        nonlocal handler
+        if not handler:
+            handler = downloads.connect("changed", lambda *_: update())
+        update()
+
+    def unmapped(*_):
+        nonlocal handler
+        if handler:
+            downloads.disconnect(handler)
+            handler = 0
+
+    widget.connect("map", mapped)
+    widget.connect("unmap", unmapped)
+    update()
+
+
 def retry(window, item_id):
-    """Run a paused or failed download again."""
+    """Run a paused or failed download again, with its subtitles and
+    images."""
     downloads = window.offline.downloads
-    job = downloads.media_jobs().get(item_id)
-    if job is not None:
-        downloads.downloader.resume(job.id)
+    for job_id in downloads.job_ids(item_id):
+        downloads.downloader.resume(job_id)
 
 
 def status(window, item_id, jobs=None):

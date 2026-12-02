@@ -64,9 +64,7 @@ def build(window, dialog):
     def show_used(*_):
         used.set_subtitle(text.size(offline.downloads.used()))
 
-    handler = offline.downloads.connect("changed", show_used)
-    page.connect("destroy", lambda *_: offline.downloads.disconnect(handler))
-    show_used()
+    download_actions.follow(offline.downloads, used, show_used)
     storage.add(used)
     storage.add(_combo("Space Limit", LIMITS, account.download_limit,
                        set_account("download_limit")))

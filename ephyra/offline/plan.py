@@ -79,7 +79,7 @@ def is_converted(job):
     return kind == MEDIA and bool(detail) and detail[0] in quality.PRESETS
 
 
-def files(item, preset, segments=None):
+def files(item, preset):
     """The jobs for `item` (a full BaseItemDto with MediaSources) at
     quality `preset`: [(job id, target, size, estimate, resumable, kind)].
     Text subtitles as SRT, the item's images, and for an episode its

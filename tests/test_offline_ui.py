@@ -180,6 +180,21 @@ def test_series_page_has_the_smart_downloads_switch(app, demo, monkeypatch):
     window, conn = window_for(app, demo, monkeypatch)
     run_until(lambda: conn.state == REMOTE)
     run_until(lambda: window.main is not None and window.main.views)
+    # What the page connects to the downloads goes with the page.
+    downloads, live = window.offline.downloads, set()
+    connect, disconnect = downloads.connect, downloads.disconnect
+
+    def counted_connect(*args):
+        handler = connect(*args)
+        live.add(handler)
+        return handler
+
+    def counted_disconnect(handler):
+        live.discard(handler)
+        disconnect(handler)
+    monkeypatch.setattr(downloads, "connect", counted_connect, raising=False)
+    monkeypatch.setattr(downloads, "disconnect", counted_disconnect, raising=False)
+    before = set(live)
     series = demo.items["3005f49a4acf9e2325113a48321293a9"]
     window.show_item(series)
     page = window.nav.get_visible_page()
@@ -189,6 +204,9 @@ def test_series_page_has_the_smart_downloads_switch(app, demo, monkeypatch):
     assert "Keep the next 3 episodes" in switch.get_subtitle()
     switch.set_active(True)
     assert window.offline.smart.series(series["Id"])["smart"]
+    run_until(lambda: live != before)
+    window.nav.pop()
+    run_until(lambda: live == before)
     window.destroy()
 
 

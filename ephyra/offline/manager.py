@@ -158,6 +158,13 @@ class Downloads(GObject.Object):
         total = job.size or job.total or job.estimate
         return min(job.done / total, 1.0) if total and job.done else None
 
+    def job_ids(self, item_id):
+        """The queued jobs of an item's download, its images included."""
+        record = self.index.get(item_id)
+        targets = set(record.files) if record is not None else set()
+        return [job.id for job in self.downloader.jobs()
+                if job.target in targets or plan.parse(job.id)[1] == item_id]
+
     def problem(self, item_id, jobs=None):
         """The text of a failed download, or ""."""
         job = (jobs if jobs is not None else self.media_jobs()).get(item_id)
@@ -313,6 +320,7 @@ class Downloads(GObject.Object):
             if plan.is_converted(job.id):
                 self._stop_encoding(job.id)
         self.downloader.cancel_all()
+        self.index.forget_damage()
         removals = [self.remove(item_id, by_user=False)
                     for item_id in list(self.index.records)]
         return [r for r in removals if r is not None]

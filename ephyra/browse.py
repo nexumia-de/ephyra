@@ -240,8 +240,10 @@ class HomeView(Gtk.Stack):
         self._requests += 1
         request = self._requests
         log.debug("home: request %d for %d libraries", request, len(views))
-        if self.window.offline.offline:
-            # Nothing to ask: what is on the phone.
+        offline = self.window.offline
+        if offline.offline and offline.downloads.has_downloads():
+            # Nothing to ask: what is on the phone. Without downloads the
+            # request fails and the error page offers to try again.
             self._on_loaded([], None, request)
             return
 

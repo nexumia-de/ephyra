@@ -6,7 +6,6 @@ result (docs/downloads.md). Used from the main loop only. No GTK."""
 import json
 import logging
 import os
-import shutil
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 
@@ -68,6 +67,9 @@ class Index:
         self.parents = {}        # series and season items by id
         self.series = {}         # series id -> {"smart", "count", "skip"}
         self._items = {}
+        # An index that could not be read is kept as index.bad; while it
+        # is there, the files on disk are not orphans (forget_orphans).
+        self.bad_path = self.root / "index.bad"
         self._load()
 
     # --- file -------------------------------------------------------------
@@ -75,10 +77,16 @@ class Index:
     def _load(self):
         try:
             data = json.loads(self.json_path.read_text(encoding="utf-8"))
+            if not isinstance(data, dict):
+                raise ValueError("not an object")
         except FileNotFoundError:
             return
-        except (OSError, ValueError):
-            self.json_path.replace(self.json_path.with_name("index.bad"))
+        except (OSError, ValueError) as e:
+            log.warning("index not readable, downloads kept on disk: %s", e)
+            try:
+                self.json_path.replace(self.bad_path)
+            except OSError:
+                pass
             return
         known = {f.name for f in fields(Record)}
         for raw in data.get("records", []):
@@ -245,6 +253,11 @@ class Index:
                 except OSError:
                     pass
 
+    def forget_damage(self):
+        """The user removed all downloads: what a lost index left behind
+        may go at the next start."""
+        self.bad_path.unlink(missing_ok=True)
+
     def delete(self, record):
         """Delete what only `record` used, with its metadata. An item
         downloaded again before the removal was final keeps its metadata."""
@@ -255,7 +268,10 @@ class Index:
 
     def forget_orphans(self):
         """Delete what no record names: a removal the app was closed in
-        the middle of, a download whose record was never written."""
+        the middle of, a download whose record was never written. Not
+        after the index was lost: then every file would look orphaned."""
+        if self.bad_path.exists():
+            return
         known = {rel for r in self.records.values() for rel in r.files}
         known |= {plan.item_dir(r.id) + "/" + ITEM_JSON for r in self.records.values()}
         for top in ("items", "images"):
@@ -271,11 +287,3 @@ class Index:
                 if rel not in known and stem not in known:
                     path.unlink(missing_ok=True)
         self._prune_folders()
-
-    def wipe(self):
-        """Remove every download of this server."""
-        self.records.clear()
-        self._items.clear()
-        for top in ("items", "images"):
-            shutil.rmtree(self.root / top, ignore_errors=True)
-        self.save()

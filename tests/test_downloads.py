@@ -221,6 +221,39 @@ def test_watching_offline_is_sent_when_the_route_is_back(offline, demo):
     assert len(downloads.outbox) == 0
 
 
+def test_watching_a_watched_episode_again_offline_keeps_it_watched(offline, demo):
+    downloads = offline.downloads
+    downloads.add(item(demo, EPISODE))
+    wait_ready(offline, EPISODE)
+    conn = offline.conn
+    conn.state = OFFLINE
+    offline.watching.stopped(EPISODE, 1200, 2580)
+    shown = offline.index.item(EPISODE)["UserData"]
+    assert shown["Played"] is True and shown["PlaybackPositionTicks"] == 12_000_000_000
+    # A page loaded before the outbox was sent does not undo it.
+    conn.state = LOCAL
+    offline.watching.learn([{"Id": EPISODE,
+                             "UserData": {"Played": False, "PlaybackPositionTicks": 0}}])
+    assert offline.index.item(EPISODE)["UserData"]["PlaybackPositionTicks"] == 12_000_000_000
+    done = []
+    offline.watching.send(lambda: done.append(True))
+    run_until(lambda: done)
+    posted = [p for kind, i, p in demo.user_data_calls if kind == "POST UserData" and i == EPISODE]
+    assert posted and "Played" not in posted[-1]
+    assert demo.items[EPISODE]["UserData"]["Played"] is True
+
+
+def test_try_again_runs_every_file_of_the_download(offline, demo):
+    downloads = offline.downloads
+    downloads.downloader.set_allowed(False)
+    downloads.add(item(demo, MOVIE))
+    run_until(lambda: offline.index.get(MOVIE) is not None)
+    record = offline.index.get(MOVIE)
+    assert len(record.files) > 1
+    assert {j.target for j in downloads.downloader.jobs()
+            if j.id in downloads.job_ids(MOVIE)} == set(record.files)
+
+
 def test_smart_downloads_keep_the_next_episodes_and_delete_the_watched_ones(offline, demo):
     smart = offline.smart
     # Seen up to episode 3 on the server: the next three are wanted.

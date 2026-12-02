@@ -9,14 +9,6 @@ from ephyra.offline import manager, smart
 NOT_OFFLINE = "Not available offline"
 
 
-def _follow(window, widget, update):
-    """Call update() whenever the downloads change, until `widget` goes."""
-    downloads = window.offline.downloads
-    handler = downloads.connect("changed", lambda *_: update())
-    widget.connect("destroy", lambda *_: downloads.disconnect(handler))
-    update()
-
-
 def item_button(window, item):
     """Download, progress with Cancel, Downloaded with Remove, or Retry:
     a pill of its own, below the play buttons."""
@@ -60,7 +52,7 @@ def item_button(window, item):
             offline.downloads.cancel(item_id)
 
     button.connect("clicked", clicked)
-    _follow(window, button, update)
+    download_actions.follow(window.offline.downloads, button, update)
     return button
 
 
@@ -96,7 +88,7 @@ def season_button(window, episodes):
                 offline.downloads.add(episode)
 
     button.connect("clicked", clicked)
-    _follow(window, button, update)
+    download_actions.follow(window.offline.downloads, button, update)
     return button
 
 
@@ -138,7 +130,7 @@ def smart_group(window, series):
         else:
             spin.set_sensitive(switch.get_active())
 
-    _follow(window, group, update)
+    download_actions.follow(window.offline.downloads, group, update)
     return group
 
 

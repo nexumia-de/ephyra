@@ -179,9 +179,10 @@ class Jellyfin:
 
     def set_position(self, item_id, ticks, date):
         """The resume position, as watched at `date`
-        (ItemsController.UpdateItemUserData)."""
+        (ItemsController.UpdateItemUserData). `Played` stays as it is,
+        as when the server counts a stopped playback itself."""
         return self.post(f"/UserItems/{quote(item_id)}/UserData",
-                         {"PlaybackPositionTicks": ticks, "Played": False,
+                         {"PlaybackPositionTicks": ticks,
                           "LastPlayedDate": date}, userId=self.user_id)
 
     def episodes_from(self, series_id, start_item_id=None, limit=None):

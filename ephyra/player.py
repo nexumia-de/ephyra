@@ -855,10 +855,9 @@ class PlayerPage(Adw.NavigationPage):
         if failed:
             return
         watching = self.offline.watching
-        played, ticks = watching.progress(stream.item_id, position,
-                                          stream.duration, self.finished)
+        played, ticks = watching.stopped(stream.item_id, position,
+                                         stream.duration, self.finished)
         if not watching.online:
-            watching.defer(stream.item_id, played, ticks)
             return
 
         def done(result, error):

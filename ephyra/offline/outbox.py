@@ -38,9 +38,8 @@ def parse_date(text):
     text = text.replace("Z", "+00:00")
     if "." in text:
         head, _, rest = text.partition(".")
-        digits = "".join(c for c in rest if c.isdigit())[:6]
-        tail = rest[len([c for c in rest if c.isdigit()]):]
-        text = f"{head}.{digits.ljust(6, '0')}{tail}"
+        digits = len(rest) - len(rest.lstrip("0123456789"))
+        text = f"{head}.{rest[:digits][:6].ljust(6, '0')}{rest[digits:]}"
     try:
         value = datetime.fromisoformat(text)
     except ValueError:
@@ -87,6 +86,10 @@ class Outbox:
 
     def __len__(self):
         return len(self.entries)
+
+    def __contains__(self, item_id):
+        with self._lock:
+            return item_id in self.entries
 
     def record(self, item_id, kind, ticks=0, at=None):
         """Remember what happened to an item; it replaces an older entry

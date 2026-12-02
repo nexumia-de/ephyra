@@ -4,7 +4,7 @@ title: Downloads and offline mode
 description: How Ephyra keeps movies and episodes on the phone and plays them without the server - the Jellyfin endpoints used, the files on disk, quality and network defaults, the offline pages, sending watched state back, and Smart Downloads.
 tags: [downloads, offline, smart-downloads, jellyfin-api, playback]
 resource: ../ephyra/offline/
-generated: { by: claude-code/5.5, at: 2026-12-02T12:00:00Z }
+generated: { by: claude-code/5.5, at: 2026-12-02T18:00:00Z }
 sources:
   - id: jellyfin
     resource: https://github.com/jellyfin/jellyfin
@@ -83,7 +83,11 @@ after the next sign-in of that account).
 File names are hashes of server ids, so server data never chooses a
 path. The index is the intent, the queue the progress: after a restart
 the files of records that are not complete are queued again, and a
-download whose record is gone is deleted (`Index.forget_orphans`).
+download whose record is gone is deleted (`Index.forget_orphans`). An
+`index.json` that cannot be read is kept as `index.bad`, and while it is
+there no file counts as an orphan: a lost index never deletes the
+downloads. *Remove All Downloads* removes `index.bad`, so the next start
+cleans up.
 
 # Quality, network, space
 
@@ -149,7 +153,10 @@ it happened (UTC). Mark as Watched/Unwatched on a downloaded item works
 offline through the same outbox.
 
 - Played from 90 % or at the end, no resume position in the first 5 %,
-  as the server counts.
+  as the server counts. Stopping earlier never makes a watched item
+  unwatched (`UserDataManager.UpdatePlayState` does not either): a
+  `position` entry sends `PlaybackPositionTicks` and `LastPlayedDate`
+  without `Played`.
 - When the route is back (and after each reconnect) the entries are
   sent oldest first; an entry is removed only after the server answered
   2xx.
@@ -163,7 +170,8 @@ offline through the same outbox.
 - Nothing is sent to another server: the outbox is part of one
   server's downloads.
 - The local copy is also updated from the server's answers whenever
-  pages load or smart downloads run.
+  pages load or smart downloads run, except for items with an entry
+  still in the outbox: what waits for the server is newer.
 
 # Smart Downloads
 

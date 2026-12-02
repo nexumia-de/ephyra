@@ -198,6 +198,8 @@ def test_watching_counts_as_played_from_90_percent_or_at_the_end():
 def test_server_dates_with_seven_digits_parse():
     parsed = outbox.parse_date("2026-11-30T12:00:00.1234567Z")
     assert parsed == datetime(2026, 11, 30, 12, 0, 0, 123456, timezone.utc)
+    assert outbox.parse_date("2026-11-30T12:00:00.1234567+02:00") == \
+        datetime(2026, 11, 30, 10, 0, 0, 123456, timezone.utc)
     assert outbox.parse_date("") is None and outbox.parse_date("nonsense") is None
 
 
@@ -308,6 +310,22 @@ def test_the_index_survives_a_restart_and_keeps_user_data_apart(tmp_path):
 def test_a_broken_index_starts_empty_and_is_kept(tmp_path):
     (tmp_path / "index.json").write_text("{nonsense")
     assert len(Index(tmp_path)) == 0 and (tmp_path / "index.bad").exists()
+    (tmp_path / "index.json").write_text("[]")
+    assert len(Index(tmp_path)) == 0
+
+
+def test_the_files_of_a_lost_index_are_not_orphans(tmp_path):
+    media = downloaded(Index(tmp_path), episode(1)).media
+    (tmp_path / "index.json").write_text("{nonsense")
+    index = Index(tmp_path)
+    index.forget_orphans()
+    index.save()
+    Index(tmp_path).forget_orphans()       # also at the next start
+    assert index.path(media).exists()
+    # Remove All Downloads lets the next start clean up.
+    index.forget_damage()
+    Index(tmp_path).forget_orphans()
+    assert not index.path(media).exists()
 
 
 def test_shared_files_stay_while_another_download_uses_them(tmp_path):

@@ -32,9 +32,7 @@ class DownloadsPage(Gtk.Stack):
             child=Adw.Clamp(maximum_size=900, child=self.list_box),
             hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True))
         self.add_named(content, "list")
-        self._handler = self.downloads.connect("changed", self._on_changed)
-        self.connect("destroy", lambda *_: self.downloads.disconnect(self._handler))
-        self.load()
+        download_actions.follow(self.downloads, self, self._on_changed)
 
     def load(self):
         self._rebuild()

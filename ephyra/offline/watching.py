@@ -39,12 +39,15 @@ class Watching:
 
     def learn(self, items):
         """Items just loaded from the server: keep what they say about
-        downloaded ones."""
+        downloaded ones, except where the outbox still holds something
+        newer for the server."""
         changed = False
+        waiting = self.downloads.outbox
         for item in items or ():
             record = self.downloads.index.get(item.get("Id"))
             data = item.get("UserData")
-            if record is not None and data and data != record.user_data:
+            if (record is not None and data and data != record.user_data
+                    and item["Id"] not in waiting):
                 self.note(item["Id"], data)
                 changed = True
         if changed:
@@ -52,20 +55,26 @@ class Watching:
 
     def progress(self, item_id, position, duration, ended=False):
         """The player is at `position` seconds: returns (played, ticks)
-        and keeps them locally."""
+        and keeps them locally. Stopping early does not make a watched
+        item unwatched, as on the server (UserDataManager.UpdatePlayState)."""
         played, ticks = outbox.outcome(position, duration, ended)
-        self.note(item_id, {"Played": played, "PlaybackPositionTicks": ticks,
-                            "LastPlayedDate": outbox.stamp(outbox.now())})
+        data = {"PlaybackPositionTicks": ticks,
+                "LastPlayedDate": outbox.stamp(outbox.now())}
+        if played:
+            data["Played"] = True
+        self.note(item_id, data)
         return played, ticks
 
     # --- for the server ---------------------------------------------------
 
     def stopped(self, item_id, position, duration, ended=False):
-        """The player stopped a downloaded video. Offline the result
-        waits in the outbox; online the player has told the server."""
+        """The player stopped a downloaded video: returns (played,
+        ticks). Offline the result waits in the outbox; online the player
+        tells the server."""
         played, ticks = self.progress(item_id, position, duration, ended)
         if not self.online:
             self.defer(item_id, played, ticks)
+        return played, ticks
 
     def defer(self, item_id, played, ticks):
         """Keep the result of watching for the next time the server can
