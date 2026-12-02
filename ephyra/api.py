@@ -163,17 +163,50 @@ class Jellyfin:
                 return {"Items": []}
             raise
 
-    def set_played(self, item_id, played):
+    def set_played(self, item_id, played, date=None):
+        """`date`: when it was watched, as the server writes dates (UTC);
+        offline viewing sends the time it happened."""
         path = f"/UserPlayedItems/{quote(item_id)}"
         if played:
-            return self.post(path, userId=self.user_id)
+            return self.post(path, userId=self.user_id, datePlayed=date)
         return self.delete(path, userId=self.user_id)
+
+    def user_data(self, item_id):
+        """The user's data of an item: Played, PlaybackPositionTicks,
+        LastPlayedDate … (ItemsController.GetItemUserData)."""
+        return self.get(f"/UserItems/{quote(item_id)}/UserData",
+                        userId=self.user_id)
+
+    def set_position(self, item_id, ticks, date):
+        """The resume position, as watched at `date`
+        (ItemsController.UpdateItemUserData)."""
+        return self.post(f"/UserItems/{quote(item_id)}/UserData",
+                         {"PlaybackPositionTicks": ticks, "Played": False,
+                          "LastPlayedDate": date}, userId=self.user_id)
+
+    def episodes_from(self, series_id, start_item_id=None, limit=None):
+        """Episodes of a series in order across seasons, starting at
+        `start_item_id` (TvShowsController.GetEpisodes), with their user
+        data; without `limit` all of them."""
+        return self.get(f"/Shows/{quote(series_id)}/Episodes",
+                        userId=self.user_id, startItemId=start_item_id,
+                        isMissing=False, limit=limit, fields=FIELDS,
+                        enableImageTypes="Primary,Backdrop,Thumb",
+                        enableUserData=True)["Items"]
 
     def set_favorite(self, item_id, favorite):
         path = f"/UserFavoriteItems/{quote(item_id)}"
         if favorite:
             return self.post(path, userId=self.user_id)
         return self.delete(path, userId=self.user_id)
+
+    def open_download(self, path, headers=None):
+        """(status, headers, input stream) of a GET of `path`, before the
+        body is read: the download engine's request, with the token as
+        header like every call (phosh_toolkit.downloads)."""
+        return self.http.open("GET", self.url(path),
+                              {**(headers or {}),
+                               "Authorization": self.authorization()})
 
     def image(self, item_id, kind="Primary", tag=None, width=None):
         """JPEG bytes of an item image, scaled by the server."""

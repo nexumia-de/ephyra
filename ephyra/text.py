@@ -107,3 +107,14 @@ def ends_after(now, remaining):
     from datetime import timedelta
     end = now + timedelta(seconds=max(0, remaining))
     return f"Ends at {end:%H:%M}"
+
+
+def size(count):
+    """"1.2 GB", "340 MB", "12 kB" (decimal units, as the system shows
+    them)."""
+    count = float(count or 0)
+    for unit in ("B", "kB", "MB", "GB"):
+        if count < 1000 or unit == "GB":
+            return f"{count:.0f} {unit}" if unit in ("B", "kB") or count >= 100 \
+                else f"{count:.1f} {unit}"
+        count /= 1000

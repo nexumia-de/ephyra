@@ -78,3 +78,38 @@ def mtls_demo(pki):
 def trust(pki):
     """A Gio.TlsDatabase that trusts the test CA."""
     return Gio.TlsFileDatabase.new(str(pki / "ca.pem"))
+
+
+@pytest.fixture
+def signed_in(demo, tmp_path):
+    """A Connection signed in to the demo server, route found."""
+    from phosh_toolkit.route import REMOTE
+
+    from ephyra import connection, keyring, settings
+    from ephyra.demo import TOKEN
+    store = settings.Store(tmp_path / "account.json")
+    account = store.load()
+    library = demo.library
+    account.remote_url = demo.url
+    account.server_id = library["server"]["Id"]
+    account.server_name = library["server"]["ServerName"]
+    account.user_id = library["user"]["Id"]
+    store.save(account)
+    keyring.store(keyring.TOKEN, TOKEN)
+    conn = connection.Connection(store, watch=False)
+    conn.resolve()
+    run_until(lambda: conn.state == REMOTE)
+    return conn
+
+
+@pytest.fixture(scope="session")
+def app():
+    """One application for all UI tests: a second one with the same id
+    can't register on the session bus."""
+    from gi.repository import Adw
+
+    from ephyra.main import Application
+    application = Application()
+    application.register(None)
+    Adw.init()
+    yield application

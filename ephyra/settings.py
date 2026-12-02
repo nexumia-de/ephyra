@@ -45,6 +45,19 @@ class Account:
     # Sort order and filters per library id: {"sort", "order", "filters"}
     # (ephyra/library.py).
     library_options: dict = field(default_factory=dict)
+    # Downloads for offline use (docs/downloads.md): quality key of
+    # ephyra/offline/quality.py, network condition of
+    # phosh_toolkit.download_network, space limit in bytes (0: none).
+    download_quality: str = "original"
+    download_network: str = "wifi"
+    download_limit: int = 0
+    # Said once that the account may not download original files.
+    download_notice: bool = False
+    # Smart downloads: episodes to keep, when to delete watched ones
+    # ("never", "now", "1d", "7d") and which series ("own", "next-up").
+    smart_count: int = 3
+    smart_delete: str = "1d"
+    smart_scope: str = "own"
 
     @property
     def signed_in(self):

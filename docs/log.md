@@ -1,5 +1,9 @@
 # Directory Update Log
 
+## 2026-12-02
+* **Update**: [Downloads and offline mode](downloads.md), issues #41–#45: download a movie, an episode or a season (original or converted, Wi-Fi only by default), the Downloads page, browsing and playing downloads without the server, watched state sent back with the "newer wins" rule, and Smart Downloads. phosh-toolkit pinned to `v0.9.0` for the shared engine. Demo: `EPHYRA_DEMO_DOWNLOADS` and `EPHYRA_DEMO_OFFLINE`. On-device checks added to [owner checks](owner-checks.md).
+* **Decision**: [Downloads for offline use](decisions/downloads.md): the owner's delegated answers of 2026-11-30 and Ephyra's own choices (per-server directories, local file preferred, queue rebuilt from the index).
+
 ## 2026-12-01
 * **Update**: [Owner checks](owner-checks.md) of issue 2 run on the phone by an agent (nightly Flatpak in a hidden headless cage, empty data directories, public `demo.jellyfin.org`): H.264 1080p plays as direct play at *Original*; the Flatpak decodes in software only (`avdec_*`, `dav1d`, `aom`; no `/dev/video*`, VA-API fails); first-seconds CPU recorded in [playback](playback.md). HEVC and AV1 (none on the demo server), 10-minute CPU and battery, proxy throughput and everything with the owner's server, CA or certificate stay with the owner.
 

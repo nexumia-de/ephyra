@@ -39,6 +39,16 @@ for a 1080p movie and the default qualities set from it.
 the end of an episode, sorting and filters in libraries, servers with a
 private CA, release notes in the About dialog.
 
+# M3 – Offline viewing
+
+**Goal**: movies and episodes watched on the phone without a connection,
+with the next episodes of a series kept there by themselves.
+
+**Exit criteria**: downloads with quality and network choices, the
+Downloads page and the offline start, watched state sent to the server
+after offline viewing, Smart Downloads; checked on the phone in flight
+mode ([downloads](downloads.md), [owner checks](owner-checks.md)).
+
 # Risks
 
 - **Codecs in the runtime**: if H.264/HEVC are not decoded on the phone,

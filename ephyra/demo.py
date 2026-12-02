@@ -60,6 +60,15 @@ class DemoServer:
         # text subtitles are offered as SRT files from `subtitles`.
         self.media_streams = []
         self.subtitles = b""
+        # Downloads (docs/downloads.md): the account may download original
+        # files, the bytes of a converted copy, and what the client asked
+        # for: (path, query, Range header) of every file request.
+        self.can_download = True
+        self.converted = bytes(reversed(range(256))) * 1024   # 256 KiB
+        self.downloads = []
+        # (method, item id, payload or query) of the calls that change an
+        # item's user data, in order.
+        self.user_data_calls = []
         # MediaSegments per item id, as Jellyfin 10.10 answers them.
         self.segments = dict(self.library.get("segments", {}))
         server = self
@@ -227,7 +236,14 @@ def resume(h, q, p):
 def next_up(h, q, p):
     items = [h.owner.items[i] for i in h.owner.library["next_up"]]
     if q.get("seriesid"):
-        items = [i for i in items if i.get("SeriesId") == q["seriesid"]]
+        # The first episode not watched after the last watched one.
+        episodes = sorted(h.owner.children(q["seriesid"], True, "Episode"),
+                          key=lambda i: (i.get("ParentIndexNumber") or 0,
+                                         i.get("IndexNumber") or 0))
+        played = [n for n, e in enumerate(episodes)
+                  if e.get("UserData", {}).get("Played")]
+        after = episodes[(played[-1] + 1 if played else 0):]
+        items = [e for e in after if not e.get("UserData", {}).get("Played")][:1]
     h._json({"Items": items, "TotalRecordCount": len(items)})
 
 
@@ -287,9 +303,56 @@ def items(h, q, p):
 
 @route("GET", r"/Items/([0-9a-f]+)")
 def item(h, q, p, item_id):
+    owner = h.owner
+    if item_id not in owner.items:
+        return h._json(None, 404)
+    found = dict(owner.items[item_id])
+    if found.get("MediaType") == "Video":
+        # What a download needs: the file, its tracks, the user's right.
+        found["CanDownload"] = owner.can_download
+        found["MediaSources"] = [{
+            "Id": item_id, "Container": "mkv", "Size": len(owner.media),
+            "RunTimeTicks": found.get("RunTimeTicks"),
+            "MediaStreams": [dict(s) for s in owner.media_streams]}]
+    h._json(found)
+
+
+@route("GET", r"/Items/([0-9a-f]+)/Download")
+def download(h, q, p, item_id):
+    owner = h.owner
+    owner.downloads.append((h.path.split("?")[0], q, h.headers.get("Range")))
+    if item_id not in owner.items:
+        return h._json(None, 404)
+    if not owner.can_download:
+        return h._json(None, 403)
+    h._bytes(owner.media, "video/x-matroska")
+
+
+@route("GET", r"/Videos/([0-9a-f]+)/stream\.(\w+)")
+def converted_stream(h, q, p, item_id, container):
+    owner = h.owner
+    owner.downloads.append((h.path.split("?")[0], q, h.headers.get("Range")))
+    h._bytes(owner.converted, "video/mp4")
+
+
+@route("GET", r"/UserItems/([0-9a-f]+)/UserData")
+def user_data(h, q, p, item_id):
     if item_id not in h.owner.items:
         return h._json(None, 404)
-    h._json(h.owner.items[item_id])
+    h._json(h.owner.items[item_id].setdefault("UserData", {}))
+
+
+@route("POST", r"/UserItems/([0-9a-f]+)/UserData")
+def set_user_data(h, q, p, item_id):
+    owner = h.owner
+    if item_id not in owner.items:
+        return h._json(None, 404)
+    owner.user_data_calls.append(("POST UserData", item_id, p))
+    data = owner.items[item_id].setdefault("UserData", {})
+    for key in ("Played", "PlaybackPositionTicks", "LastPlayedDate"):
+        if p and key in p:
+            data[key] = p[key]
+    h._json(data)
 
 
 @route("GET", r"/Shows/([0-9a-f]+)/Seasons")
@@ -409,13 +472,19 @@ def report(h, q, p, path):
 
 @route("POST", r"/UserPlayedItems/([0-9a-f]+)")
 def played(h, q, p, item_id):
-    h.owner.items[item_id]["UserData"]["Played"] = True
-    h._json(h.owner.items[item_id]["UserData"])
+    data = h.owner.items[item_id]["UserData"]
+    data["Played"] = True
+    data["PlaybackPositionTicks"] = 0
+    if q.get("dateplayed"):
+        data["LastPlayedDate"] = q["dateplayed"]
+    h.owner.user_data_calls.append(("POST Played", item_id, q.get("dateplayed")))
+    h._json(data)
 
 
 @route("DELETE", r"/UserPlayedItems/([0-9a-f]+)")
 def unplayed(h, q, p, item_id):
     h.owner.items[item_id]["UserData"]["Played"] = False
+    h.owner.user_data_calls.append(("DELETE Played", item_id, None))
     h._json(h.owner.items[item_id]["UserData"])
 
 

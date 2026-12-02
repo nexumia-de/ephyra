@@ -4,7 +4,7 @@ playback behaviour and the account."""
 from gi.repository import Adw, GLib, Gtk
 from phosh_toolkit.style import style_row
 
-from ephyra import settings
+from ephyra import preferences_downloads, settings
 from ephyra.setup import connection_form
 
 
@@ -70,6 +70,7 @@ class PreferencesDialog(Adw.PreferencesDialog):
         # connection.
         self.remove(connection_page)
         self.add(general_page)
+        self.add(preferences_downloads.build(window, self))
         self.add(connection_page)
 
         account_group = Adw.PreferencesGroup(title="Account")

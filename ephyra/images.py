@@ -1,5 +1,7 @@
 """Item images: fetched through the connection, cached on disk and as
 textures in memory (phosh_toolkit.images)."""
+from gi.repository import Gdk
+from phosh_toolkit import tasks
 from phosh_toolkit.images import ImageCache
 
 from ephyra import settings
@@ -9,10 +11,19 @@ class Images:
     def __init__(self, connection):
         self.connection = connection
         self._cache = ImageCache(settings.cache_dir() / "images", connection.call)
+        # Set by the window: local(item id, kind) is the path of a
+        # downloaded image or None. Those are read from where they are,
+        # also without the server (docs/downloads.md).
+        self.local = None
 
     def load(self, item_id, kind, tag, width, done):
         """done(texture or None) on the main loop. `width` in logical
         pixels; the server scales to twice that for HiDPI screens."""
+        path = self.local(item_id, kind) if self.local else None
+        if path is not None:
+            tasks.run(lambda: Gdk.Texture.new_from_filename(str(path)),
+                      lambda texture, error: done(texture if error is None else None))
+            return
         name = f"{item_id}-{kind}-{tag or 'none'}-{width}.jpg"
         self._cache.load(name, lambda: self.connection.jellyfin.image(
             item_id, kind, tag, width * 2), done)

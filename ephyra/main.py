@@ -39,6 +39,15 @@ def demo_connection():
     keyring.store(keyring.TOKEN, TOKEN)
     conn = connection.Connection(store, watch=False)
     conn.demo_server = server
+    if os.environ.get("EPHYRA_DEMO_DOWNLOADS") or os.environ.get("EPHYRA_DEMO_OFFLINE"):
+        # Downloads from the demo library; with the offline switch the
+        # server is gone, so the app starts on them (docs/downloads.md).
+        from ephyra.offline import demo_seed, manager
+        os.environ["XDG_DATA_HOME"] = tempfile.mkdtemp(prefix="ephyra-demo-data-")
+        demo_seed.seed(manager.downloads_root(account), os.environ["EPHYRA_DEMO"],
+                       library)
+        if os.environ.get("EPHYRA_DEMO_OFFLINE"):
+            server.stop()
     return conn
 
 
@@ -57,6 +66,7 @@ class Application(Adw.Application):
         for name, callback in (("about", self._on_about),
                                ("preferences", self._on_preferences),
                                ("search", self._on_search),
+                               ("show-downloads", self._on_show_downloads),
                                ("quit", lambda *_: self.quit())):
             action = Gio.SimpleAction.new(name, None)
             action.connect("activate", callback)
@@ -69,12 +79,17 @@ class Application(Adw.Application):
         self.set_accels_for_action("app.quit", ["<Control>q"])
         self.set_accels_for_action("app.preferences", ["<Control>comma"])
         self.set_accels_for_action("app.search", ["<Control>f"])
+        self.set_accels_for_action("app.show-downloads", ["<Control>d"])
         for n in range(10):
             self.set_accels_for_action(f"app.show-view({n})",
                                        [f"<Control>{(n + 1) % 10}"])
 
     def do_startup(self):
         Adw.Application.do_startup(self)
+        # GIO loads its network monitor on first use; do that here, on the
+        # main thread, before a worker's request does (downloads ask it
+        # whether the network is metered).
+        Gio.NetworkMonitor.get_default()
         css = Gtk.CssProvider()
         css.load_from_path(str(Path(__file__).with_name("style.css")))
         Gtk.StyleContext.add_provider_for_display(
@@ -113,6 +128,10 @@ class Application(Adw.Application):
     def _on_show_view(self, action, index):
         if self.props.active_window:
             self.props.active_window.show_view(index.unpack())
+
+    def _on_show_downloads(self, *_):
+        if self.props.active_window:
+            self.props.active_window.show_downloads()
 
     def _on_search(self, *_):
         if self.props.active_window:

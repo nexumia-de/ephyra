@@ -1,0 +1,107 @@
+"""Watching downloaded videos: what the phone remembers while the server
+cannot be told, and sending it when the route is back
+(docs/downloads.md#watching-offline). The local user data keeps the
+offline pages right (played badge, resume position)."""
+import logging
+import time
+
+from phosh_toolkit import route
+
+from ephyra.offline import outbox
+
+log = logging.getLogger("ephyra.offline")
+
+
+class Watching:
+    def __init__(self, downloads):
+        self.downloads = downloads
+        self.conn = downloads.conn
+        self._sending = False
+
+    @property
+    def online(self):
+        return self.conn.state in (route.LOCAL, route.REMOTE)
+
+    # --- local state ------------------------------------------------------
+
+    def note(self, item_id, data):
+        """Update the local copy of an item's user data (from the
+        server's answer or from watching)."""
+        record = self.downloads.index.get(item_id)
+        if record is None or not data:
+            return
+        record.user_data = {**record.user_data, **data}
+        if not record.user_data.get("Played"):
+            record.watched_at = 0
+        elif not record.watched_at:
+            record.watched_at = time.time()
+        self.downloads.index.save()
+
+    def learn(self, items):
+        """Items just loaded from the server: keep what they say about
+        downloaded ones."""
+        changed = False
+        for item in items or ():
+            record = self.downloads.index.get(item.get("Id"))
+            data = item.get("UserData")
+            if record is not None and data and data != record.user_data:
+                self.note(item["Id"], data)
+                changed = True
+        if changed:
+            self.downloads.emit("changed")
+
+    def progress(self, item_id, position, duration, ended=False):
+        """The player is at `position` seconds: returns (played, ticks)
+        and keeps them locally."""
+        played, ticks = outbox.outcome(position, duration, ended)
+        self.note(item_id, {"Played": played, "PlaybackPositionTicks": ticks,
+                            "LastPlayedDate": outbox.stamp(outbox.now())})
+        return played, ticks
+
+    # --- for the server ---------------------------------------------------
+
+    def stopped(self, item_id, position, duration, ended=False):
+        """The player stopped a downloaded video. Offline the result
+        waits in the outbox; online the player has told the server."""
+        played, ticks = self.progress(item_id, position, duration, ended)
+        if not self.online:
+            self.defer(item_id, played, ticks)
+
+    def defer(self, item_id, played, ticks):
+        """Keep the result of watching for the next time the server can
+        be reached."""
+        self.downloads.outbox.record(
+            item_id, outbox.PLAYED if played else outbox.POSITION, ticks)
+
+    def mark(self, item_id, played):
+        """Mark as watched or unwatched without the server."""
+        self.note(item_id, {"Played": played, "PlaybackPositionTicks": 0})
+        self.downloads.outbox.record(
+            item_id, outbox.PLAYED if played else outbox.UNPLAYED)
+        self.downloads.emit("changed")
+
+    def send(self, done=None):
+        """Send what waits, oldest first, once online. done() after."""
+        if self._sending or not self.online or not len(self.downloads.outbox):
+            if done:
+                done()
+            return
+        self._sending = True
+        answers = []
+        jellyfin = self.conn.jellyfin
+        box = self.downloads.outbox
+
+        def work():
+            return outbox.send_all(box, jellyfin,
+                                   lambda i, data: answers.append((i, data)))
+
+        def finished(_count, error):
+            self._sending = False
+            if error is not None:
+                log.info("sending offline progress: %s", error)
+            for item_id, data in answers:
+                self.note(item_id, data)
+            self.downloads.emit("changed")
+            if done:
+                done()
+        self.conn.call(work, finished)
