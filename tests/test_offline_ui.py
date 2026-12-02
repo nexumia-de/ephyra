@@ -190,3 +190,25 @@ def test_series_page_has_the_smart_downloads_switch(app, demo, monkeypatch):
     switch.set_active(True)
     assert window.offline.smart.series(series["Id"])["smart"]
     window.destroy()
+
+
+def test_signing_out_can_keep_or_remove_the_downloads(app, demo, monkeypatch):
+    from ephyra.offline.index import Index
+    from ephyra.preferences import PreferencesDialog
+    window, conn = window_for(app, demo, monkeypatch, seed=True)
+    run_until(lambda: window.main is not None and conn.state == REMOTE)
+    root = window.offline.downloads.root
+    assert len(Index(root))
+    dialog = PreferencesDialog(window)
+    dialog.present(window)
+    # Asked with downloads on the phone: the dialog offers to remove them.
+    shown = []
+    monkeypatch.setattr(Adw.AlertDialog, "present",
+                        lambda alert, _parent: shown.append(alert))
+    dialog._on_sign_out()
+    assert shown[0].has_response("remove")
+    dialog._on_sign_out_response(None, "remove")
+    assert window.offline is None and not conn.account.signed_in
+    assert not len(Index(root))
+    assert not (root / "items").exists() or not any((root / "items").rglob("*.mkv"))
+    window.destroy()

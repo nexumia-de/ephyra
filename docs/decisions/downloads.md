@@ -1,7 +1,7 @@
 ---
 type: Decision Record
 title: Downloads for offline use
-description: Ephyra's choices for the offline mode - original quality by default with three converted presets, Any Wi-Fi, Smart Downloads off with 3 episodes and a day's delay, downloads kept per server, a local file preferred over streaming - and how to reverse each.
+description: Ephyra's choices for the offline mode - original quality by default with three converted presets, Any Wi-Fi, Smart Downloads off with 3 episodes and a day's delay, downloads kept per server and account, a local file preferred over streaming - and how to reverse each.
 tags: [decision, downloads, offline]
 generated: { by: claude-code/5.5, at: 2026-12-02T12:00:00Z }
 ---
@@ -28,8 +28,9 @@ Behaviour: [downloads](../downloads.md).
 
 - **A downloaded file plays from the phone also online.** It saves data
   and the server's work; progress is still reported to the server.
-- **Downloads are kept per server** (a directory per server id): after
-  signing in to another server nothing of the first one is shown, sent
+- **Downloads are kept per server and account** (a directory per server
+  id and user id): after signing in to another server or as another
+  user nothing of the first one is shown, sent
   or deleted.
 - **One index file plus `item.json` per item** instead of one folder
   database: the index is rewritten atomically on every change and stays

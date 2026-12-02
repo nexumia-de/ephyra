@@ -12,6 +12,7 @@ from conftest import run_until
 from ephyra.connection import OFFLINE
 from ephyra.demo import TOKEN
 from ephyra.offline import outbox, quality
+from ephyra.offline.index import Index
 from ephyra.offline.manager import READY, NONE
 from ephyra.offline.service import Offline
 
@@ -123,6 +124,52 @@ def test_removal_is_at_once_and_can_be_taken_back(offline, demo):
     assert downloads.state(MOVIE)[0] == READY
     downloads.commit(downloads.remove(MOVIE))
     assert not path.exists() and not downloads.has_downloads()
+
+
+def test_a_download_again_before_the_removal_is_final_keeps_its_metadata(offline, demo):
+    downloads = offline.downloads
+    downloads.add(item(demo, MOVIE))
+    wait_ready(offline, MOVIE)
+    removal = downloads.remove(MOVIE)
+    downloads.add(item(demo, MOVIE))
+    run_until(lambda: MOVIE in offline.index)
+    # The Undo toast goes: the first removal becomes final.
+    downloads.commit(removal)
+    wait_ready(offline, MOVIE)
+    # After a restart the pages still know it.
+    assert Index(downloads.root).item(MOVIE)["Name"] == "The Lighthouse Keeper"
+
+
+def test_a_cancelled_converted_download_stops_its_encoder(offline, demo):
+    downloads = offline.downloads
+    downloads.downloader.set_allowed(False)
+    offline.conn.account.download_quality = "720p"
+    downloads.add(item(demo, MOVIE))
+    run_until(lambda: MOVIE in downloads.media_jobs())
+    downloads.cancel(MOVIE)
+    assert downloads.state(MOVIE)[0] == NONE
+    run_until(lambda: demo.stopped_encodings)
+    assert demo.stopped_encodings[0][1].startswith("dl-")
+
+
+def test_a_smart_download_cancelled_by_hand_is_not_fetched_again(offline, demo):
+    downloads = offline.downloads
+    downloads.downloader.set_allowed(False)
+    downloads.add(item(demo, EPISODE), smart=True)
+    run_until(lambda: EPISODE in downloads.media_jobs())
+    downloads.cancel(EPISODE)
+    series_id = demo.items[EPISODE]["SeriesId"]
+    assert EPISODE in offline.index.series[series_id]["skip"]
+
+
+def test_each_account_has_its_own_downloads(signed_in):
+    from dataclasses import replace
+
+    from ephyra.offline.manager import downloads_root
+    account = signed_in.account
+    other = replace(account, user_id="someone-else")
+    assert downloads_root(account) != downloads_root(other)
+    assert downloads_root(account).parent == downloads_root(other).parent
 
 
 def test_remove_all_with_undo(offline, demo):

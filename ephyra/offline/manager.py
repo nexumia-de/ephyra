@@ -28,9 +28,10 @@ NONE, QUEUED, DOWNLOADING, PAUSED_STATE, FAILED_STATE, READY = (
 
 
 def downloads_root(account):
-    """The directory of one server's downloads: another server never
-    shares files, queue or progress with this one."""
-    return settings.data_dir() / "downloads" / download_storage.file_name(account.server_id)
+    """The directory of one account's downloads: another server or user
+    never shares files, queue or progress with this one."""
+    return settings.data_dir() / "downloads" / download_storage.file_name(
+        f"{account.server_id}/{account.user_id}")
 
 
 class Downloads(GObject.Object):
@@ -278,12 +279,21 @@ class Downloads(GObject.Object):
         for job in self.downloader.jobs():
             if plan.parse(job.id)[1] == item_id and plan.parse(job.id)[0] != plan.IMAGE:
                 self.downloader.cancel(job.id)
+                if plan.is_converted(job.id):
+                    self._stop_encoding(job.id)
         if by_user and record.smart and record.series_id:
             series = self.index.series.setdefault(record.series_id, {})
             series.setdefault("skip", []).append(item_id)
             self.index.save()
         self.emit("changed")
         return Removal(record)
+
+    def cancel(self, item_id):
+        """The user stops a download that is not finished: gone at once,
+        and the smart rule does not fetch it again."""
+        removal = self.remove(item_id)
+        if removal is not None:
+            self.commit(removal)
 
     def commit(self, removal):
         """The removal is final: delete the files nothing else uses."""
@@ -299,11 +309,13 @@ class Downloads(GObject.Object):
 
     def remove_all(self):
         """Every download away at once; the removals for undo."""
+        for job in self.downloader.jobs():
+            if plan.is_converted(job.id):
+                self._stop_encoding(job.id)
         self.downloader.cancel_all()
         removals = [self.remove(item_id, by_user=False)
                     for item_id in list(self.index.records)]
         return [r for r in removals if r is not None]
-
 
 
 def _ignored(result, error):

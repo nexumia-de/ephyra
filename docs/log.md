@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-12-02
+* **Update**: Review of the downloads pull request: downloads are kept per server **and account**, so watched state recorded offline is never sent with another user's token; the sign-out dialog offers to remove the downloads (#42); cancelling or removing an unfinished converted download stops the server's encoder; a smart download cancelled from its page is not fetched again; downloading an item again within the Undo toast's time no longer loses its metadata ([downloads](downloads.md), [decision](decisions/downloads.md)).
 * **Update**: [Downloads and offline mode](downloads.md), issues #41–#45: download a movie, an episode or a season (original or converted, Wi-Fi only by default), the Downloads page, browsing and playing downloads without the server, watched state sent back with the "newer wins" rule, and Smart Downloads. phosh-toolkit pinned to `v0.9.0` for the shared engine. Demo: `EPHYRA_DEMO_DOWNLOADS` and `EPHYRA_DEMO_OFFLINE`. On-device checks added to [owner checks](owner-checks.md).
 * **Decision**: [Downloads for offline use](decisions/downloads.md): the owner's delegated answers of 2026-11-30 and Ephyra's own choices (per-server directories, local file preferred, queue rebuilt from the index).
 

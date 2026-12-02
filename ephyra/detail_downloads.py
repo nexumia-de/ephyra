@@ -57,7 +57,7 @@ def item_button(window, item):
         elif state == manager.READY:
             download_actions.remove(window, [item_id], f"Removed {item.get('Name', 'download')}")
         else:
-            offline.downloads.commit(offline.downloads.remove(item_id, by_user=False))
+            offline.downloads.cancel(item_id)
 
     button.connect("clicked", clicked)
     _follow(window, button, update)

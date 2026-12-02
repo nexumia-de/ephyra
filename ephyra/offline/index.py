@@ -246,9 +246,11 @@ class Index:
                     pass
 
     def delete(self, record):
-        """Delete what only `record` used, with its metadata."""
+        """Delete what only `record` used, with its metadata. An item
+        downloaded again before the removal was final keeps its metadata."""
         self.delete_files(self.unreferenced(record))
-        (self.root / plan.item_dir(record.id) / ITEM_JSON).unlink(missing_ok=True)
+        if record.id not in self.records:
+            (self.root / plan.item_dir(record.id) / ITEM_JSON).unlink(missing_ok=True)
         self._prune_folders()
 
     def forget_orphans(self):

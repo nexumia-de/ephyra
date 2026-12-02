@@ -41,7 +41,7 @@ Read in the server source[^jellyfin]; all exist in 10.9 and newer.
 | What | Endpoint | Notes |
 |---|---|---|
 | Original file | `GET /Items/{id}/Download` | Needs the user's *Allow media downloading* policy (`Policies.Download`); `BaseItemDto.CanDownload` says whether this user may. Range requests work (`File(..., enableRangeProcessing)`). |
-| Converted copy | `GET /Videos/{id}/stream.mp4?videoCodec=h264&audioCodec=aac&videoBitRate=…&maxHeight=…&mediaSourceId=…&deviceId=…&playSessionId=…` | A live conversion: no length, not resumable. `DELETE /Videos/ActiveEncodings?deviceId&playSessionId` stops the encoder afterwards. |
+| Converted copy | `GET /Videos/{id}/stream.mp4?videoCodec=h264&audioCodec=aac&videoBitRate=…&maxHeight=…&mediaSourceId=…&deviceId=…&playSessionId=…` | A live conversion: no length, not resumable. `DELETE /Videos/ActiveEncodings?deviceId&playSessionId` stops the encoder afterwards, and when the user cancels or removes an unfinished converted download. |
 | Text subtitles | `GET /Videos/{id}/{mediaSourceId}/Subtitles/{index}/0/Stream.srt` | Only text subtitles; picture subtitles (PGS, DVD) cannot be had as SRT and are not available offline. |
 | Images | `GET /Items/{id}/Images/{type}?tag=…&maxWidth=…` | Poster, thumb and backdrop of the item and, for an episode, of its series. |
 | Next episodes | `GET /Shows/{seriesId}/Episodes?startItemId&isMissing=false&limit` | In order across seasons. |
@@ -59,9 +59,16 @@ while converting), and the `Range`/`ETag` behaviour of a real
 
 # On disk
 
-`$XDG_DATA_HOME/ephyra/downloads/<hash of the server id>/` (in the
-Flatpak `~/.var/app/de.nexumia.Ephyra/data/`, so no new permission);
-another server never shares files, queue or progress with this one.
+`$XDG_DATA_HOME/ephyra/downloads/<hash of server id and user id>/` (in
+the Flatpak `~/.var/app/de.nexumia.Ephyra/data/`, so no new permission);
+another server or another account on the same server never shares
+files, queue or progress with this one, so watched state recorded
+offline can only be sent with the account it belongs to.
+
+**Signing out** keeps the downloads for the next sign-in of the same
+account; when there are downloads, the sign-out dialog also offers
+**Remove Downloads Too** (removed at once; the outbox stays and is sent
+after the next sign-in of that account).
 
 | Path | Content |
 |---|---|
