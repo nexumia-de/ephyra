@@ -8,7 +8,10 @@ from phosh_toolkit import route
 
 from ephyra import NAME, widgets
 from ephyra.connection import CONNECTING, OFFLINE
+from ephyra.downloads_page import DownloadsPage
 from ephyra.library import LibraryView, SortActions, sort_menu
+
+NOT_OFFLINE = "Not available offline"
 
 log = logging.getLogger("ephyra.browse")
 
@@ -25,6 +28,9 @@ class MainPage(Adw.NavigationPage):
         self.conn = window.connection
         self.views = []
         self.content_pages = {}
+        # The sidebar shows the libraries remembered from the last visit,
+        # and Home and Downloads from the phone (docs/downloads.md).
+        self.offline_mode = False
         # One /UserViews request at a time: the first route found during
         # sign-in used to send a second one (#21).
         self._views_pending = False
@@ -51,12 +57,13 @@ class MainPage(Adw.NavigationPage):
 
         # Content
         self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE)
-        self.banner = Adw.Banner(button_label="Retry")
+        self.banner = Adw.Banner(button_label="Try Again")
         self.banner.connect("button-clicked", lambda *_: self.conn.resolve())
-        search = Gtk.Button(icon_name="system-search-symbolic",
-                            tooltip_text="Search")
-        search.update_property([Gtk.AccessibleProperty.LABEL], ["Search"])
-        search.set_action_name("app.search")
+        self.search = Gtk.Button(icon_name="system-search-symbolic",
+                                 tooltip_text="Search")
+        self.search.update_property([Gtk.AccessibleProperty.LABEL], ["Search"])
+        self.search.set_action_name("app.search")
+        search = self.search
         # Sort order and filters of the library on screen (library.py).
         self.sort_actions = SortActions(self.conn, self._on_sort_changed)
         self.insert_action_group("library", self.sort_actions)
@@ -102,17 +109,41 @@ class MainPage(Adw.NavigationPage):
 
     def _on_views(self, views, error):
         self._views_pending = False
+        offline = self.window.offline
         if error is not None:
+            if offline.offline and offline.downloads.has_downloads():
+                self._enter_offline()
+                return
             self._show_error(error, self.reload)
             return
+        self.offline_mode = False
         self.views = views or []
+        offline.index.views = self.views
+        offline.index.save()
+        self._build_sidebar()
+        self.show("home")
+        self._on_state()
+
+    def _enter_offline(self):
+        """No server: Downloads is the first page, the libraries stay in
+        the sidebar but can't be opened."""
+        self.offline_mode = True
+        self.views = self.window.offline.index.views
+        self._build_sidebar()
+        self.show("downloads")
+        self._on_state()
+
+    def _build_sidebar(self):
         while row := self.sidebar_list.get_row_at_index(0):
             self.sidebar_list.remove(row)
         self._add_row("go-home-symbolic", "Home", "home")
+        self._add_row("folder-download-symbolic", "Downloads", "downloads")
         for view in self.views:
-            self._add_row(widgets.icon_for(view), view["Name"], view["Id"])
+            row = self._add_row(widgets.icon_for(view), view["Name"], view["Id"])
+            if self.offline_mode:
+                row.set_sensitive(False)
+                row.set_tooltip_text(NOT_OFFLINE)
         self.sidebar_list.select_row(self.sidebar_list.get_row_at_index(0))
-        self.show("home")
 
     def _add_row(self, icon, title, key):
         box = Gtk.Box(spacing=12)
@@ -122,32 +153,37 @@ class MainPage(Adw.NavigationPage):
         row = Gtk.ListBoxRow(child=box)
         row.key = key
         self.sidebar_list.append(row)
+        return row
 
     def _on_row(self, listbox, row):
         self.show(row.key)
         self.split.set_show_content(True)
 
     def show(self, key):
-        """Show "home" or a library by id."""
-        for i, view in enumerate([None] + self.views):
+        """Show "home", "downloads" or a library by id."""
+        keys = ["home", "downloads"] + [v["Id"] for v in self.views]
+        for i, name in enumerate(keys):
             row = self.sidebar_list.get_row_at_index(i)
-            if row and row.key == key:
+            if row and name == key:
                 self.sidebar_list.select_row(row)
         if key not in self.content_pages:
             if key == "home":
                 page = HomeView(self.window, self)
+            elif key == "downloads":
+                page = DownloadsPage(self.window)
             else:
                 view = next(v for v in self.views if v["Id"] == key)
                 page = LibraryView(self.window, view)
             self.content_pages[key] = page
             self.stack.add_named(page, key)
         self.stack.set_visible_child_name(key)
-        self.sort_button.set_visible(key != "home")
-        if key != "home":
+        library = key not in ("home", "downloads")
+        self.sort_button.set_visible(library)
+        if library:
             self.sort_actions.show(key)
-        title = "Home" if key == "home" else next(
-            v["Name"] for v in self.views if v["Id"] == key)
-        self.content.set_title(title)
+        names = {"home": "Home", "downloads": "Downloads"}
+        self.content.set_title(names.get(key) or next(
+            v["Name"] for v in self.views if v["Id"] == key))
 
     def _on_sort_changed(self, key):
         page = self.content_pages.get(key)
@@ -156,9 +192,9 @@ class MainPage(Adw.NavigationPage):
 
     def refresh(self):
         """After playback: reload what shows progress."""
-        for key, page in list(self.content_pages.items()):
-            if key == "home":
-                page.load()
+        page = self.content_pages.get("home")
+        if page is not None:
+            page.load()
 
     def _show_error(self, error, retry):
         page = widgets.error_page("Can't Reach the Server", str(error), retry)
@@ -171,12 +207,20 @@ class MainPage(Adw.NavigationPage):
     def _on_state(self, *_):
         server = self.conn.account.server_name or "Jellyfin"
         self.sidebar_title.set_subtitle(f"{server} · {state_text(self.conn)}")
-        if self.conn.state == OFFLINE:
-            self.banner.set_title("Can't reach the server")
+        offline = self.conn.state == OFFLINE
+        self.search.set_sensitive(not offline)
+        self.search.set_tooltip_text(NOT_OFFLINE if offline else "Search")
+        if offline:
+            if self.window.offline.downloads.has_downloads():
+                self.banner.set_title("Offline · Showing downloads")
+            else:
+                self.banner.set_title("Can't reach the server")
             self.banner.set_revealed(True)
+            if self.window.offline.downloads.has_downloads() and not self.offline_mode:
+                self._enter_offline()
         else:
             self.banner.set_revealed(False)
-            if self.conn.state != CONNECTING and not self.views:
+            if self.conn.state != CONNECTING and (not self.views or self.offline_mode):
                 self.reload()
 
 
@@ -196,6 +240,12 @@ class HomeView(Gtk.Stack):
         self._requests += 1
         request = self._requests
         log.debug("home: request %d for %d libraries", request, len(views))
+        offline = self.window.offline
+        if offline.offline and offline.downloads.has_downloads():
+            # Nothing to ask: what is on the phone. Without downloads the
+            # request fails and the error page offers to try again.
+            self._on_loaded([], None, request)
+            return
 
         def fetch():
             sections = [("Continue Watching", jellyfin.resume(), "landscape", None),
@@ -214,6 +264,16 @@ class HomeView(Gtk.Stack):
     def _on_loaded(self, sections, error, request=0):
         log.debug("home: answer %d: %s", request,
                   "error" if error is not None else f"{len(sections)} sections")
+        if request and request != self._requests:
+            return
+        offline = self.window.offline
+        local = offline.catalog.row() if offline.downloads.has_downloads() else []
+        if error is not None and local and offline.offline:
+            sections, error = [], None
+        elif error is None:
+            offline.watching.learn([i for _t, items, *_ in sections for i in items])
+        if local and error is None:
+            sections = [("Downloaded", local, "landscape", None)] + list(sections)
         for name in ("content", "error"):
             old = self.get_child_by_name(name)
             if old:

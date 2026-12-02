@@ -4,7 +4,7 @@ playback behaviour and the account."""
 from gi.repository import Adw, GLib, Gtk
 from phosh_toolkit.style import style_row
 
-from ephyra import settings
+from ephyra import preferences_downloads, settings
 from ephyra.setup import connection_form
 
 
@@ -70,6 +70,7 @@ class PreferencesDialog(Adw.PreferencesDialog):
         # connection.
         self.remove(connection_page)
         self.add(general_page)
+        self.add(preferences_downloads.build(window, self))
         self.add(connection_page)
 
         account_group = Adw.PreferencesGroup(title="Account")
@@ -127,6 +128,15 @@ class PreferencesDialog(Adw.PreferencesDialog):
             body="Home Cinema forgets your access token. The server address and "
                  "certificate stay.")
         dialog.add_response("cancel", "Cancel")
+        offline = self.window.offline
+        if offline is not None and offline.downloads.has_downloads():
+            # Downloads stay for the next sign-in of this account unless
+            # the user takes them away (docs/downloads.md#on-disk).
+            dialog.set_body(dialog.get_body() + " Downloads stay on this phone "
+                            "for your next sign-in to this server.")
+            dialog.add_response("remove", "Remove Downloads Too")
+            dialog.set_response_appearance("remove",
+                                           Adw.ResponseAppearance.DESTRUCTIVE)
         dialog.add_response("sign-out", "Sign Out")
         dialog.set_response_appearance("sign-out",
                                        Adw.ResponseAppearance.DESTRUCTIVE)
@@ -134,8 +144,12 @@ class PreferencesDialog(Adw.PreferencesDialog):
         dialog.present(self)
 
     def _on_sign_out_response(self, dialog, response):
-        if response != "sign-out":
+        if response not in ("sign-out", "remove"):
             return
+        if response == "remove":
+            downloads = self.window.offline.downloads
+            for removal in downloads.remove_all():
+                downloads.commit(removal)
         self.window.connection.sign_out()
         self.close()
         self.window.show_setup()

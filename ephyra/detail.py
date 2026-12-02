@@ -3,8 +3,9 @@ episodes, tracks or children."""
 from datetime import datetime
 
 from gi.repository import Adw, GLib, Gtk, Pango
+from phosh_toolkit.http import HttpError
 
-from ephyra import images, text, widgets
+from ephyra import detail_downloads, images, text, widgets
 
 CONTAINERS = ("BoxSet", "Folder", "CollectionFolder", "Playlist")
 
@@ -28,6 +29,7 @@ class DetailPage(Adw.NavigationPage):
         super().__init__(title=item.get("Name", ""))
         self.window = window
         self.item = item
+        self._tried_local = set()
         self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE)
         self.stack.add_named(widgets.loading_page(), "loading")
         view = Adw.ToolbarView(content=self.stack)
@@ -37,23 +39,39 @@ class DetailPage(Adw.NavigationPage):
 
     def load(self):
         conn = self.window.connection
-        jellyfin = conn.jellyfin
+        offline = self.window.offline
+        if offline.offline:
+            # No server: the pages are made from what is on the phone.
+            self._load_local()
+            return
+        conn.call(self._fetch, self._on_loaded, conn.jellyfin)
+
+    def _fetch(self, source):
+        """The item, its children and Next Up from `source`: the server
+        (a worker) or the catalog of downloads (ephyra/offline/catalog.py)."""
         item_id = self.item["Id"]
         kind = self.item.get("Type")
-
-        def fetch():
-            item = jellyfin.item(item_id)
+        local = not hasattr(source, "views")
+        item = source.item(item_id)
+        children = []
+        if kind == "Series":
+            children = source.seasons(item_id)
+        elif kind == "Season":
+            children = source.episodes(item["SeriesId"], item_id)
+        elif local:
             children = []
-            if kind == "Series":
-                children = jellyfin.seasons(item_id)
-            elif kind == "Season":
-                children = jellyfin.episodes(item["SeriesId"], item_id)
-            elif kind == "MusicAlbum" or kind in CONTAINERS or item.get("IsFolder"):
-                children = jellyfin.items(item_id, limit=200)["Items"]
-            next_up = jellyfin.next_up(1, item_id) if kind == "Series" else []
-            return item, children, next_up
+        elif kind == "MusicAlbum" or kind in CONTAINERS or item.get("IsFolder"):
+            children = source.items(item_id, limit=200)["Items"]
+        next_up = source.next_up(1, item_id) if kind == "Series" else []
+        return item, children, next_up
 
-        conn.call(fetch, self._on_loaded)
+    def _load_local(self):
+        try:
+            result = self._fetch(self.window.offline.catalog)
+        except HttpError as e:
+            self._on_loaded(None, e)
+        else:
+            self._on_loaded(result, None)
 
     def _on_loaded(self, result, error):
         for name in ("content", "error"):
@@ -61,11 +79,18 @@ class DetailPage(Adw.NavigationPage):
             if old:
                 self.stack.remove(old)
         if error is not None:
+            offline = self.window.offline
+            if offline.offline and offline.downloads.has_downloads() \
+                    and self.item["Id"] not in self._tried_local:
+                self._tried_local.add(self.item["Id"])
+                self._load_local()
+                return
             self.stack.add_named(widgets.error_page(
                 "Can't Load This", str(error), self.load), "error")
             self.stack.set_visible_child_name("error")
             return
         self.item, children, next_up = result
+        self.window.offline.watching.learn([self.item, *children, *next_up])
         self.set_title(self.item.get("Name", ""))
         scrolled = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER,
                                       child=self._build(children, next_up))
@@ -113,11 +138,13 @@ class DetailPage(Adw.NavigationPage):
 
         kind = item.get("Type")
         if kind == "Series":
+            box.append(detail_downloads.smart_group(self.window, item))
             if next_up:
                 box.append(self._section("Next Up", self._rows(next_up, episode=True)))
             if children:
                 box.append(self._section("Seasons", self._rows(children)))
         elif kind == "Season" and children:
+            box.append(detail_downloads.season_button(self.window, children))
             box.append(self._section("Episodes", self._rows(children, episode=True)))
         elif kind == "MusicAlbum" and children:
             box.append(self._section("Tracks", self._rows(children, track=True)))
@@ -150,14 +177,29 @@ class DetailPage(Adw.NavigationPage):
             restart.connect("clicked", lambda *_: self.window.play(self.item, 0))
             row.append(restart)
         data = item.get("UserData") or {}
-        row.append(self._toggle("object-select-symbolic", "Mark as Played",
-                                "Mark as Unplayed", data.get("Played", False),
-                                self.window.connection.jellyfin.set_played))
-        row.append(self._toggle("emblem-favorite-symbolic", "Add to Favorites",
+        offline = self.window.offline
+        # Without the server a downloaded video can still be marked; the
+        # server hears of it later (docs/downloads.md#watching-offline).
+        played = self._toggle("object-select-symbolic", "Mark as Played",
+                              "Mark as Unplayed", data.get("Played", False),
+                              self.window.connection.jellyfin.set_played,
+                              local=offline.watching.mark
+                              if item["Id"] in offline.index else None)
+        row.append(played)
+        favorite = self._toggle("emblem-favorite-symbolic", "Add to Favorites",
                                 "Remove from Favorites",
                                 data.get("IsFavorite", False),
-                                self.window.connection.jellyfin.set_favorite))
+                                self.window.connection.jellyfin.set_favorite)
+        row.append(favorite)
+        if offline.offline:
+            favorite.set_sensitive(False)
+            favorite.set_tooltip_text(detail_downloads.NOT_OFFLINE)
+            if item["Id"] not in offline.index:
+                played.set_sensitive(False)
+                played.set_tooltip_text(detail_downloads.NOT_OFFLINE)
         box.append(row)
+        if item.get("MediaType") == "Video":
+            box.append(detail_downloads.item_button(self.window, item))
         if resume:
             bar = Gtk.ProgressBar(fraction=text.played_fraction(item))
             box.append(bar)
@@ -166,7 +208,7 @@ class DetailPage(Adw.NavigationPage):
             box.append(_dimmed(_label(("caption",), label=ends)))
         return box
 
-    def _toggle(self, icon, on_label, off_label, active, call):
+    def _toggle(self, icon, on_label, off_label, active, call, local=None):
         button = Gtk.ToggleButton(icon_name=icon, active=active,
                                   valign=Gtk.Align.CENTER)
         button.add_css_class("circular")
@@ -179,6 +221,9 @@ class DetailPage(Adw.NavigationPage):
         def toggled(*_):
             label()
             state = button.get_active()
+            if local is not None and self.window.offline.offline:
+                local(self.item["Id"], state)
+                return
 
             def done(result, error):
                 if error is not None:
@@ -187,6 +232,8 @@ class DetailPage(Adw.NavigationPage):
                     button.set_active(not state)
                     button.handler_unblock(handler)
                     label()
+                elif isinstance(result, dict):
+                    self.window.offline.watching.note(self.item["Id"], result)
             self.window.connection.call(call, done, self.item["Id"], state)
 
         label()

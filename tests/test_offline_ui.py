@@ -1,0 +1,232 @@
+"""Downloads and the offline mode through the real widgets
+(docs/downloads.md): the Download button, the Downloads page, the
+preferences, starting without the server on what is on the phone, and
+watching a downloaded video until the server is back. Needs a display."""
+import os
+from pathlib import Path
+
+import pytest
+
+from conftest import DEMO, owning_main_context, run_until
+
+if not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
+    pytest.skip("needs a display", allow_module_level=True)
+
+import gi  # noqa: E402
+
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+from gi.repository import Adw, Gtk  # noqa: E402
+from phosh_toolkit import router  # noqa: E402
+from phosh_toolkit.route import REMOTE  # noqa: E402
+
+from ephyra import connection, keyring, settings  # noqa: E402
+from ephyra.connection import OFFLINE  # noqa: E402
+from ephyra.demo import DemoServer  # noqa: E402
+from ephyra.offline import demo_seed, manager, outbox  # noqa: E402
+
+CLIP = Path(__file__).resolve().parent / "data" / "media" / "tracks.mkv"
+MOVIE = "97ad993bf16905897954eb9e2fcd41cb"
+EPISODE = "6401c0cc04f9062090986291ee4b412f"      # S1:E4, seeded as a download
+
+
+def walk(widget):
+    """Every widget below `widget`, itself first."""
+    yield widget
+    child = widget.get_first_child()
+    while child is not None:
+        yield from walk(child)
+        child = child.get_next_sibling()
+
+
+def labels(widget):
+    return [w.get_label() for w in walk(widget) if isinstance(w, Gtk.Label)]
+
+
+def by_label(widget, text):
+    """The button whose content shows `text`."""
+    return next((w for w in walk(widget) if isinstance(w, Adw.ButtonContent)
+                 and w.get_label() == text), None)
+
+
+def window_for(app, server, monkeypatch, seed=False):
+    from ephyra.window import Window
+    monkeypatch.setattr(router.network, "current_ssids", lambda: None)
+    store = settings.Store()
+    account = store.load()
+    account.remote_url = server.url
+    account.server_id = server.library["server"]["Id"]
+    account.server_name = server.library["server"]["ServerName"]
+    account.user_id = server.library["user"]["Id"]
+    store.save(account)
+    keyring.store(keyring.TOKEN, "demo-token")
+    if seed:
+        demo_seed.seed(manager.downloads_root(account), DEMO, server.library)
+    conn = connection.Connection(store, watch=False)
+    window = Window(app, conn)
+    window.set_default_size(360, 720)
+    window.present()
+    return window, conn
+
+
+def test_download_a_movie_see_it_on_the_downloads_page_and_remove_it(app, demo, monkeypatch):
+    from ephyra.preferences import PreferencesDialog
+    window, conn = window_for(app, demo, monkeypatch)
+    run_until(lambda: window.main is not None and conn.state == REMOTE)
+    run_until(lambda: window.main.stack.get_visible_child_name() == "home")
+    window.offline.downloads.downloader.set_allowed(True)
+    window.show_item(demo.items[MOVIE])
+    page = window.nav.get_visible_page()
+    run_until(lambda: page.stack.get_visible_child_name() == "content")
+    button = by_label(page, "Download").get_parent()
+    button.emit("clicked")
+    run_until(lambda: window.offline.downloads.state(MOVIE)[0] == manager.READY)
+    assert by_label(page, "Downloaded") is not None
+    # The page lists it, with its size, under Movies.
+    window.nav.pop()
+    window.main.show("downloads")
+    downloads = window.main.content_pages["downloads"]
+    run_until(lambda: downloads.get_visible_child_name() == "list")
+    assert "The Lighthouse Keeper" in " ".join(labels(downloads))
+    # Home shows it as "Downloaded" too, also online.
+    window.main.content_pages["home"].load()
+    run_until(lambda: "Downloaded" in labels(window.main.content_pages["home"]))
+    # Preferences: the space used, and Remove All Downloads at once.
+    dialog = PreferencesDialog(window)
+    dialog.present(window)
+    remove = next(w for w in walk(dialog) if isinstance(w, Gtk.Button)
+                  and w.get_label() == "Remove All Downloads")
+    remove.emit("clicked")
+    assert not window.offline.downloads.has_downloads()
+    run_until(lambda: downloads.get_visible_child_name() == "empty")
+    dialog.close()
+    window.destroy()
+
+
+def test_without_the_server_the_app_opens_on_the_downloads_and_goes_on_when_it_is_back(
+        app, demo, monkeypatch):
+    # The phone has downloads and the server is not there.
+    demo.stop()
+    window, conn = window_for(app, demo, monkeypatch, seed=True)
+    run_until(lambda: conn.state == OFFLINE)
+    main = window.main
+    run_until(lambda: main.stack.get_visible_child_name() == "downloads")
+    assert main.banner.get_revealed()
+    assert main.banner.get_title() == "Offline · Showing downloads"
+    assert main.banner.get_button_label() == "Try Again"
+    # The libraries stay in the sidebar, not available; search too.
+    rows = [main.sidebar_list.get_row_at_index(i) for i in range(5)]
+    assert [r.key for r in rows if r][:2] == ["home", "downloads"]
+    assert not rows[2].get_sensitive() and rows[2].get_tooltip_text() == "Not available offline"
+    assert not main.search.get_sensitive()
+    # Home: only what is on the phone.
+    main.show("home")
+    home = main.content_pages["home"]
+    run_until(lambda: home.get_visible_child_name() == "content")
+    assert "Downloaded" in labels(home) and "Continue Watching" not in labels(home)
+    # An episode's page is made from the download; the series' too.
+    episode = window.offline.index.item(EPISODE)
+    window.show_item(episode)
+    detail = window.nav.get_visible_page()
+    run_until(lambda: detail.stack.get_visible_child_name() == "content")
+    assert "Harbour Tales" in labels(detail)
+    assert by_label(detail, "Downloaded") is not None
+    window.nav.pop()
+    window.show_item({"Id": episode["SeriesId"], "Type": "Series", "Name": "Harbour Tales"})
+    series = window.nav.get_visible_page()
+    run_until(lambda: series.stack.get_visible_child_name() == "content")
+    assert "Seasons" in labels(series)
+    window.nav.pop()
+
+    # Watching a downloaded episode offline: nothing goes to a server
+    # and the result waits in the outbox.
+    index = window.offline.index
+    index.path(index.get(EPISODE).media).write_bytes(CLIP.read_bytes())
+    # The demo episode is 43 minutes long; the clip is 30 s.
+    index.add(index.get(EPISODE), dict(episode, RunTimeTicks=300_000_000))
+    with owning_main_context():
+        window.play(episode, 0)
+        player = window.nav.get_visible_page()
+        run_until(lambda: player.started, 20)
+        assert player.is_local and player.stream.uri.startswith("file://")
+        run_until(lambda: player.media.position_now() >= 3_000_000, 20)
+        window.nav.pop()
+        run_until(lambda: player.stopped)
+    entry = window.offline.downloads.outbox.entries[EPISODE]
+    assert entry["kind"] == outbox.POSITION and entry["ticks"] >= 3 * 10_000_000
+    assert index.item(EPISODE)["UserData"]["PlaybackPositionTicks"] == entry["ticks"]
+
+    # The server is back: the banner goes, the libraries come, and the
+    # position is sent with the time it was watched.
+    back = DemoServer(DEMO).start()
+    try:
+        conn.account.remote_url = back.url
+        banner_button = main.banner
+        banner_button.emit("button-clicked")
+        run_until(lambda: conn.state == REMOTE)
+        run_until(lambda: not main.banner.get_revealed())
+        run_until(lambda: len(window.offline.downloads.outbox) == 0, 20)
+        call = next(c for c in back.user_data_calls if c[0] == "POST UserData")
+        assert call[1] == EPISODE and call[2]["LastPlayedDate"] == entry["at"]
+        assert call[2]["PlaybackPositionTicks"] == entry["ticks"]
+        run_until(lambda: not main.offline_mode)
+        assert main.sidebar_list.get_row_at_index(2).get_sensitive()
+    finally:
+        back.stop()
+    window.destroy()
+
+
+def test_series_page_has_the_smart_downloads_switch(app, demo, monkeypatch):
+    window, conn = window_for(app, demo, monkeypatch)
+    run_until(lambda: conn.state == REMOTE)
+    run_until(lambda: window.main is not None and window.main.views)
+    # What the page connects to the downloads goes with the page.
+    downloads, live = window.offline.downloads, set()
+    connect, disconnect = downloads.connect, downloads.disconnect
+
+    def counted_connect(*args):
+        handler = connect(*args)
+        live.add(handler)
+        return handler
+
+    def counted_disconnect(handler):
+        live.discard(handler)
+        disconnect(handler)
+    monkeypatch.setattr(downloads, "connect", counted_connect, raising=False)
+    monkeypatch.setattr(downloads, "disconnect", counted_disconnect, raising=False)
+    before = set(live)
+    series = demo.items["3005f49a4acf9e2325113a48321293a9"]
+    window.show_item(series)
+    page = window.nav.get_visible_page()
+    run_until(lambda: page.stack.get_visible_child_name() == "content")
+    switch = next(w for w in walk(page) if isinstance(w, Adw.SwitchRow))
+    assert switch.get_title() == "Smart Downloads"
+    assert "Keep the next 3 episodes" in switch.get_subtitle()
+    switch.set_active(True)
+    assert window.offline.smart.series(series["Id"])["smart"]
+    run_until(lambda: live != before)
+    window.nav.pop()
+    run_until(lambda: live == before)
+    window.destroy()
+
+
+def test_signing_out_can_keep_or_remove_the_downloads(app, demo, monkeypatch):
+    from ephyra.offline.index import Index
+    from ephyra.preferences import PreferencesDialog
+    window, conn = window_for(app, demo, monkeypatch, seed=True)
+    run_until(lambda: window.main is not None and conn.state == REMOTE)
+    root = window.offline.downloads.root
+    assert len(Index(root))
+    dialog = PreferencesDialog(window)
+    dialog.present(window)
+    # Asked with downloads on the phone: the dialog offers to remove them.
+    shown = []
+    monkeypatch.setattr(Adw.AlertDialog, "present",
+                        lambda alert, _parent: shown.append(alert))
+    dialog._on_sign_out()
+    assert shown[0].has_response("remove")
+    dialog._on_sign_out_response(None, "remove")
+    assert window.offline is None and not conn.account.signed_in
+    assert not len(Index(root))
+    assert not (root / "items").exists() or not any((root / "items").rglob("*.mkv"))
+    window.destroy()

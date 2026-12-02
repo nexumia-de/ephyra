@@ -99,3 +99,31 @@ cloud on x86_64 only; nothing below has run on the phone.
   and a long run; the demo's highest is 6.9 Mbit/s)
 - [ ] Set `quality_home` and `quality_away` in `ephyra/settings.py`
   from the results and record the numbers in [playback](playback.md).
+
+## Downloads and offline mode on the phone (issues 41–45)
+
+Covered in the cloud by `tests/test_downloads.py`,
+`tests/test_offline_ui.py` and `tests/test_offline_rules.py` against the
+demo server ([downloads](downloads.md)). Not checked on a phone or
+against a real server.
+
+- [ ] (owner's server) Download a movie as *Original*: it completes, the
+  file plays offline, and breaking the connection half way (flight mode)
+  continues with `Range` instead of starting again.
+- [ ] Download a movie as 720p: the converted `stream.mp4` plays and can
+  be seeked; if it cannot, note it here and in [downloads](downloads.md).
+- [ ] With the account's *Allow media downloading* off: Ephyra says so
+  once and downloads 720p.
+- [ ] *Any Wi-Fi*: no download on mobile data; *Mobile Data Too* downloads
+  there. (The metered flag comes through the network portal in the
+  Flatpak.)
+- [ ] Flight mode, start the app: it opens on Downloads with the banner;
+  watch a downloaded episode to the end, then leave flight mode: the
+  banner goes and Continue Watching and the played badge on the server
+  and another client are right.
+- [ ] Watch an episode on another client while the phone is offline and
+  on the phone (older): the server's newer state wins after reconnecting.
+- [ ] Smart Downloads on for a series: watch three episodes, come home;
+  the next ones arrive and the watched ones go after the chosen delay.
+- [ ] Space limit reached: the Downloads page says smart downloads are
+  paused; a full disk never drops below 500 MB free.

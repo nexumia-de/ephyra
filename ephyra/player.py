@@ -10,6 +10,7 @@ from phosh_toolkit import route
 from phosh_toolkit.media import Media
 
 from ephyra import images, playback, text, widgets
+from ephyra.offline.local import stream_for
 from ephyra.rotator import Rotator
 from ephyra.screen_off import ScreenOffPause
 from ephyra.sessions import Sessions
@@ -53,6 +54,10 @@ class PlayerPage(Adw.NavigationPage):
         self.audio_index = None
         self.subtitle_index = None
         self.is_video = item.get("MediaType") != "Audio"
+        self.offline = window.offline
+        # A downloaded file plays from the phone (docs/downloads.md).
+        self.is_local = False
+        self.finished = False
         self.proxy = window.proxy
         # The server side of the streams: at most one per player, stopped
         # when replaced or left (docs/playback.md).
@@ -333,6 +338,11 @@ class PlayerPage(Adw.NavigationPage):
     def prepare(self, replace=None):
         """Ask the server for a stream. `replace`: what _end_stream()
         returned for the stream being left, stopped on the server first."""
+        local = None if self.force_transcode else stream_for(
+            self.offline.downloads, self.item)
+        if local is not None and replace is None:
+            GLib.idle_add(self._on_local_stream, local)
+            return
         # The track indexes count only with their media source.
         source = replace[0].media_source_id if replace else None
         self.sessions.open(self._on_stream, self.item, self.bitrate(),
@@ -340,14 +350,21 @@ class PlayerPage(Adw.NavigationPage):
                            force=self.force_transcode, replace=replace,
                            source=source)
 
+    def _on_local_stream(self, stream):
+        if not self.stopped:
+            self._on_stream(stream, None)
+        return GLib.SOURCE_REMOVE
+
     def _on_stream(self, stream, error):
         if error is not None:
             self._fail(str(error), getattr(error, "details", ""))
             return
         self.stream = stream
+        self.is_local = getattr(stream, "local", False)
         self.audio_index = stream.audio_index
         self.subtitle_index = stream.subtitle_index
-        log.info("%s %s", stream.method, stream.path)
+        log.info("%s %s", stream.method, "downloaded file" if self.is_local
+                 else stream.path)
         for track in stream.source.get("MediaStreams") or []:
             if track.get("Type") == "Subtitle":
                 # Never the DeliveryUrl itself: it carries the token.
@@ -369,17 +386,28 @@ class PlayerPage(Adw.NavigationPage):
                                                          self._report_progress))
             self._timers.append(GLib.timeout_add_seconds(1, self._tick))
             if self.is_video:
-                self.skipper.load(self.conn.call, self.conn.jellyfin, self.item,
-                                  self._on_extras)
+                self._load_extras()
         if not self._inhibit:
             self._inhibit = self.window.get_application().inhibit(
                 self.window, Gtk.ApplicationInhibitFlags.IDLE |
                 Gtk.ApplicationInhibitFlags.SUSPEND, "Playing media")
         self._show_controls()
 
+    def _load_extras(self):
+        """Segments and the next episode: from the server, or without it
+        from the download (the next episode only if it is downloaded too)."""
+        if self.is_local and self.offline.offline:
+            record = self.offline.index.get(self.item["Id"])
+            self.skipper.set_local(record.segments if record else {},
+                                   self.offline.catalog.following(self.item),
+                                   self._on_extras)
+        else:
+            self.skipper.load(self.conn.call, self.conn.jellyfin, self.item,
+                              self._on_extras)
+
     def _start_media(self):
         stream = self.stream
-        url = self.proxy.url(stream.path)
+        url = stream.uri if self.is_local else self.proxy.url(stream.path)
         # Not Gtk.MediaFile: GTK 4.20 reads http:// through GIO, which
         # the Flatpak can't (phosh_toolkit.media).
         self.media = Media(url, video=self.item.get("MediaType") != "Audio",
@@ -421,7 +449,7 @@ class PlayerPage(Adw.NavigationPage):
         page = Adw.StatusPage(icon_name="dialog-error-symbolic",
                               title="Can\u2019t Play This", description=message)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
-        if not self.force_transcode:
+        if not self.force_transcode and not (self.is_local and self.offline.offline):
             button = Gtk.Button(label="Convert on the Server",
                                 halign=Gtk.Align.CENTER)
             button.add_css_class("pill")
@@ -512,9 +540,11 @@ class PlayerPage(Adw.NavigationPage):
                 self._report("Progress")
             self._show_controls()
         if name == "ended" and media.get_ended():
+            self.finished = True
             if self.skipper.wants_next():
                 self.play_next()
             else:
+                self._say_next_missing()
                 self.window.nav.pop()
 
     def _update_ends(self):
@@ -562,6 +592,13 @@ class PlayerPage(Adw.NavigationPage):
         self._on_hidden()
         self.window.play_instead(self, episode, rotated=rotated,
                                  rotation_fullscreen=rotation_fullscreen)
+
+    def _say_next_missing(self):
+        """Offline, the next episode exists but is not on the phone."""
+        record = self.offline.index.get(self.item["Id"])
+        if (self.offline.offline and record is not None and record.next_id
+                and record.next_id not in self.offline.index):
+            self.window.toast("Next episode not downloaded")
 
     def set_auto_next(self, on):
         """The switch in the settings sheet: the same setting as in the
@@ -760,6 +797,13 @@ class PlayerPage(Adw.NavigationPage):
     def _report(self, event):
         if not self.stream:
             return
+        if self.is_local:
+            # What was watched stays on the phone, and the server is told
+            # when it can be reached (ephyra/offline/watching.py).
+            self.offline.watching.progress(self.item["Id"], self.position(),
+                                           self.duration())
+            if not self.offline.watching.online:
+                return
         payload = self.stream.report(self.position(),
                                      paused=not (self.media and self.media.get_playing()),
                                      event=event)
@@ -798,8 +842,30 @@ class PlayerPage(Adw.NavigationPage):
 
     def _stop_stream(self):
         replace = self._end_stream()
-        if replace is not None:
+        if replace is None:
+            return
+        if getattr(replace[0], "local", False):
+            self._stop_local(*replace)
+        else:
             self.sessions.stop(*replace)
+
+    def _stop_local(self, stream, position, failed):
+        """A downloaded video stopped: tell the server, or keep it for
+        later. A file that never played changes nothing."""
+        if failed:
+            return
+        watching = self.offline.watching
+        played, ticks = watching.stopped(stream.item_id, position,
+                                         stream.duration, self.finished)
+        if not watching.online:
+            return
+
+        def done(result, error):
+            if error is not None:
+                log.info("stop report: %s", error)
+                watching.defer(stream.item_id, played, ticks)
+        self.conn.call(self.conn.jellyfin.report, done, "Stopped",
+                       stream.stop_report(position))
 
     def _on_hidden(self, *_):
         if self.stopped:

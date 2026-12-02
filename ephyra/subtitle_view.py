@@ -4,6 +4,7 @@ position (docs/playback.md#audio-and-subtitles)."""
 import logging
 
 from gi.repository import GLib, Gtk
+from phosh_toolkit import tasks
 
 from ephyra import playback, subtitles
 
@@ -41,8 +42,10 @@ class SubtitleView:
         self.track = None
         self.label.set_visible(False)
         path = stream.subtitle_path if stream else None
+        # A downloaded subtitle is read from the phone.
+        local = getattr(stream, "subtitle_file", None) if stream else None
         self._wanted = (stream, stream.subtitle_index) if stream else None
-        if not path:
+        if not path and local is None:
             if stream and (stream.subtitle_index or -1) >= 0:
                 log.debug("subtitle %s: nothing to fetch (%s)",
                           stream.subtitle_index,
@@ -51,10 +54,12 @@ class SubtitleView:
             return
         wanted = self._wanted
         jellyfin = self._jellyfin
-        log.debug("subtitle %s: fetching %s", stream.subtitle_index, path)
+        log.debug("subtitle %s: fetching %s", stream.subtitle_index, local or path)
 
         def fetch():
-            return subtitles.Track(subtitles.parse_srt(jellyfin.text(path)))
+            srt = (local.read_text("utf-8-sig", errors="replace") if local
+                   else jellyfin.text(path))
+            return subtitles.Track(subtitles.parse_srt(srt))
 
         def done(track, error):
             if self._wanted != wanted or stream.subtitle_index != wanted[1]:
@@ -69,7 +74,7 @@ class SubtitleView:
             self.track = track
             if not self._timer:
                 self._timer = GLib.timeout_add(EVERY, self._update)
-        self._call(fetch, done)
+        (tasks.run if local else self._call)(fetch, done)
 
     def stop(self):
         """No more subtitles (the player closed)."""

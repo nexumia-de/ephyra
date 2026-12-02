@@ -28,17 +28,6 @@ CLIP = Path(__file__).resolve().parent / "data" / "media" / "clip.webm"
 TRACKS = CLIP.with_name("tracks.mkv")
 
 
-@pytest.fixture(scope="module")
-def app():
-    """One application for all tests: a second one with the same id can't
-    register on the session bus."""
-    from ephyra.main import Application
-    application = Application()
-    application.register(None)
-    Adw.init()
-    yield application
-
-
 def visible(window):
     return window.nav.get_visible_page()
 

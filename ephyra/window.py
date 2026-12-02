@@ -7,6 +7,7 @@ from ephyra import connection as connection_module
 from ephyra.browse import MainPage, SearchPage
 from ephyra.detail import DetailPage
 from ephyra.images import Images
+from ephyra.offline.service import Offline
 from ephyra.player import PlayerPage
 from ephyra.setup import SetupPage
 
@@ -26,6 +27,9 @@ class Window(Adw.ApplicationWindow):
         # new address (phosh-toolkit docs/shared-connection.md).
         self.proxy.follow(connection)
         self.main = None
+        # Downloads, watching and smart downloads of the signed-in server
+        # (docs/downloads.md); made when the library opens.
+        self.offline = None
         self.nav = Adw.NavigationView()
         self.toasts = Adw.ToastOverlay(child=self.nav)
         self.set_content(self.toasts)
@@ -46,6 +50,7 @@ class Window(Adw.ApplicationWindow):
             self.show_setup()
         self.connect("close-request", lambda *_: self.proxy.stop())
         self.connect("destroy", lambda *_: self._close_main())
+        self.connect("destroy", lambda *_: self._stop_offline())
 
     def _collapse(self, collapsed):
         self._collapsed = collapsed
@@ -59,10 +64,26 @@ class Window(Adw.ApplicationWindow):
 
     def show_setup(self):
         self._close_main()
+        self._stop_offline()
         self.nav.replace([SetupPage(self)])
+
+    def _start_offline(self):
+        if self.offline is None:
+            self.offline = Offline(self.connection)
+            self.images.local = self.offline.index.local_image
+            self.offline.downloads.connect(
+                "message", lambda _d, text: self.toast(text))
+            self.offline.start()
+
+    def _stop_offline(self):
+        if self.offline is not None:
+            self.offline.close()
+            self.offline = None
+            self.images.local = None
 
     def show_library(self):
         self._close_main()
+        self._start_offline()
         self.main = MainPage(self)
         self.main.split.set_collapsed(self._collapsed)
         self.nav.replace([self.main])
@@ -81,6 +102,14 @@ class Window(Adw.ApplicationWindow):
         if 0 <= index < len(keys):
             self.main.show(keys[index])
             self.main.split.set_show_content(True)
+
+    def show_downloads(self):
+        """The Downloads page (Ctrl+D)."""
+        if not self.main:
+            return
+        self.nav.pop_to_page(self.main)
+        self.main.show("downloads")
+        self.main.split.set_show_content(True)
 
     def show_search(self):
         if self.main and not isinstance(self.nav.get_visible_page(), SearchPage):
@@ -123,6 +152,8 @@ class Window(Adw.ApplicationWindow):
                 self.main.refresh()
             return GLib.SOURCE_REMOVE
         GLib.timeout_add(500, refresh)
+        if self.offline is not None:
+            self.offline.smart.later()
 
     def _on_proxy_login(self, connection, url):
         """The reverse proxy in front of the server wants its own login

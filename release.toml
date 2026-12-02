@@ -8,15 +8,20 @@ version-files = ["meson.build", "ephyra/__init__.py"]
 # the app serves itself (EPHYRA_DEMO, docs/release-channels.md). No
 # network is used.
 [screenshots]
-env = { EPHYRA_DEMO = "{root}/tests/data/demo", TZ = "Europe/Berlin" }
+env = { EPHYRA_DEMO = "{root}/tests/data/demo", EPHYRA_DEMO_DOWNLOADS = "1", TZ = "Europe/Berlin" }
 expose = ["{root}/tests/data/demo"]
 delay = 4
 
 [[screenshots.shot]]
 name = "home"
-caption = "Continue watching, next episodes and the newest movies"
+caption = "Downloads, continue watching, next episodes and the newest movies"
 
 [[screenshots.shot]]
 name = "movies"
 caption = "A movie library"
 actions = ["app.show-view(1)"]
+
+[[screenshots.shot]]
+name = "downloads"
+caption = "Movies and episodes on the phone, to watch without a connection"
+actions = ["app.show-downloads"]

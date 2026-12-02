@@ -75,6 +75,14 @@ class Skipper:
                 done()
         call(fetch, arrived)
 
+    def set_local(self, answer, following, done=None):
+        """Segments (the server's answer, kept with the download) and the
+        next episode, without asking the server."""
+        self.segments = segments.parse(answer)
+        self.next_episode = following
+        if done:
+            done()
+
     # --- state ---------------------------------------------------------
 
     def up_next_due(self, position, duration):
