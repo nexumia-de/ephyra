@@ -1,5 +1,8 @@
 # Directory Update Log
 
+## 2026-12-06
+* **Update**: the reusable workflows of phosh-toolkit are pinned to v0.10.0 (`3cf8d3f`, before v0.9.0). Its Flatpak workflow takes each screenshot once (phone, light) on a pull request instead of at every size and colour scheme, and a newer push cancels the builds of the older one; release pull requests, pushes to the default branch and tags are unchanged. The `phosh-toolkit` module in the manifest stays at its tag.
+
 ## 2026-12-02
 * **Update**: Second review of the downloads pull request ([downloads](downloads.md)): watching part of a watched download again no longer marks it unwatched, locally or on the server; pages loaded before the outbox was sent no longer overwrite what waits in it; an unreadable `index.json` no longer deletes every downloaded file at the next start; server dates with a UTC offset are read right; *Try Again* also restarts a download's failed subtitles and images; the download controls stop listening when their page is closed (they never got `destroy` and kept closed pages alive); Home without a server and without downloads shows the error page with *Try Again* again.
 * **Update**: Review of the downloads pull request: downloads are kept per server **and account**, so watched state recorded offline is never sent with another user's token; the sign-out dialog offers to remove the downloads (#42); cancelling or removing an unfinished converted download stops the server's encoder; a smart download cancelled from its page is not fetched again; downloading an item again within the Undo toast's time no longer loses its metadata ([downloads](downloads.md), [decision](decisions/downloads.md)).
