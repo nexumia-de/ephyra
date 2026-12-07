@@ -63,8 +63,12 @@ widgets. Decision and trade-offs: [Jellyfin look](decisions/jellyfin-style.md).
    fading into the page (`.ephyra-backdrop-fade`), then the title in
    `title-1`, a facts line (`2021 · 1 h 52 min · 12 · ★ 7.1`), the
    `suggested-action` pill "Play" or "Resume 40:00", round buttons for
-   play from start, played and favourite, "Ends at 22:14", overview,
-   genres. Seasons, episodes and tracks are `boxed-list` rows with
+   play from start (`media-skip-backward-symbolic`), played
+   (`object-select-symbolic`) and favourite (`non-starred-symbolic`,
+   `starred-symbolic` when on), "Ends at 22:14", overview, genres.
+   Played and favourite, when on, are filled with the accent like the
+   played badge (`.ephyra-toggle:checked`), so their state reads at a
+   glance without a tooltip. Seasons, episodes and tracks are `boxed-list` rows with
    thumbnails.
 7. **Player.** Black letterbox (`.ephyra-video`, content colour), `osd`
    header and controls that hide after 3 s while a video plays and come
@@ -91,6 +95,9 @@ widgets. Decision and trade-offs: [Jellyfin look](decisions/jellyfin-style.md).
 - [ ] Played badge, unplayed count and progress bar still visible on
       the changed cards.
 - [ ] Icon-only buttons have tooltips and accessible labels.
+- [ ] Every icon name exists in the runtime's Adwaita theme
+      (`tests/test_icons.py` checks the host's; a missing one shows
+      GTK's "missing image" box).
 
 [^jf-palette]: jellyfin-web, base theme palette
 [^jf-card]: jellyfin-web, card styles

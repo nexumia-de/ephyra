@@ -32,6 +32,14 @@ def visible(window):
     return window.nav.get_visible_page()
 
 
+def descendants(widget):
+    child = widget.get_first_child()
+    while child is not None:
+        yield child
+        yield from descendants(child)
+        child = child.get_next_sibling()
+
+
 def test_setup_sign_in_browse_and_play(app, mtls_demo, pki, trust, monkeypatch,
                                        caplog):
     from ephyra.browse import MainPage
@@ -102,6 +110,19 @@ def test_setup_sign_in_browse_and_play(app, mtls_demo, pki, trust, monkeypatch,
     detail = visible(window)
     assert isinstance(detail, DetailPage)
     run_until(lambda: detail.stack.get_visible_child_name() == "content")
+
+    # Played and favourite (#48): a star that fills when on; the on state
+    # is drawn in the accent by .ephyra-toggle:checked.
+    toggles = [w for w in descendants(detail) if w.has_css_class("ephyra-toggle")]
+    favorite = toggles[-1]
+    assert favorite.get_icon_name() == "non-starred-symbolic"
+    favorite.set_active(True)
+    assert favorite.get_icon_name() == "starred-symbolic"
+    assert favorite.get_tooltip_text() == "Remove from Favorites"
+    run_until(lambda: mtls_demo.items[movie["Id"]]["UserData"]["IsFavorite"])
+    favorite.set_active(False)
+    assert favorite.get_icon_name() == "non-starred-symbolic"
+    run_until(lambda: not mtls_demo.items[movie["Id"]]["UserData"]["IsFavorite"])
 
     with owning_main_context():
         # The demo "video" is not media: the player shows its error page and

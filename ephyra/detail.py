@@ -168,7 +168,7 @@ class DetailPage(Adw.NavigationPage):
         play.connect("clicked", lambda *_: self.window.play(self.item, resume))
         row.append(play)
         if resume:
-            restart = Gtk.Button(icon_name="view-refresh-symbolic",
+            restart = Gtk.Button(icon_name="media-skip-backward-symbolic",
                                  valign=Gtk.Align.CENTER,
                                  tooltip_text="Play from Start")
             restart.update_property([Gtk.AccessibleProperty.LABEL],
@@ -180,13 +180,14 @@ class DetailPage(Adw.NavigationPage):
         offline = self.window.offline
         # Without the server a downloaded video can still be marked; the
         # server hears of it later (docs/downloads.md#watching-offline).
-        played = self._toggle("object-select-symbolic", "Mark as Played",
+        played = self._toggle(("object-select-symbolic",) * 2, "Mark as Played",
                               "Mark as Unplayed", data.get("Played", False),
                               self.window.connection.jellyfin.set_played,
                               local=offline.watching.mark
                               if item["Id"] in offline.index else None)
         row.append(played)
-        favorite = self._toggle("emblem-favorite-symbolic", "Add to Favorites",
+        favorite = self._toggle(("non-starred-symbolic", "starred-symbolic"),
+                                "Add to Favorites",
                                 "Remove from Favorites",
                                 data.get("IsFavorite", False),
                                 self.window.connection.jellyfin.set_favorite)
@@ -208,12 +209,15 @@ class DetailPage(Adw.NavigationPage):
             box.append(_dimmed(_label(("caption",), label=ends)))
         return box
 
-    def _toggle(self, icon, on_label, off_label, active, call, local=None):
-        button = Gtk.ToggleButton(icon_name=icon, active=active,
-                                  valign=Gtk.Align.CENTER)
+    def _toggle(self, icons, on_label, off_label, active, call, local=None):
+        """A round toggle; `icons` is (off, on). The on state is drawn in
+        the accent (.ephyra-toggle), like the played badge on posters."""
+        button = Gtk.ToggleButton(active=active, valign=Gtk.Align.CENTER)
         button.add_css_class("circular")
+        button.add_css_class("ephyra-toggle")
 
         def label():
+            button.set_icon_name(icons[button.get_active()])
             tip = off_label if button.get_active() else on_label
             button.set_tooltip_text(tip)
             button.update_property([Gtk.AccessibleProperty.LABEL], [tip])
