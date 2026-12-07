@@ -146,6 +146,12 @@ class Window(Adw.ApplicationWindow):
     def after_playback(self, item):
         """Positions and played marks changed: reload the pages that show
         them, once the player is gone."""
+        self.marks_changed(500)
+
+    def marks_changed(self, delay=0):
+        """Played marks changed (after watching, or a series or season
+        marked at once): reload every page and Home that show them, and
+        let smart downloads see them."""
         def refresh():
             stack = self.nav.get_navigation_stack()
             for i in range(stack.get_n_items()):
@@ -155,7 +161,7 @@ class Window(Adw.ApplicationWindow):
             if self.main:
                 self.main.refresh()
             return GLib.SOURCE_REMOVE
-        GLib.timeout_add(500, refresh)
+        GLib.timeout_add(delay, refresh)
         if self.offline is not None:
             self.offline.smart.later()
 

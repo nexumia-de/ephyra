@@ -68,6 +68,17 @@ widgets. Decision and trade-offs: [Jellyfin look](decisions/jellyfin-style.md).
    thumbnails. An album's page has its square cover (240 px, centred)
    instead of a backdrop, the artist first in the facts line and Play or
    Resume for the whole album ([albums](player-controls.md#albums)).
+   Series, season and episode pages look like a movie's (#52): a
+   series has the pill "Play S1:E4" or "Resume S1:E4 · 12:00" for its
+   Next Up episode, played and favourite (the Next Up row stays); a
+   season shows the series' backdrop, the show's name in `title-1`,
+   "Season 1 · 6 episodes" as facts and a played button for the whole
+   season, with "Season 1" in the header; an episode shows its own still
+   (else the series' backdrop) and the show's name as an accent link in
+   line with the title, still 44 px high (`.ephyra-series-link`); a
+   long name wraps. Marking a series or a season played loads every
+   open page and Home again, as after watching, so the episodes and
+   Next Up show the change, and smart downloads look again.
 7. **Player.** Black letterbox (`.ephyra-video`, content colour), `osd`
    header and controls that hide after 3 s while a video plays and come
    back on a tap; seek bar, back 10 s, play/pause, forward 30 s,
