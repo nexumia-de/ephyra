@@ -510,11 +510,17 @@ def test_player_never_leaves_a_transcode_running(app, demo, monkeypatch):
         window.play(movie, 0)
         player = visible(window)
         run_until(lambda: player.stack.get_visible_child_name() == "error", 20)
-        # The technical line waits behind a closed Details expander (#53).
+        # The technical line waits behind a closed Details button (#53),
+        # which stays centred when the line opens.
         details = player.stack.get_child_by_name("error").get_child() \
             .get_last_child()
-        assert isinstance(details, Gtk.Expander) and not details.get_expanded()
-        assert "direct play" in details.get_child().get_label()
+        toggle, revealer = details.get_first_child(), details.get_last_child()
+        assert isinstance(toggle, Gtk.ToggleButton)
+        assert toggle.get_halign() == Gtk.Align.CENTER
+        assert not revealer.get_reveal_child()
+        assert "direct play" in revealer.get_child().get_label()
+        toggle.set_active(True)
+        assert revealer.get_reveal_child()
         run_until(lambda: len(stopped()) == 1)
         direct = stopped()[0]
         assert direct[1] is True and player.stream is None
