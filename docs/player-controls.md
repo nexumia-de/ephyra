@@ -1,8 +1,8 @@
 ---
 type: Concept
 title: Player controls
-description: Touch and mouse controls of the video player as phone streaming apps have them - double tap on the sides to seek, big buttons in the middle, a button that turns the player sideways for a portrait phone, the end time, Skip Intro / Skip Credits, the next episode with a countdown that can be turned off, and pausing when the screen turns off.
-tags: [player, controls, gestures, touch, rotation, segments, next-episode, autoplay, screen-off]
+description: Touch and mouse controls of the video player as phone streaming apps have them - double tap on the sides to seek, big buttons in the middle, a button that turns the player sideways for a portrait phone, the end time, Skip Intro / Skip Credits, the next episode with a countdown that can be turned off, and pausing when the screen turns off; albums played track after track with Previous / Next Track.
+tags: [player, controls, gestures, touch, rotation, segments, next-episode, autoplay, screen-off, music, album]
 resource: ../ephyra/player.py
 generated: { by: claude-code/2.1.318, at: 2026-11-05T08:30:00Z }
 sources:
@@ -46,8 +46,8 @@ Video and Jellyfin's own Android app, within libadwaita's look:
 
 - **Big buttons in the middle** (video only): back, play/pause and
   forward as round `osd` buttons (56 and 72 px), shown and hidden
-  together with the header and the seek bar. Audio keeps small buttons
-  in the bottom bar under the cover.
+  together with the header and the seek bar. Music has its buttons in
+  the bottom bar instead ([albums](#albums)).
 - **Seek feedback**: a double tap hides the controls and shows a round
   bubble on the tapped side with an arrow and the seconds skipped so far
   ("20 s"); it fades after 0.8 s.
@@ -196,6 +196,48 @@ A Flatpak needs `--talk-name=org.gnome.Mutter.DisplayConfig` for that,
 the change is global (it stays if the app crashes) and auto-rotate turns
 it back. Decision: [rotate in the app](decisions/rotate-in-app.md).
 
+# Albums
+
+Issue #49: an album plays as an album, and the player for music has
+touch-sized controls.
+
+- **Queue**: a track started from an album's page (its row, its play
+  button, or the page's Play / Resume) plays the album's tracks after
+  it, in the page's order (`ParentIndexNumber,IndexNumber,SortName`, disc
+  by disc). `ephyra/track_queue.py` holds the tracks and the index; at a
+  track's end the player is replaced by one for the next track (no
+  animation, as for the next episode, `window.play_instead`), so back
+  still leads to the album page, and each track has its own stream,
+  start, progress and stop report. After the last track the player
+  closes. A track played from elsewhere (search, home) plays alone.
+- **Previous Track / Next Track** (`media-skip-backward/forward-symbolic`)
+  around back 10 s, play/pause and forward 30 s, shown only with more
+  than one track; Next Track is greyed on the last one. Previous Track
+  in the first 5 s goes to the track before, later (or on the first
+  track) back to the start of this one, as music players do.
+- **Album page Play**: plays the album from its first track. **Resume**
+  instead when a track was listened to (played or started): it goes on
+  with the track listened to last (`UserData.LastPlayedDate`, else the
+  highest number), at its position if the server kept one, else with the
+  track after it; the line under the button names that track ("From 3.
+  Slack Water"). Play from Start (round button) starts at track 1. When
+  the last track was listened to last, the button says Play again.
+- **Music player**: the bars stay (they never hide, there is nothing
+  under them) and the content sits between them: the square cover
+  (240 px), the track's name in `title-2` and its artists (else the
+  album artist) under it. The header shows the album and "Track 2 of
+  4". Bottom bar: seek bar, elapsed time and duration under its ends,
+  "Ends at …" on its own line, then the five buttons, round, at least
+  48 px (play/pause 56 px, `suggested-action`; `.ephyra-audio-transport`
+  in `style.css`, toolkit adaptive rules 10/11 ask for 44 px). No
+  fullscreen button, double click or F key for music. `ephyra/audio_view.py`.
+- Tracks the server sends without their album's fields (the demo
+  library's) get the album's id, name, artist and cover from the album
+  page, so the player shows the cover.
+- Tested by `tests/test_track_queue.py` and `tests/test_album_ui.py`
+  (album page, the next track at the end of a 3 s clip, Next and
+  Previous Track, button sizes).
+
 # Verified (2026-11-04)
 
 - Headless phoc at 360×720 (scale 2) and 1000×700 on the owner's phone
@@ -233,6 +275,10 @@ it back. Decision: [rotate in the app](decisions/rotate-in-app.md).
   Phosh does not show.
 
 # Open
+
+- Albums with a real server: whether Jellyfin keeps a position for
+  music tracks (Resume then goes on inside the track) or only marks
+  them played (Resume goes on with the next track); both are handled.
 
 - On the phone: does the power button make `screensaver-active` true
   (through the portal in the Flatpak), so the video pauses; and does a

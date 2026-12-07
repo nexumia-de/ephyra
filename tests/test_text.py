@@ -34,6 +34,12 @@ def test_movie_facts():
     assert text.facts(movie) == "2021 · 1 h 52 min · 12 · ★ 7.1"
 
 
+def test_album_facts_start_with_the_artist():
+    album = {"Type": "MusicAlbum", "AlbumArtist": "The Low Tides",
+             "ProductionYear": 2020}
+    assert text.facts(album) == "The Low Tides · 2020"
+
+
 def test_resume_and_ends_at():
     item = {"RunTimeTicks": 3600 * 10_000_000,
             "UserData": {"PlaybackPositionTicks": 1200 * 10_000_000}}
