@@ -59,8 +59,12 @@ def title(item):
 
 def facts(item):
     """"2021 · 1 h 52 min · 12 · ★ 7.1" for the detail page; an album's
-    starts with its artist."""
+    starts with its artist, a season's with its name ("Season 1 · 6
+    episodes")."""
     parts = []
+    if item.get("Type") == "Season" and item.get("SeriesName"):
+        # The title is the show's name (series_header.title).
+        parts.append(item.get("Name", ""))
     if item.get("Type") == "MusicAlbum" and item.get("AlbumArtist"):
         parts.append(item["AlbumArtist"])
     if item.get("Type") == "Episode" and episode_code(item):
@@ -70,6 +74,9 @@ def facts(item):
     if item.get("Type") == "Series" and item.get("ChildCount"):
         n = item["ChildCount"]
         parts.append(f"{n} season" + ("" if n == 1 else "s"))
+    if item.get("Type") == "Season" and item.get("ChildCount"):
+        n = item["ChildCount"]
+        parts.append(f"{n} episode" + ("" if n == 1 else "s"))
     if duration(item.get("RunTimeTicks")):
         parts.append(duration(item["RunTimeTicks"]))
     if item.get("OfficialRating"):
