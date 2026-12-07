@@ -90,9 +90,13 @@ class PreferencesDialog(Adw.PreferencesDialog):
         # When the focus was inside the page left behind, the view stack
         # moves it to the first widget of the new page: on Connection the
         # Server Address, with its text selected and the on-screen
-        # keyboard over the page (#51, adaptive rule 11).
-        if isinstance(self.get_focus(), Gtk.Editable):
+        # keyboard over the page (#51, adaptive rule 11). The move also
+        # selects the whole text, which stays highlighted without focus.
+        focus = self.get_focus()
+        if isinstance(focus, Gtk.Editable):
             self.set_focus(None)
+            position = focus.get_position()
+            focus.select_region(position, position)
 
     def toast(self, message):
         self.add_toast(Adw.Toast(title=GLib.markup_escape_text(message)))

@@ -385,6 +385,7 @@ def test_connection_tab_opens_without_a_focused_text_field(app, demo,
     run_until(lambda: connection_page.get_mapped())
     assert not isinstance(dialog.get_focus(), Gtk.Editable)
     assert not dialog.form.remote.has_focus()
+    assert not dialog.form.remote.get_selection_bounds()
     dialog.close()
     window.destroy()
 

@@ -86,8 +86,8 @@ widgets. Decision and trade-offs: [Jellyfin look](decisions/jellyfin-style.md).
    phone the dialog opens with it on a General row), the view stack
    moves it into the next page, on Connection into Server Address with
    its text selected and the on-screen keyboard over the page.
-   `PreferencesDialog` clears such a focus on `notify::visible-page`
-   (#51).
+   `PreferencesDialog` clears such a focus and the text selection on
+   `notify::visible-page` (#51).
 9. **Not Jellyfin's brand.** No Jellyfin logo, wordmark or icon
    anywhere; the app icon is Ephyra's own (an eight-armed young
    jellyfish). The About dialog and the metainfo say Ephyra is not
