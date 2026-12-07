@@ -193,13 +193,15 @@ def details_toggle(details):
     button = Gtk.ToggleButton(child=content, halign=Gtk.Align.CENTER,
                               height_request=44)
     button.add_css_class("flat")
-    button.update_state([Gtk.AccessibleState.EXPANDED], [False])
+    # EXPANDED may also be "undefined", so GTK reads it as an int: a
+    # Python bool would be read as 0 (with a warning) and stay "collapsed".
+    button.update_state([Gtk.AccessibleState.EXPANDED], [0])
 
     def toggled(button):
         shown = button.get_active()
         revealer.set_reveal_child(shown)
         content.set_icon_name("pan-down-symbolic" if shown else "pan-end-symbolic")
-        button.update_state([Gtk.AccessibleState.EXPANDED], [shown])
+        button.update_state([Gtk.AccessibleState.EXPANDED], [int(shown)])
     button.connect("toggled", toggled)
     box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
     box.append(button)
