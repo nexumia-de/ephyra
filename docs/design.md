@@ -46,7 +46,8 @@ widgets. Decision and trade-offs: [Jellyfin look](decisions/jellyfin-style.md).
    year or `S1:E4 · Episode` in `caption` + `dimmed` below. Two columns
    at 360 px, more as the window grows. No horizontal carousels:
    Jellyfin's scrolling rows become wrapping grids, and sections with
-   more items have "Show All".
+   more items have "Show All". Library grids keep Home's 12 px side
+   margin (15 px with the cards' own padding).
    **Libraries** sort and filter from a menu button in the content
    header (`view-sort-descending-symbolic`, "Sort and Filter", only on a
    library, not on Home): Sort By Name, Date Added, Release Date or
@@ -54,7 +55,11 @@ widgets. Decision and trade-offs: [Jellyfin look](decisions/jellyfin-style.md).
    new sort key starts in its natural order (names A to Z, the newest
    and best rated first). The choice is kept per library in the account
    file (`library_options`, `ephyra/library.py`); a filter that leaves
-   nothing says "No Matching Items" instead of "Empty Library".
+   nothing says "No Matching Items" instead of "Empty Library", with a
+   `pill` button **Show All Items** that turns the filters off
+   (`library.show-all`). While a filter is on, the sort button has the
+   `accent` class and its tooltip and label say "Sort and Filter
+   (Filtered)". The search field's placeholder is "Search Library".
 5. **Indicators like Jellyfin's.** A played item gets a round accent
    badge with a check in the poster's top right corner; a series gets
    its unplayed episode count there; a started item shows its position
@@ -88,6 +93,10 @@ widgets. Decision and trade-offs: [Jellyfin look](decisions/jellyfin-style.md).
    its text selected and the on-screen keyboard over the page.
    `PreferencesDialog` clears such a focus and the text selection on
    `notify::visible-page` (#51).
+   One Retry per error: while the content shows an error page with its
+   own Retry, the "Can’t reach the server" banner hides (`MainPage.
+   _update_banner`); the page's Retry also looks for the server again.
+   Texts use typographic quotes and apostrophes (’, “ ”), toolkit rule 7.
 9. **Not Jellyfin's brand.** No Jellyfin logo, wordmark or icon
    anywhere; the app icon is Ephyra's own (an eight-armed young
    jellyfish). The About dialog and the metainfo say Ephyra is not

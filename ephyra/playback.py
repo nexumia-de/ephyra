@@ -240,7 +240,7 @@ def choose(item, info, device_id, token):
         # MediaSourceManager sets this from the user's policy
         # (EnableVideoPlaybackTranscoding, docs/playback.md).
         raise NoPlayableSource(
-            "Your Jellyfin user may not have videos converted. In Jellyfin's "
+            "Your Jellyfin user may not have videos converted. In Jellyfin\u2019s "
             "dashboard, open Users, choose your user and turn on \u201cAllow "
             "video playback that requires transcoding\u201d.", details)
     raise NoPlayableSource("The server offered no converted stream for this file",
@@ -261,6 +261,6 @@ def without_token(path):
 def _error_text(code):
     return {
         "NotAllowed": "Your account may not play this",
-        "NoCompatibleStream": "The server can't convert this file for the phone",
+        "NoCompatibleStream": "The server can\u2019t convert this file for the phone",
         "RateLimitExceeded": "The server is busy, try again later",
     }.get(code, "No playable media")

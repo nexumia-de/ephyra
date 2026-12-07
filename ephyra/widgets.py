@@ -174,3 +174,17 @@ def section(title, child, action=None):
     box.append(header)
     box.append(child)
     return box
+
+
+def details_expander(details):
+    """A closed "Details" expander with a selectable caption line, for
+    technical details under an error page (they can be copied into an
+    issue). The title row is 44 px high for a finger."""
+    title = Gtk.Label(label="Details", margin_top=12, margin_bottom=12)
+    label = Gtk.Label(label=details, wrap=True, selectable=True,
+                      justify=Gtk.Justification.CENTER)
+    label.add_css_class("caption")
+    label.add_css_class("dimmed")
+    label.add_css_class("dim-label")
+    return Gtk.Expander(label_widget=title, child=label,
+                        halign=Gtk.Align.CENTER)

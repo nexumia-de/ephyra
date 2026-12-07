@@ -18,6 +18,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gtk  # noqa: E402
 from phosh_toolkit import router  # noqa: E402
+from phosh_toolkit.http import NETWORK, HttpError  # noqa: E402
 from phosh_toolkit.route import REMOTE  # noqa: E402
 
 from ephyra import connection, keyring, settings  # noqa: E402
@@ -229,4 +230,45 @@ def test_signing_out_can_keep_or_remove_the_downloads(app, demo, monkeypatch):
     assert window.offline is None and not conn.account.signed_in
     assert not len(Index(root))
     assert not (root / "items").exists() or not any((root / "items").rglob("*.mkv"))
+    window.destroy()
+
+
+def test_one_try_again_while_an_error_page_shows(app, demo, monkeypatch):
+    # Server gone after the libraries loaded: the library's error page has
+    # its own Retry, so the "Can’t reach the server" banner hides (#53).
+    window, conn = window_for(app, demo, monkeypatch)
+    run_until(lambda: window.main is not None and conn.state == REMOTE)
+    main = window.main
+    run_until(lambda: "home" in main.content_pages
+              and main.content_pages["home"].get_visible_child_name() == "content")
+    # The server goes away (kept-alive connections would still reach the
+    # demo server after stop()).
+    conn.account.remote_url = "http://127.0.0.1:9"
+
+    def unreachable(*_args, **_kwargs):
+        raise HttpError(NETWORK, "Connection refused")
+    monkeypatch.setattr(conn.jellyfin, "items", unreachable)
+    window.show_view(1)
+    movies = main.content_pages[main.views[0]["Id"]]
+    run_until(lambda: movies.get_visible_child_name() == "error")
+    assert conn.state == OFFLINE
+    assert main.banner.get_title() == "Can’t reach the server"
+    assert not main.banner.get_revealed()
+    page = movies.get_child_by_name("error")
+    assert page.get_title() == "Can’t Load the Library"
+    assert [w.get_label() for w in walk(page) if isinstance(w, Gtk.Button)] == ["Retry"]
+    # Home still shows what it loaded: there the banner is the only button.
+    main.show("home")
+    assert main.banner.get_revealed()
+    window.destroy()
+
+
+def test_error_page_without_libraries_hides_the_banner(app, demo, monkeypatch):
+    demo.stop()
+    window, conn = window_for(app, demo, monkeypatch)
+    run_until(lambda: conn.state == OFFLINE)
+    main = window.main
+    run_until(lambda: main.stack.get_visible_child_name() == "error")
+    assert main.stack.get_visible_child().get_title() == "Can’t Reach the Server"
+    assert not main.banner.get_revealed()
     window.destroy()

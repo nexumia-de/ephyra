@@ -175,6 +175,14 @@ def main():
                 image(episode, "Primary", 480, 270, "")
                 if s == 0 and number == 1 and e <= 3:
                     episode["UserData"]["Played"] = True
+    # Jellyfin counts the unplayed episodes of a series and a season
+    # (UserItemDataDto.UnplayedItemCount); the poster shows it.
+    for folder in items:
+        if folder["Type"] in ("Series", "Season"):
+            key = "SeriesId" if folder["Type"] == "Series" else "SeasonId"
+            folder["UserData"]["UnplayedItemCount"] = sum(
+                1 for i in items if i["Type"] == "Episode"
+                and i[key] == folder["Id"] and not i["UserData"]["Played"])
     album = add(Name="Tidal Sketches", Type="MusicAlbum", IsFolder=True,
                 ParentId=views["music"]["Id"], ProductionYear=2020,
                 AlbumArtist="The Low Tides", ChildCount=4)
@@ -183,6 +191,7 @@ def main():
         add(Name=title, Type="Audio", MediaType="Audio",
             ParentId=album["Id"], AlbumId=album["Id"], Album=album["Name"],
             AlbumArtist="The Low Tides", IndexNumber=t,
+            AlbumPrimaryImageTag=album["ImageTags"]["Primary"],
             RunTimeTicks=(180 + t * 20) * 10_000_000)
 
     harbour_ep4 = next(i for i in items if i.get("SeriesName") == "Harbour Tales"
