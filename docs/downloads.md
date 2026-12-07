@@ -212,4 +212,4 @@ data directory with downloads of the demo library (placeholder media);
 offline.
 
 [^jellyfin]: Jellyfin.Api `LibraryController.GetDownload`, `VideosController.GetVideoStreamByContainer`, `ItemsController.GetItemUserData`/`UpdateItemUserData`, `PlaystateController.MarkPlayedItem`, `TvShowsController`.
-[^toolkit-downloads]: phosh-toolkit `docs/downloads.md`, released as `v0.9.0`.
+[^toolkit-downloads]: phosh-toolkit `docs/downloads.md`, released as `v0.10.0`.

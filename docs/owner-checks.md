@@ -113,7 +113,8 @@ against a real server.
   once and downloads 720p.
 - [ ] *Any Wi-Fi*: no download on mobile data; *Mobile Data Too* downloads
   there. (The metered flag comes through the network portal in the
-  Flatpak.)
+  Flatpak and, since phosh-toolkit `v0.10.0`, from NetworkManager's
+  active devices.)
 - [ ] Flight mode, start the app: it opens on Downloads with the banner;
   watch a downloaded episode to the end, then leave flight mode: the
   banner goes and Continue Watching and the played badge on the server
