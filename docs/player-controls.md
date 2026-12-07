@@ -231,12 +231,17 @@ touch-sized controls.
   48 px (play/pause 56 px, `suggested-action`; `.ephyra-audio-transport`
   in `style.css`, toolkit adaptive rules 10/11 ask for 44 px). No
   fullscreen button, double click or F key for music. `ephyra/audio_view.py`.
+- **Short windows** (a landscape phone, 720×360, leaves about 165 px
+  between the bars): an `AdwBreakpointBin` over the space between the
+  bars puts a 112 px cover beside the names below 340 px of height, and
+  leaves the cover out below 150 px (the 360×294 minimum window), so
+  nothing runs under the header or the bottom bar.
 - Tracks the server sends without their album's fields (the demo
   library's) get the album's id, name, artist and cover from the album
   page, so the player shows the cover.
 - Tested by `tests/test_track_queue.py` and `tests/test_album_ui.py`
   (album page, the next track at the end of a 3 s clip, Next and
-  Previous Track, button sizes).
+  Previous Track, button sizes, the player at 720×360).
 
 # Verified (2026-11-04)
 

@@ -16,7 +16,7 @@ import gi  # noqa: E402
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Gtk  # noqa: E402
+from gi.repository import Adw, Gtk  # noqa: E402
 
 ALBUM = "2a33ffb1b642d37b6a4aedc133886b96"   # Tidal Sketches, 4 tracks
 CLIP = Path(__file__).resolve().parent / "data" / "media" / "clip.webm"
@@ -39,11 +39,11 @@ def labels(root):
     return [w.get_label() for w in widgets_of(root, Gtk.Label)]
 
 
-def album_page(app, signed_in):
+def album_page(app, signed_in, size=(360, 720)):
     from ephyra.detail import DetailPage
     from ephyra.window import Window
     window = Window(app, signed_in)
-    window.set_default_size(360, 720)
+    window.set_default_size(*size)
     window.present()
     run_until(lambda: window.main is not None)
     window.show_item({"Id": ALBUM, "Type": "MusicAlbum", "Name": "Tidal Sketches"})
@@ -115,4 +115,30 @@ def test_a_track_plays_the_rest_of_the_album(app, demo, signed_in):
         window.nav.pop()
         run_until(lambda: before.stopped)
         assert window.nav.get_visible_page() is page
+    window.destroy()
+
+
+def test_music_player_fits_a_landscape_phone(app, demo, signed_in):
+    """720×360: the cover goes beside the names and nothing runs under
+    the header or the bottom bar."""
+    from ephyra import audio_view
+    from ephyra.widgets import Artwork
+    demo.media = CLIP.read_bytes()
+    window, page = album_page(app, signed_in, size=(720, 360))
+    with owning_main_context():
+        page._play(page.tracks[0], 0)
+        player = window.nav.get_visible_page()
+        run_until(lambda: widgets_of(player.overlay, Adw.BreakpointBin))
+        playing, = widgets_of(player.overlay, Adw.BreakpointBin)
+        cover, = widgets_of(playing, Artwork)
+        run_until(lambda: cover.get_width() == cover.get_height()
+                  == audio_view.SMALL_COVER)
+        height = player.overlay.get_height()
+        for widget in [cover] + widgets_of(playing, Gtk.Label):
+            ok, bounds = widget.compute_bounds(player.overlay)
+            assert ok
+            assert bounds.get_y() >= 0
+            assert bounds.get_y() + bounds.get_height() <= height
+        window.nav.pop()
+        run_until(lambda: player.stopped)
     window.destroy()

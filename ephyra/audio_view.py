@@ -1,23 +1,32 @@
 """The player's look for music: the cover with the track and artist under
 it, and a bottom bar with the end time on its own line and large
 transport buttons (docs/player-controls.md#albums)."""
-from gi.repository import Gtk, Pango
+from gi.repository import Adw, Gtk, Pango
 
 from ephyra import images, widgets
 
 COVER = 240
+# The space between the bars of a landscape phone (720×360) or a short
+# window: the cover goes left of the names and shrinks; below TINY it
+# is left out, so nothing runs under the bars.
+SHORT, SMALL_COVER, TINY = 340, 112, 150
 
 
 def now_playing(images_, track):
-    """Cover, track name and artist, centred over the player's content."""
+    """Cover, track name and artist, centred in the space between the
+    player's bars (the whole overlay, so breakpoints see its height)."""
     box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6,
                   halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER,
                   margin_start=24, margin_end=24)
     art = widgets.Artwork(1, natural_width=COVER, max_height=COVER)
     art.set_halign(Gtk.Align.CENTER)
+    art.set_valign(Gtk.Align.CENTER)
     art.set_margin_bottom(12)
     art.show(images_, images.primary(track), 360, widgets.icon_for(track))
     box.append(art)
+    names = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6,
+                    valign=Gtk.Align.CENTER)
+    labels = []
     for text, css in ((track.get("Name", ""), "title-2"),
                       (artist(track), "dimmed")):
         if not text:
@@ -27,8 +36,37 @@ def now_playing(images_, track):
         label.add_css_class(css)
         if css == "dimmed":
             label.add_css_class("dim-label")
-        box.append(label)
-    return box
+        names.append(label)
+        labels.append(label)
+    box.append(names)
+    # Taps go to the player's overlay below (play/pause, seek).
+    bin_ = Adw.BreakpointBin(child=box, width_request=1, height_request=1,
+                             can_target=False)
+    short = Adw.Breakpoint.new(Adw.BreakpointCondition.parse(
+        f"max-height: {SHORT}px"))
+    short.connect("apply", lambda *_: _layout(box, art, labels, True))
+    short.connect("unapply", lambda *_: _layout(box, art, labels, False))
+    bin_.add_breakpoint(short)
+    tiny = Adw.Breakpoint.new(Adw.BreakpointCondition.parse(
+        f"max-height: {TINY}px"))
+    tiny.add_setter(art, "visible", False)
+    bin_.add_breakpoint(tiny)
+    return bin_
+
+
+def _layout(box, art, labels, short):
+    """Cover above the names, or a small one beside them."""
+    box.set_orientation(Gtk.Orientation.HORIZONTAL if short
+                        else Gtk.Orientation.VERTICAL)
+    box.set_spacing(18 if short else 6)
+    art.set_margin_bottom(0 if short else 12)
+    size = SMALL_COVER if short else COVER
+    art.frame.natural_width = art.frame.max_height = size
+    art.frame.queue_resize()
+    for label in labels:
+        label.set_xalign(0 if short else 0.5)
+        label.set_justify(Gtk.Justification.LEFT if short
+                          else Gtk.Justification.CENTER)
 
 
 def artist(track):
