@@ -58,8 +58,11 @@ class Rotator(Gtk.Widget):
         portrait = height > width
         if portrait != self._portrait:
             self._portrait = portrait
-            # Not during allocation: listeners may change widgets.
-            GLib.idle_add(self.notify, "portrait")
+            # Not during allocation: listeners may change widgets. Default
+            # priority: a video redraws all the time, and an idle source
+            # waits behind every redraw (#21).
+            GLib.idle_add(self.notify, "portrait",
+                          priority=GLib.PRIORITY_DEFAULT)
 
     def do_dispose(self):
         if self.child is not None:

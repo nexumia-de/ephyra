@@ -1,5 +1,8 @@
 # Directory Update Log
 
+## 2026-12-07
+* **Fix**: #21, UI test hanging while Home loads: the cause is the main loop's priorities. A worker's answer was posted as an idle source (priority 200), and while the loading spinner redraws on every frame and a frame takes longer than the refresh interval, GTK's redraw (120) is always ready and the idle source never runs. Ephyra's own hand-offs now use `GLib.PRIORITY_DEFAULT`: download progress from the engine's workers (`offline/manager.py`), starting a downloaded stream (`player.py`) and the rotation notice (`rotator.py`, a playing video redraws all the time). Test: a download change arrives while a window takes 30 ms per frame (it did not before). Home's own request goes through `phosh_toolkit.tasks`, fixed in nexumia-de/phosh-toolkit#100; the pin to the tag with that fix is #61 ([owner checks](owner-checks.md)).
+
 ## 2026-12-06
 * **Update**: the reusable workflows of phosh-toolkit are pinned to v0.10.0 (`3cf8d3f`, before v0.9.0). Its Flatpak workflow takes each screenshot once (phone, light) on a pull request instead of at every size and colour scheme, and a newer push cancels the builds of the older one; release pull requests, pushes to the default branch and tags are unchanged. The `phosh-toolkit` module in the manifest stays at its tag.
 
