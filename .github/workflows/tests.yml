@@ -35,7 +35,7 @@ jobs:
             gir1.2-soup-3.0 gir1.2-secret-1 glib-networking \
             gir1.2-gstreamer-1.0 gstreamer1.0-plugins-base \
             gstreamer1.0-plugins-good openssl xvfb xauth \
-            appstream desktop-file-utils
+            appstream desktop-file-utils adwaita-icon-theme
       - name: Validate metadata
         run: |
           desktop-file-validate data/*.desktop

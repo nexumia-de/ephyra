@@ -32,6 +32,25 @@
   color: var(--accent-fg-color);
 }
 
+/* Played and favourite on a detail page: the on state in the accent,
+   like the played badge, so it reads at a glance (issue #48). */
+.ephyra-toggle:checked {
+  background-color: @accent_bg_color;
+  background-color: var(--accent-bg-color);
+  color: @accent_fg_color;
+  color: var(--accent-fg-color);
+}
+
+/* The fill above replaces Adwaita's hover and press shading; put it back
+   on top, as Adwaita does for suggested-action. */
+.ephyra-toggle:checked:hover {
+  background-image: image(alpha(currentColor, 0.1));
+}
+
+.ephyra-toggle:checked:active {
+  background-image: image(alpha(currentColor, 0.2));
+}
+
 /* Resume position along the poster's bottom edge. */
 .ephyra-poster-progress {
   margin: 0 8px 6px 8px;
