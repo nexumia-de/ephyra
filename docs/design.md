@@ -67,8 +67,9 @@ widgets. Decision and trade-offs: [Jellyfin look](decisions/jellyfin-style.md).
    (`object-select-symbolic`) and favourite (`non-starred-symbolic`,
    `starred-symbolic` when on), "Ends at 22:14", overview, genres.
    Played and favourite, when on, are filled with the accent like the
-   played badge (`.ephyra-toggle:checked`), so their state reads at a
-   glance without a tooltip. Seasons, episodes and tracks are `boxed-list` rows with
+   played badge (`.ephyra-toggle:checked`, with Adwaita's hover and
+   press shading on top), so their state reads at a glance without a
+   tooltip. Seasons, episodes and tracks are `boxed-list` rows with
    thumbnails.
 7. **Player.** Black letterbox (`.ephyra-video`, content colour), `osd`
    header and controls that hide after 3 s while a video plays and come

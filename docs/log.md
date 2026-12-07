@@ -2,6 +2,7 @@
 
 ## 2026-12-07
 * **Update**: [Design](design.md) rule 6 and checklist, issue #48: the detail page's favourite button used `emblem-favorite-symbolic`, which is in neither the GNOME 51 runtime nor the host's Adwaita, and showed the "missing image" box. Favourite is now `non-starred-symbolic`/`starred-symbolic`, Play from Start `media-skip-backward-symbolic`, and the on state of played and favourite is filled with the accent (`.ephyra-toggle:checked`). New `tests/test_icons.py` resolves every `*-symbolic` name in `ephyra/` in the Adwaita theme; CI installs `adwaita-icon-theme` for it.
+* **Update**: [Design](design.md) rule 6, review of #60: the accent fill of `.ephyra-toggle:checked` is set at application priority and so also replaced Adwaita's hover and press shading; `:checked:hover` and `:checked:active` now lay `alpha(currentColor, …)` over the accent, as Adwaita does for `suggested-action`.
 
 ## 2026-12-06
 * **Update**: the reusable workflows of phosh-toolkit are pinned to v0.10.0 (`3cf8d3f`, before v0.9.0). Its Flatpak workflow takes each screenshot once (phone, light) on a pull request instead of at every size and colour scheme, and a newer push cancels the builds of the older one; release pull requests, pushes to the default branch and tags are unchanged. The `phosh-toolkit` module in the manifest stays at its tag.

@@ -113,8 +113,9 @@ def test_setup_sign_in_browse_and_play(app, mtls_demo, pki, trust, monkeypatch,
 
     # Played and favourite (#48): a star that fills when on; the on state
     # is drawn in the accent by .ephyra-toggle:checked.
-    toggles = [w for w in descendants(detail) if w.has_css_class("ephyra-toggle")]
-    favorite = toggles[-1]
+    favorite, = [w for w in descendants(detail)
+                 if w.has_css_class("ephyra-toggle")
+                 and w.get_tooltip_text() == "Add to Favorites"]
     assert favorite.get_icon_name() == "non-starred-symbolic"
     favorite.set_active(True)
     assert favorite.get_icon_name() == "starred-symbolic"
