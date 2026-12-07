@@ -341,7 +341,10 @@ class PlayerPage(Adw.NavigationPage):
         local = None if self.force_transcode else stream_for(
             self.offline.downloads, self.item)
         if local is not None and replace is None:
-            GLib.idle_add(self._on_local_stream, local)
+            # Default priority: an idle source waits behind every redraw
+            # and never runs while slow frames keep redrawing (#21).
+            GLib.idle_add(self._on_local_stream, local,
+                          priority=GLib.PRIORITY_DEFAULT)
             return
         # The track indexes count only with their media source.
         source = replace[0].media_source_id if replace else None

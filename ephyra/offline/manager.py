@@ -1,7 +1,8 @@
 """The downloads of one server on this phone: the engine's queue, the
 index of what is there and the rules around them (docs/downloads.md).
 Every method is for the main loop; the engine's worker threads reach it
-through `GLib.idle_add`."""
+through `GLib.idle_add` at default priority (an idle source never runs
+while slow frames keep the window redrawing, #21)."""
 import logging
 import time
 from collections import namedtuple
@@ -95,7 +96,7 @@ class Downloads(GObject.Object):
         return jellyfin.open_download(plan.path(job.id, jellyfin.device_id), headers)
 
     def _from_worker(self, job):
-        GLib.idle_add(self._on_job, job)
+        GLib.idle_add(self._on_job, job, priority=GLib.PRIORITY_DEFAULT)
 
     def _on_job(self, job):
         if job is not None and job.state == DONE:

@@ -18,29 +18,26 @@ by deleting it and record the result where the item says.
 
 ## UI test that sometimes hangs while Home loads (issue 21)
 
-Seen once in the cloud: a run of `tests/test_ui.py` under load failed in
-the sign-in test and then hung in the teardown of the mutual-TLS demo
-server, its accept thread waiting in `do_handshake()` for a client that
-never finished the handshake (py-spy; that run's log was lost). Fixed:
-the demo server shakes hands in each connection's own thread with a 10 s
-limit, so one stalled client no longer holds up every other request.
-Also fixed: the library page asked for the libraries twice during
-sign-in, and a replaced page loaded them again on every route change, so
-a late 401 signed out a connection of an earlier test and cleared the
-next test's token (the "next test fails too" of the issue). The
-sign-in test now records every request and answer with times
-(`ephyra.connection`, `ephyra.browse`). 20 runs of the two UI tests on
-`main` before the fixes passed, so the fix is not proven by a failing
-run.
+Cause found on 2026-12-07 from a failed CI run (run 47820983547): the
+Home request's `call` was logged without its `answer` while all six
+workers of `phosh_toolkit.tasks` were idle. The answer was posted to the
+main loop as an idle source (priority 200) and never ran: Home's loading
+spinner redraws on every frame, GTK's redraw runs at priority 120, and
+when a frame takes longer than the refresh interval (a busy runner with
+software rendering, a busy phone) a redraw is always ready. Reproduced
+under xvfb with 20–50 ms frames, also with a plain `GLib.MainLoop` as
+in the app. Ephyra's own hand-offs (download progress, starting a
+downloaded stream, the rotation notice) now use
+`GLib.PRIORITY_DEFAULT`; `tasks.run` gets the same fix in
+nexumia-de/phosh-toolkit#100 and needs a toolkit tag.
 
-Since the pin moved to toolkit `v0.7.0`, `testing.run_until()` also
-prints all thread stacks before a timeout.
+Earlier fixes from this issue stay: the mutual-TLS demo server shakes
+hands in each connection's own thread with a 10 s limit, the library
+page asks for the libraries once, and the sign-in test records every
+request and answer with times (`ephyra.connection`, `ephyra.browse`).
 
-- [ ] If the test times out again, read "Captured log call" and the
-  thread stacks of that run: a `call` without its `answer` names the
-  request that was lost. Open a new issue with both. (phone
-  2026-12-01: nothing to test on the phone – this waits for a CI run
-  that times out)
+- [ ] (owner only) Tag phosh-toolkit once nexumia-de/phosh-toolkit#100
+  is merged; the firm then moves Ephyra's pin (issue 61).
 
 ## Server certificate from a private CA (issue 6)
 
