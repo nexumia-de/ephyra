@@ -367,6 +367,29 @@ def test_proxy_login_opens_the_login_page(app, demo, monkeypatch):
     window.destroy()
 
 
+def test_connection_tab_opens_without_a_focused_text_field(app, demo,
+                                                           monkeypatch):
+    """On the phone the dialog opens with the focus on a row of General.
+    The view stack then moves it into the next page; on Connection it
+    must not land in Server Address, which would open the on-screen
+    keyboard over the page (#51)."""
+    from ephyra.preferences import PreferencesDialog
+    window, _ = _episode_window(app, demo, monkeypatch)
+    dialog = PreferencesDialog(window)
+    dialog.present(window)
+    general_page = dialog.style_row.get_ancestor(Adw.PreferencesPage)
+    run_until(lambda: dialog.get_focus() is not None
+              and dialog.get_focus().is_ancestor(general_page))
+    connection_page = dialog.save.get_ancestor(Adw.PreferencesPage)
+    dialog.set_visible_page(connection_page)
+    run_until(lambda: connection_page.get_mapped())
+    assert not isinstance(dialog.get_focus(), Gtk.Editable)
+    assert not dialog.form.remote.has_focus()
+    assert not dialog.form.remote.get_selection_bounds()
+    dialog.close()
+    window.destroy()
+
+
 def test_playing_video_follows_the_route(app, demo, monkeypatch):
     """When the route changes (Wi-Fi gone), the media proxy cuts the
     running stream so the player reconnects through the new address."""
