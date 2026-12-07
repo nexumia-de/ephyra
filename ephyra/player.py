@@ -456,8 +456,8 @@ class PlayerPage(Adw.NavigationPage):
 
     def _fail(self, message, details=""):
         """Error page; `details` (file and server answer, see
-        playback.describe) is selectable so it can be copied into an
-        issue."""
+        playback.describe) are behind a Details button, selectable so
+        they can be copied into an issue."""
         page = Adw.StatusPage(icon_name="dialog-error-symbolic",
                               title="Can\u2019t Play This", description=message)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
@@ -469,12 +469,7 @@ class PlayerPage(Adw.NavigationPage):
             button.connect("clicked", lambda *_: self._retry_transcoded())
             box.append(button)
         if details:
-            label = Gtk.Label(label=details, wrap=True, selectable=True,
-                              justify=Gtk.Justification.CENTER)
-            label.add_css_class("caption")
-            label.add_css_class("dimmed")
-            label.add_css_class("dim-label")
-            box.append(label)
+            box.append(widgets.details_toggle(details))
             log.warning("playback details: %s", details)
         page.set_child(box)
         old = self.stack.get_child_by_name("error")

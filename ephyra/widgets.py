@@ -1,6 +1,6 @@
 """Shared widgets: poster cards and card grids; spinner, loading and error
 pages come from phosh_toolkit."""
-from gi.repository import GObject, Gtk, Pango
+from gi.repository import Adw, GObject, Gtk, Pango
 from phosh_toolkit.widgets import (Ratio, error_page, loading_page,  # noqa: F401
                                    spinner)
 
@@ -173,4 +173,37 @@ def section(title, child, action=None):
         header.append(button)
     box.append(header)
     box.append(child)
+    return box
+
+
+def details_toggle(details):
+    """A "Details" button that shows a selectable caption line, for
+    technical details under an error page (they can be copied into an
+    issue). The button stays centred when the line opens, unlike a
+    GtkExpander, whose title moves to the start once its child is wider.
+    The button is 44 px high for a finger."""
+    label = Gtk.Label(label=details, wrap=True, selectable=True,
+                      justify=Gtk.Justification.CENTER)
+    label.add_css_class("caption")
+    label.add_css_class("dimmed")
+    label.add_css_class("dim-label")
+    revealer = Gtk.Revealer(child=label,
+                            transition_type=Gtk.RevealerTransitionType.SLIDE_DOWN)
+    content = Adw.ButtonContent(label="Details", icon_name="pan-end-symbolic")
+    button = Gtk.ToggleButton(child=content, halign=Gtk.Align.CENTER,
+                              height_request=44)
+    button.add_css_class("flat")
+    # EXPANDED may also be "undefined", so GTK reads it as an int: a
+    # Python bool would be read as 0 (with a warning) and stay "collapsed".
+    button.update_state([Gtk.AccessibleState.EXPANDED], [0])
+
+    def toggled(button):
+        shown = button.get_active()
+        revealer.set_reveal_child(shown)
+        content.set_icon_name("pan-down-symbolic" if shown else "pan-end-symbolic")
+        button.update_state([Gtk.AccessibleState.EXPANDED], [int(shown)])
+    button.connect("toggled", toggled)
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+    box.append(button)
+    box.append(revealer)
     return box

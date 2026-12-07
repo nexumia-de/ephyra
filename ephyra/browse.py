@@ -9,9 +9,10 @@ from phosh_toolkit import route
 from ephyra import NAME, widgets
 from ephyra.connection import CONNECTING, OFFLINE
 from ephyra.downloads_page import DownloadsPage
-from ephyra.library import LibraryView, SortActions, sort_menu
+from ephyra.library import LibraryView, SortActions, filtered, sort_menu
 
 NOT_OFFLINE = "Not available offline"
+SORT_AND_FILTER = "Sort and Filter"
 
 log = logging.getLogger("ephyra.browse")
 
@@ -69,9 +70,9 @@ class MainPage(Adw.NavigationPage):
         self.insert_action_group("library", self.sort_actions)
         self.sort_button = Gtk.MenuButton(
             icon_name="view-sort-descending-symbolic", menu_model=sort_menu(),
-            tooltip_text="Sort and Filter", visible=False)
+            tooltip_text=SORT_AND_FILTER, visible=False)
         self.sort_button.update_property([Gtk.AccessibleProperty.LABEL],
-                                         ["Sort and Filter"])
+                                         [SORT_AND_FILTER])
         self.content_header = Adw.HeaderBar()
         self.content_header.pack_end(search)
         self.content_header.pack_end(self.sort_button)
@@ -79,6 +80,9 @@ class MainPage(Adw.NavigationPage):
         content_view.add_top_bar(self.content_header)
         content_view.add_top_bar(self.banner)
         content_view.set_content(self.stack)
+        # One Try Again per error: the banner hides while an error page
+        # with its own button is shown.
+        self.stack.connect("notify::visible-child", self._update_banner)
         self.content = Adw.NavigationPage(title="Home", child=content_view,
                                           tag="content")
 
@@ -176,16 +180,31 @@ class MainPage(Adw.NavigationPage):
                 page = LibraryView(self.window, view)
             self.content_pages[key] = page
             self.stack.add_named(page, key)
+            if isinstance(page, Gtk.Stack):
+                page.connect("notify::visible-child", self._update_banner)
         self.stack.set_visible_child_name(key)
         library = key not in ("home", "downloads")
         self.sort_button.set_visible(library)
         if library:
             self.sort_actions.show(key)
+            self._update_sort_button(key)
         names = {"home": "Home", "downloads": "Downloads"}
         self.content.set_title(names.get(key) or next(
             v["Name"] for v in self.views if v["Id"] == key))
 
+    def _update_sort_button(self, key):
+        """The sort button stands out while a Show Only filter is on."""
+        on = filtered(self.conn.account, key)
+        if on:
+            self.sort_button.add_css_class("accent")
+        else:
+            self.sort_button.remove_css_class("accent")
+        tip = f"{SORT_AND_FILTER} (Filtered)" if on else SORT_AND_FILTER
+        self.sort_button.set_tooltip_text(tip)
+        self.sort_button.update_property([Gtk.AccessibleProperty.LABEL], [tip])
+
     def _on_sort_changed(self, key):
+        self._update_sort_button(key)
         page = self.content_pages.get(key)
         if page is not None:
             page.reload()
@@ -197,12 +216,23 @@ class MainPage(Adw.NavigationPage):
             page.load()
 
     def _show_error(self, error, retry):
-        page = widgets.error_page("Can't Reach the Server", str(error), retry)
+        page = widgets.error_page("Can\u2019t Reach the Server", str(error), retry)
         old = self.stack.get_child_by_name("error")
         if old:
             self.stack.remove(old)
         self.stack.add_named(page, "error")
         self.stack.set_visible_child_name("error")
+
+    def _showing_error(self):
+        """Whether the content is an error page with its own Retry."""
+        if self.stack.get_visible_child_name() == "error":
+            return True
+        page = self.stack.get_visible_child()
+        return isinstance(page, Gtk.Stack) and page.get_visible_child_name() == "error"
+
+    def _update_banner(self, *_):
+        self.banner.set_revealed(self.conn.state == OFFLINE
+                                 and not self._showing_error())
 
     def _on_state(self, *_):
         server = self.conn.account.server_name or "Jellyfin"
@@ -214,12 +244,11 @@ class MainPage(Adw.NavigationPage):
             if self.window.offline.downloads.has_downloads():
                 self.banner.set_title("Offline · Showing downloads")
             else:
-                self.banner.set_title("Can't reach the server")
-            self.banner.set_revealed(True)
+                self.banner.set_title("Can\u2019t reach the server")
             if self.window.offline.downloads.has_downloads() and not self.offline_mode:
                 self._enter_offline()
-        else:
-            self.banner.set_revealed(False)
+        self._update_banner()
+        if not offline:
             if self.conn.state != CONNECTING and (not self.views or self.offline_mode):
                 self.reload()
 
@@ -279,7 +308,7 @@ class HomeView(Gtk.Stack):
             if old:
                 self.remove(old)
         if error is not None:
-            self.add_named(widgets.error_page("Can't Load Home", str(error),
+            self.add_named(widgets.error_page("Can\u2019t Load Home", str(error),
                                               self.load), "error")
             self.set_visible_child_name("error")
             return
@@ -313,7 +342,7 @@ class SearchPage(Adw.NavigationPage):
         super().__init__(title="Search", tag="search")
         self.window = window
         self.entry = Gtk.SearchEntry(hexpand=True,
-                                     placeholder_text="Movies, shows, music…")
+                                     placeholder_text="Search Library")
         self.entry.connect("search-changed", self._on_changed)
         self.entry.connect("activate", self._on_changed)
         header = Adw.HeaderBar(title_widget=Adw.Clamp(maximum_size=400,

@@ -92,7 +92,7 @@ class DetailPage(Adw.NavigationPage):
                 self._load_local()
                 return
             self.stack.add_named(widgets.error_page(
-                "Can't Load This", str(error), self.load), "error")
+                "Can\u2019t Load This", str(error), self.load), "error")
             self.stack.set_visible_child_name("error")
             return
         self.item, children, next_up = result
