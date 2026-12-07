@@ -50,23 +50,44 @@
   </supports>
   <screenshots>
     <screenshot type="default">
-      <caption>Continue watching, next episodes and the newest movies</caption>
-      <image>https://github.com/nexumia-de/ephyra/releases/download/v0.4.0/home-phone-light.png</image>
+      <caption>Downloads, continue watching, next episodes and the newest movies</caption>
+      <image>https://github.com/nexumia-de/ephyra/releases/download/v0.5.0/home-phone-light.png</image>
     </screenshot>
     <screenshot>
-      <caption>Continue watching, next episodes and the newest movies</caption>
-      <image>https://github.com/nexumia-de/ephyra/releases/download/v0.4.0/home-desktop-light.png</image>
-    </screenshot>
-    <screenshot>
-      <caption>A movie library</caption>
-      <image>https://github.com/nexumia-de/ephyra/releases/download/v0.4.0/movies-phone-light.png</image>
+      <caption>Downloads, continue watching, next episodes and the newest movies</caption>
+      <image>https://github.com/nexumia-de/ephyra/releases/download/v0.5.0/home-desktop-light.png</image>
     </screenshot>
     <screenshot>
       <caption>A movie library</caption>
-      <image>https://github.com/nexumia-de/ephyra/releases/download/v0.4.0/movies-desktop-light.png</image>
+      <image>https://github.com/nexumia-de/ephyra/releases/download/v0.5.0/movies-phone-light.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>A movie library</caption>
+      <image>https://github.com/nexumia-de/ephyra/releases/download/v0.5.0/movies-desktop-light.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Movies and episodes on the phone, to watch without a connection</caption>
+      <image>https://github.com/nexumia-de/ephyra/releases/download/v0.5.0/downloads-phone-light.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Movies and episodes on the phone, to watch without a connection</caption>
+      <image>https://github.com/nexumia-de/ephyra/releases/download/v0.5.0/downloads-desktop-light.png</image>
     </screenshot>
   </screenshots>
   <releases>
+    <release version="0.5.0" date="2026-12-07">
+      <description>
+        <ul>
+          <li>Albums play from start to end: the album page shows the cover, the artist and a Play button, and the music player has Previous and Next Track and larger buttons.</li>
+          <li>Download movies, episodes and whole seasons to watch them without a connection, with the next episodes of a series kept on the phone automatically if you like.</li>
+          <li>Download progress, a downloaded video and turning the phone no longer hang while the phone is too busy to draw smoothly.</li>
+          <li>Opening Preferences → Connection on the phone no longer selects the server address and opens the on-screen keyboard.</li>
+          <li>"Wi-Fi only" downloads no longer start on mobile data on phones that report it as not metered.</li>
+          <li>Poster cards no longer risk a crash when switching between light and dark.</li>
+          <li>A certificate file that cannot be read now says to export it again, and the certificate row shows the whole message.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.4.0" date="2026-11-23">
       <description>
         <ul>
