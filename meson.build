@@ -15,7 +15,9 @@ pythondir = python.get_install_dir()
 python.install_sources(
   'ephyra/__init__.py',
   'ephyra/__main__.py',
+  'ephyra/album_header.py',
   'ephyra/api.py',
+  'ephyra/audio_view.py',
   'ephyra/browse.py',
   'ephyra/library.py',
   'ephyra/connection.py',
@@ -43,6 +45,7 @@ python.install_sources(
   'ephyra/subtitles.py',
   'ephyra/taps.py',
   'ephyra/text.py',
+  'ephyra/track_queue.py',
   'ephyra/upnext.py',
   'ephyra/widgets.py',
   'ephyra/window.py',

@@ -63,6 +63,19 @@
   -gtk-icon-size: 32px;
 }
 
+/* Music: the transport buttons in the bottom bar, touch-sized
+   (toolkit adaptive rules 10/11 ask for at least 44 px). */
+.ephyra-audio-transport > button {
+  min-width: 48px;
+  min-height: 48px;
+}
+
+.ephyra-audio-transport > button.suggested-action {
+  min-width: 56px;
+  min-height: 56px;
+  -gtk-icon-size: 24px;
+}
+
 /* Double-tap seeking: the seconds skipped, on the tapped side. */
 .ephyra-seek-bubble {
   padding: 18px;

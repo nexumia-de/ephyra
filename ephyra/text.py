@@ -58,8 +58,11 @@ def title(item):
 
 
 def facts(item):
-    """"2021 · 1 h 52 min · 12 · ★ 7.1" for the detail page."""
+    """"2021 · 1 h 52 min · 12 · ★ 7.1" for the detail page; an album's
+    starts with its artist."""
     parts = []
+    if item.get("Type") == "MusicAlbum" and item.get("AlbumArtist"):
+        parts.append(item["AlbumArtist"])
     if item.get("Type") == "Episode" and episode_code(item):
         parts.append(episode_code(item))
     if item.get("ProductionYear"):

@@ -9,7 +9,7 @@ from gi.repository import Adw, Gdk, GLib, Gtk
 from phosh_toolkit import route
 from phosh_toolkit.media import Media
 
-from ephyra import images, playback, text, widgets
+from ephyra import audio_view, playback, text, widgets
 from ephyra.offline.local import stream_for
 from ephyra.rotator import Rotator
 from ephyra.screen_off import ScreenOffPause
@@ -24,13 +24,15 @@ log = logging.getLogger("ephyra.player")
 REPORT_EVERY = 10      # seconds between progress reports
 HIDE_AFTER = 3         # seconds until the controls hide while playing
 SKIP_BACK, SKIP_FORWARD = 10, 30
+RESTART_AFTER = 5      # seconds into a track: Previous Track restarts it
 
 
 class PlayerPage(Adw.NavigationPage):
     def __init__(self, window, item, start=0, force_transcode=False,
-                 rotated=False, rotation_fullscreen=False):
+                 rotated=False, rotation_fullscreen=False, queue=None):
         """`rotated`, `rotation_fullscreen`: carried over from the
-        episode before, so the next one plays turned as it was."""
+        episode before, so the next one plays turned as it was. `queue`:
+        the album's tracks (TrackQueue), played on after this one."""
         super().__init__(title=item.get("Name", ""), tag="player")
         self.window = window
         self.conn = window.connection
@@ -54,6 +56,7 @@ class PlayerPage(Adw.NavigationPage):
         self.audio_index = None
         self.subtitle_index = None
         self.is_video = item.get("MediaType") != "Audio"
+        self.queue = queue
         self.offline = window.offline
         # A downloaded file plays from the phone (docs/downloads.md).
         self.is_local = False
@@ -65,7 +68,8 @@ class PlayerPage(Adw.NavigationPage):
 
         self.picture = Gtk.Picture(content_fit=Gtk.ContentFit.CONTAIN,
                                    hexpand=True, vexpand=True)
-        self.picture.add_css_class("ephyra-video")
+        if self.is_video:
+            self.picture.add_css_class("ephyra-video")
         self.stack = Gtk.Stack()
         self.stack.add_named(self._loading(), "loading")
         overlay = Gtk.Overlay(child=self.picture)
@@ -102,17 +106,24 @@ class PlayerPage(Adw.NavigationPage):
         self.overlay = overlay
         self.stack.add_named(overlay, "video")
 
+        # Music keeps its bars: the cover sits between them.
         self.view = Adw.ToolbarView(content=self.stack,
-                                    extend_content_to_top_edge=True,
-                                    extend_content_to_bottom_edge=True,
+                                    extend_content_to_top_edge=self.is_video,
+                                    extend_content_to_bottom_edge=self.is_video,
                                     top_bar_style=Adw.ToolbarStyle.FLAT,
                                     bottom_bar_style=Adw.ToolbarStyle.FLAT)
+        if self.is_video:
+            title = item.get("Name", ""), \
+                text.title(item) if item.get("Type") == "Episode" else ""
+        else:
+            title = audio_view.window_title(item, queue)
         header = Adw.HeaderBar(title_widget=Adw.WindowTitle(
-            title=item.get("Name", ""),
-            subtitle=text.title(item) if item.get("Type") == "Episode" else ""))
-        header.add_css_class("osd")
+            title=title[0], subtitle=title[1]))
+        if self.is_video:
+            header.add_css_class("osd")
         self.fullscreen_button = Gtk.Button(icon_name="view-fullscreen-symbolic",
-                                            tooltip_text="Fullscreen")
+                                            tooltip_text="Fullscreen",
+                                            visible=self.is_video)
         self.fullscreen_button.update_property([Gtk.AccessibleProperty.LABEL],
                                                ["Fullscreen"])
         self.fullscreen_button.connect("clicked", lambda *_: self.toggle_fullscreen())
@@ -188,17 +199,11 @@ class PlayerPage(Adw.NavigationPage):
         return self.waiting
 
     def _controls(self):
-        bar = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0,
-                      margin_start=6, margin_end=6, margin_bottom=6)
-        bar.add_css_class("osd")
-        bar.add_css_class("toolbar")
         self.scale = Gtk.Scale(adjustment=Gtk.Adjustment(upper=1,
                                                          step_increment=10),
                                draw_value=False, hexpand=True)
         self.scale.update_property([Gtk.AccessibleProperty.LABEL], ["Position"])
         self.scale.connect("change-value", self._on_scale)
-        bar.append(self.scale)
-        row = Gtk.CenterBox()
         self.position_label = Gtk.Label(label="0:00")
         self.position_label.add_css_class("numeric")
         self.duration_label = Gtk.Label(label="")
@@ -208,20 +213,29 @@ class PlayerPage(Adw.NavigationPage):
         self.ends_label.add_css_class("numeric")
         self.ends_label.add_css_class("dimmed")
         self.ends_label.add_css_class("dim-label")
+        if not self.is_video:
+            return audio_view.bar(self.scale, self.position_label,
+                                  self.duration_label, self.ends_label,
+                                  self.transport)
+        bar = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0,
+                      margin_start=6, margin_end=6, margin_bottom=6)
+        bar.add_css_class("osd")
+        bar.add_css_class("toolbar")
+        bar.append(self.scale)
         end = Gtk.Box(spacing=12)
         end.append(self.ends_label)
         end.append(self.duration_label)
+        row = Gtk.CenterBox()
         row.set_start_widget(self.position_label)
-        if not self.is_video:
-            row.set_center_widget(self.transport)
         row.set_end_widget(end)
         bar.append(row)
         return bar
 
     def _transport(self):
         """Back, play/pause, forward: large round buttons over the video,
-        small flat ones in the bar for audio."""
-        buttons = Gtk.Box(spacing=24 if self.is_video else 6)
+        in the bottom bar for audio, there between Previous and Next
+        Track."""
+        buttons = Gtk.Box(spacing=24 if self.is_video else 12)
         self.play_button = self._button("media-playback-start-symbolic", "Play",
                                         self.toggle_play)
         self.play_button.add_css_class("circular")
@@ -242,6 +256,10 @@ class PlayerPage(Adw.NavigationPage):
             self.play_button.remove_css_class("flat")
             self.play_button.add_css_class("osd")
             self.play_button.add_css_class("ephyra-play")
+        else:
+            self.previous_button, self.next_track_button = audio_view.track_buttons(
+                buttons, self.play_button, self._button, self.queue,
+                self.previous_track, lambda: self.play_track(1))
         return buttons
 
     def _tracks(self):
@@ -379,8 +397,9 @@ class PlayerPage(Adw.NavigationPage):
                           track.get("IsExternalUrl"))
         log.debug("chosen: audio %s, subtitle %s", stream.audio_index,
                   stream.subtitle_index)
-        if self.item.get("MediaType") == "Audio" and not self._timers:
-            self._show_cover()
+        if not self.is_video and not self._timers:
+            self.overlay.add_overlay(audio_view.now_playing(self.window.images,
+                                                            self.item))
         self._start_media()
         self.subtitle_view.load(self.stream)
         self._update_settings_button()
@@ -434,16 +453,6 @@ class PlayerPage(Adw.NavigationPage):
         replace = self._end_stream()
         self.stack.set_visible_child_name("loading")
         self.prepare(replace)
-
-    def _show_cover(self):
-        art = widgets.Artwork(1)
-        art.show(self.window.images, images.primary(self.item), 360,
-                 widgets.icon_for(self.item))
-        art.set_halign(Gtk.Align.CENTER)
-        art.set_valign(Gtk.Align.CENTER)
-        art.set_size_request(240, -1)
-        overlay = self.stack.get_child_by_name("video")
-        overlay.add_overlay(art)
 
     def _fail(self, message, details=""):
         """Error page; `details` (file and server answer, see
@@ -546,6 +555,8 @@ class PlayerPage(Adw.NavigationPage):
             self.finished = True
             if self.skipper.wants_next():
                 self.play_next()
+            elif self.queue is not None and self.queue.has_next:
+                self.play_track(1)
             else:
                 self._say_next_missing()
                 self.window.nav.pop()
@@ -596,6 +607,22 @@ class PlayerPage(Adw.NavigationPage):
         self.window.play_instead(self, episode, rotated=rotated,
                                  rotation_fullscreen=rotation_fullscreen)
 
+    def play_track(self, step):
+        """Replace this player by one for the album's track `step` on."""
+        queue = self.queue.moved(step) if self.queue else None
+        if queue is None or self.stopped:
+            return
+        self._on_hidden()
+        self.window.play_instead(self, queue.current, start=0, queue=queue)
+
+    def previous_track(self):
+        """Back to the start of this track, or within its first seconds
+        to the track before, as music players do."""
+        if self.position() > RESTART_AFTER or not (self.queue and self.queue.has_previous):
+            self.seek_to(0)
+        else:
+            self.play_track(-1)
+
     def _say_next_missing(self):
         """Offline, the next episode exists but is not on the phone."""
         record = self.offline.index.get(self.item["Id"])
@@ -645,6 +672,8 @@ class PlayerPage(Adw.NavigationPage):
         return False
 
     def toggle_fullscreen(self):
+        if not self.is_video and not self.window.is_fullscreen():
+            return   # nothing to see bigger
         if self.window.is_fullscreen():
             self.window.unfullscreen()
         else:
@@ -770,6 +799,8 @@ class PlayerPage(Adw.NavigationPage):
         return GLib.SOURCE_REMOVE
 
     def _hide_controls(self):
+        if not self.is_video:
+            return   # music has nothing under the bars to show
         self.view.set_reveal_top_bars(False)
         self.view.set_reveal_bottom_bars(False)
         if self.center is not None:

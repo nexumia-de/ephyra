@@ -5,7 +5,8 @@ from datetime import datetime
 from gi.repository import Adw, GLib, Gtk, Pango
 from phosh_toolkit.http import HttpError
 
-from ephyra import detail_downloads, images, text, widgets
+from ephyra import album_header, detail_downloads, images, text, widgets
+from ephyra.track_queue import album_tracks, queue_from
 
 CONTAINERS = ("BoxSet", "Folder", "CollectionFolder", "Playlist")
 
@@ -30,6 +31,7 @@ class DetailPage(Adw.NavigationPage):
         self.window = window
         self.item = item
         self._tried_local = set()
+        self.tracks = []
         self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE)
         self.stack.add_named(widgets.loading_page(), "loading")
         view = Adw.ToolbarView(content=self.stack)
@@ -60,7 +62,11 @@ class DetailPage(Adw.NavigationPage):
             children = source.episodes(item["SeriesId"], item_id)
         elif local:
             children = []
-        elif kind == "MusicAlbum" or kind in CONTAINERS or item.get("IsFolder"):
+        elif kind == "MusicAlbum":
+            # Disc by disc, track by track (ItemSortBy).
+            children = source.items(item_id, limit=200,
+                                    sort="ParentIndexNumber,IndexNumber,SortName")["Items"]
+        elif kind in CONTAINERS or item.get("IsFolder"):
             children = source.items(item_id, limit=200)["Items"]
         next_up = source.next_up(1, item_id) if kind == "Series" else []
         return item, children, next_up
@@ -101,9 +107,11 @@ class DetailPage(Adw.NavigationPage):
 
     def _build(self, children, next_up):
         item = self.item
+        album = item.get("Type") == "MusicAlbum"
+        self.tracks = album_tracks(item, children) if album else []
         outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         ref = images.backdrop(item)
-        if ref and item.get("Type") != "Season":
+        if ref and item.get("Type") != "Season" and not album:
             art = widgets.Artwork(16 / 9, max_height=360)
             fade = Gtk.Box()
             fade.add_css_class("ephyra-backdrop-fade")
@@ -123,12 +131,17 @@ class DetailPage(Adw.NavigationPage):
                 {"Id": item["SeriesId"], "Type": "Series",
                  "Name": item["SeriesName"]}))
             box.append(series)
+        if album:
+            # The square cover albums have, where a movie has its backdrop.
+            box.append(album_header.cover(self.window, item))
         box.append(_label(("title-1",), label=item.get("Name", "")))
         facts = text.facts(item)
         if facts:
             box.append(_dimmed(_label(label=facts)))
         if item.get("MediaType") in ("Video", "Audio"):
             box.append(self._play_buttons(item))
+        elif self.tracks:
+            box.append(album_header.play_buttons(self.window, self.tracks))
         if item.get("Taglines"):
             box.append(_label(("heading",), label=item["Taglines"][0]))
         if item.get("Overview"):
@@ -292,14 +305,22 @@ class DetailPage(Adw.NavigationPage):
             play.update_property([Gtk.AccessibleProperty.LABEL], [f"Play {name}"])
             play.add_css_class("flat")
             play.add_css_class("circular")
-            play.connect("clicked", lambda *_: self.window.play(
+            play.connect("clicked", lambda *_: self._play(
                 child, text.resume_seconds(child)))
             row.add_suffix(play)
         if track:
-            row.connect("activated", lambda *_: self.window.play(child, 0))
+            row.connect("activated", lambda *_: self._play(child, 0))
         else:
             row.connect("activated", lambda *_: self.window.show_item(child))
         return row
+
+    def _play(self, child, start):
+        """A track plays the rest of the album after it."""
+        if self.tracks:
+            queue = queue_from(self.tracks, child)
+            self.window.play(queue.current, start, queue=queue)
+        else:
+            self.window.play(child, start)
 
     def refresh(self):
         self.load()
