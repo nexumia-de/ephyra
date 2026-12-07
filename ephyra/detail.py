@@ -158,8 +158,8 @@ class DetailPage(Adw.NavigationPage):
             row = Gtk.Box(spacing=12)
             if next_up:
                 row.append(series_header.next_up_button(self.window, next_up[0]))
-            for button in detail_marks.buttons(self.window, item, favorite=kind == "Series",
-                                               reload=self.load):
+            for button in detail_marks.buttons(self.window, item,
+                                               favorite=kind == "Series"):
                 row.append(button)
             box.append(row)
         if item.get("Taglines"):

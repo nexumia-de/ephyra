@@ -2,7 +2,7 @@
 has differently (docs/design.md, rule 6): Play or Resume for the Next Up
 episode, the season under its show's name, and the show's name as a link
 above an episode's title."""
-from gi.repository import Adw, Gtk
+from gi.repository import Adw, Gtk, Pango
 
 from ephyra import text
 
@@ -38,8 +38,12 @@ def title(item):
 
 
 def series_link(window, episode):
-    """The show's name above an episode's title, in line with it."""
-    button = Gtk.Button(label=episode["SeriesName"], halign=Gtk.Align.START)
+    """The show's name above an episode's title, in line with it. A long
+    name wraps instead of widening the page past 360 px."""
+    name = Gtk.Label(label=episode["SeriesName"], xalign=0, wrap=True,
+                     natural_wrap_mode=Gtk.NaturalWrapMode.NONE,
+                     wrap_mode=Pango.WrapMode.WORD_CHAR)
+    button = Gtk.Button(child=name, halign=Gtk.Align.START)
     button.add_css_class("ephyra-series-link")
     button.connect("clicked", lambda *_: window.show_item(
         {"Id": episode["SeriesId"], "Type": "Series",

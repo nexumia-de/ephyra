@@ -113,6 +113,40 @@ def test_season_page_has_its_show_and_marks_the_season(app, demo, signed_in):
     window.destroy()
 
 
+def test_marking_a_season_reloads_the_series_page_below(app, demo, signed_in,
+                                                       monkeypatch):
+    """The series page under the season page shows Next Up and the
+    seasons' marks: it loads again too, and smart downloads look again."""
+    window, series = open_page(app, signed_in, SERIES, "Series", "Harbour Tales")
+    looked = []
+    monkeypatch.setattr(window.offline.smart, "later",
+                        lambda *a: looked.append(a))
+    window.show_item({"Id": SEASON, "Type": "Season", "Name": "Season 1"})
+    season = window.nav.get_visible_page()
+    run_until(lambda: season.stack.get_visible_child_name() == "content", 20)
+    before = series.stack.get_child_by_name("content")
+    toggle, = widgets_of(season, Gtk.ToggleButton)
+    try:
+        toggle.set_active(True)
+        run_until(lambda: series.stack.get_child_by_name("content") is not before)
+        assert looked
+    finally:
+        demo.items[SEASON]["UserData"]["Played"] = False
+    window.destroy()
+
+
+def test_a_long_show_name_wraps_on_the_episode_page(app, demo, signed_in):
+    episode = demo.items[EPISODE]
+    name = episode["SeriesName"]
+    episode["SeriesName"] = "The Remarkably Long-Running Chronicles of the Harbourmaster"
+    try:
+        window, page = open_page(app, signed_in, EPISODE, "Episode", "Episode 4")
+        assert page.measure(Gtk.Orientation.HORIZONTAL, -1)[0] <= 360
+        window.destroy()
+    finally:
+        episode["SeriesName"] = name
+
+
 def test_episode_page_has_its_still_and_the_show_in_line(app, demo, signed_in):
     window, page = open_page(app, signed_in, EPISODE, "Episode", "Episode 4")
     run_until(lambda: backdrop_key(page) is not None)

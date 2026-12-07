@@ -6,9 +6,10 @@ from gi.repository import Gtk
 from ephyra import detail_downloads
 
 
-def buttons(window, item, favorite=True, reload=None):
+def buttons(window, item, favorite=True):
     """The round played and favourite buttons of `item`'s page. Marking
-    a series or a season marks its episodes: reload() shows them."""
+    a series or a season marks its episodes: every page that shows them
+    loads again, and smart downloads see them."""
     data = item.get("UserData") or {}
     offline = window.offline
     folder = item.get("Type") in ("Series", "Season")
@@ -20,7 +21,7 @@ def buttons(window, item, favorite=True, reload=None):
                      window.connection.jellyfin.set_played,
                      local=offline.watching.mark
                      if item["Id"] in offline.index else None,
-                     then=reload if folder else None)
+                     then=window.marks_changed if folder else None)
     found = [played]
     if offline.offline and item["Id"] not in offline.index:
         played.set_sensitive(False)

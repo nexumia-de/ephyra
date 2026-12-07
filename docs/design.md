@@ -75,9 +75,10 @@ widgets. Decision and trade-offs: [Jellyfin look](decisions/jellyfin-style.md).
    "Season 1 · 6 episodes" as facts and a played button for the whole
    season, with "Season 1" in the header; an episode shows its own still
    (else the series' backdrop) and the show's name as an accent link in
-   line with the title, still 44 px high (`.ephyra-series-link`).
-   Marking a series or a season played loads the page again, so its
-   episodes show the change.
+   line with the title, still 44 px high (`.ephyra-series-link`); a
+   long name wraps. Marking a series or a season played loads every
+   open page and Home again, as after watching, so the episodes and
+   Next Up show the change, and smart downloads look again.
 7. **Player.** Black letterbox (`.ephyra-video`, content colour), `osd`
    header and controls that hide after 3 s while a video plays and come
    back on a tap; seek bar, back 10 s, play/pause, forward 30 s,
