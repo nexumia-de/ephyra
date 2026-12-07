@@ -65,10 +65,14 @@ widgets. Decision and trade-offs: [Jellyfin look](decisions/jellyfin-style.md).
    `suggested-action` pill "Play" or "Resume 40:00", round buttons for
    play from start, played and favourite, "Ends at 22:14", overview,
    genres. Seasons, episodes and tracks are `boxed-list` rows with
-   thumbnails.
+   thumbnails. An album's page has its square cover (240 px, centred)
+   instead of a backdrop, the artist first in the facts line and Play or
+   Resume for the whole album ([albums](player-controls.md#albums)).
 7. **Player.** Black letterbox (`.ephyra-video`, content colour), `osd`
    header and controls that hide after 3 s while a video plays and come
    back on a tap; seek bar, back 10 s, play/pause, forward 30 s,
+   fullscreen. Music: cover, track and artist between bars that stay,
+   round buttons of at least 48 px with Previous / Next Track, no
    fullscreen.
 8. **Everything else from the toolkit**: style classes before CSS,
    colours only through variables (data colours excepted), symbolic
