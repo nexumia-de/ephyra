@@ -1,1 +1,0 @@
-Library grids have a margin, an empty filtered library offers Show All Items, the sort button shows when a filter is on, errors show one Retry, and the player's technical details are behind a Details button.
