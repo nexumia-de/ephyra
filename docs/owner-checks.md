@@ -106,15 +106,27 @@ against a real server.
 
 - [ ] (owner's server) Download a movie as *Original*: it completes, the
   file plays offline, and breaking the connection half way (flight mode)
-  continues with `Range` instead of starting again.
-- [ ] Download a movie as 720p: the converted `stream.mp4` plays and can
-  be seeked; if it cannot, note it here and in [downloads](downloads.md).
+  continues with `Range` instead of starting again. (phone 2026-12-01,
+  reported on issue 42: a 990 MB *Original* download completed and
+  `Range` resume worked against the real server)
+- [ ] (issue 42) Download a movie as 720p: the conversion completes, the
+  converted `stream.mp4` plays offline and can be seeked forward and back;
+  if it cannot, note it here and in [downloads](downloads.md).
 - [ ] With the account's *Allow media downloading* off: Ephyra says so
   once and downloads 720p.
-- [ ] *Any Wi-Fi*: no download on mobile data; *Mobile Data Too* downloads
-  there. (The metered flag comes through the network portal in the
-  Flatpak and, since phosh-toolkit `v0.10.0`, from NetworkManager's
-  active devices.)
+- [ ] (issue 42) *Any Wi-Fi* (the default): no download on mobile data, a
+  download on an unmetered Wi-Fi; a Wi-Fi set to metered counts as mobile
+  data; *Mobile Data Too* downloads on mobile data. (The metered flag
+  comes through the network portal in the Flatpak and, since
+  phosh-toolkit `v0.10.0`, from NetworkManager's active devices.)
+- [ ] (issue 42) *Any Wi-Fi* on mobile data with a VPN (WireGuard,
+  Tailscale) up, and with the phone's own hotspot on: no download.
+  `v0.10.0`, the tag Ephyra pins, still counts these as free; the fix is
+  nexumia-de/phosh-toolkit#80, open on 2026-12-16 and in no tag yet. Run
+  this check only after Ephyra pins a toolkit tag with it (the weekly
+  update check opens that pull request).
+- [ ] (owner only) Tag phosh-toolkit once nexumia-de/phosh-toolkit#80 is
+  merged.
 - [ ] Flight mode, start the app: it opens on Downloads with the banner;
   watch a downloaded episode to the end, then leave flight mode: the
   banner goes and Continue Watching and the played badge on the server
