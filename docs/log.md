@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-12-17
+* **Update**: the toolkit pin is `v0.14.0` (`a74da69`; manifest, reusable workflows, `apt-install` action): Wi-Fi-only downloads wait on a VPN or the phone's hotspot next to mobile data (toolkit #80), plus the download folder fixes (#127). No call changed.
 * **Update**: #52 (PR 67) merged with main: `detail_marks.buttons` takes over the local-only handling `detail.py` got for local videos (#73): a video only on this phone marks played and favourite locally and is never greyed out offline.
 * **Update**: the toolkit pin is `v0.13.3` (`e419326`; manifest, reusable workflows, `apt-install` action): a file at a download's target counts as finished only if the engine published it itself (toolkit #123, #125); otherwise the job ends `exists`, which the app already handles. No other change.
 * **Fix**: PR 87 review: after a job failed with `exists`, cancel, remove+commit, remove all+commit and remove+undo+cancel deleted the user's file (it was still in `record.files`). `Removal` has `kept` (from `taken_names()`, read before the jobs are cancelled); `commit` never deletes those. Tests: `test_cancel_keeps_the_file_of_the_user` and three more.
