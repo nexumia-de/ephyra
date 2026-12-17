@@ -212,7 +212,6 @@ class PlayerPage(Adw.NavigationPage):
         self.ends_label = Gtk.Label(label="", visible=False)
         self.ends_label.add_css_class("numeric")
         self.ends_label.add_css_class("dimmed")
-        self.ends_label.add_css_class("dim-label")
         if not self.is_video:
             return audio_view.bar(self.scale, self.position_label,
                                   self.duration_label, self.ends_label,

@@ -1,5 +1,8 @@
 # Directory Update Log
 
+## 2026-12-17
+* **Update**: #71, the deprecated `dim-label` style class is replaced by `dimmed` (libadwaita 1.7+; the GNOME 51 runtime has 1.9) in `widgets.py`, `detail.py`, `album_header.py`, `audio_view.py`, `downloads_page.py` and `player.py`. Host runs with libadwaita 1.5 show no difference ([dev environment](dev-environment.md)).
+
 ## 2026-12-16
 * **Update**: #42 closed as delivered by #47 (the owner chose this on the issue). Its remaining phone checks are in [owner checks](owner-checks.md): the 720p conversion with seeking, and the Wi-Fi rule (*Any Wi-Fi* on mobile data, a metered Wi-Fi, a VPN, the phone's own hotspot). The VPN and hotspot cases need nexumia-de/phosh-toolkit#80, which is not merged or tagged yet; `v0.10.0`, the pinned tag, does not have it. The *Original* check of 2026-12-01 reported on #42 is noted there.
 

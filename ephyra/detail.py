@@ -21,7 +21,6 @@ def _label(css=(), **props):
 
 def _dimmed(label):
     label.add_css_class("dimmed")
-    label.add_css_class("dim-label")
     return label
 
 

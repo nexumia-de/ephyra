@@ -161,7 +161,7 @@ class DownloadsPage(Gtk.Stack):
             tag = Gtk.Label(label="Smart", valign=Gtk.Align.CENTER,
                             tooltip_text="Downloaded by Smart Downloads")
             tag.add_css_class("caption")
-            tag.add_css_class("dim-label")
+            tag.add_css_class("dimmed")
             row.add_suffix(tag)
         remove = Gtk.Button(icon_name="user-trash-symbolic", valign=Gtk.Align.CENTER,
                             tooltip_text="Remove Download")

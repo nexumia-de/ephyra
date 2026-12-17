@@ -93,7 +93,6 @@ class Card(Gtk.Box):
                                   max_width_chars=1)
         self.subtitle.add_css_class("caption")
         self.subtitle.add_css_class("dimmed")
-        self.subtitle.add_css_class("dim-label")   # libadwaita < 1.7
         self.append(self.title)
         self.append(self.subtitle)
 
@@ -186,7 +185,6 @@ def details_toggle(details):
                       justify=Gtk.Justification.CENTER)
     label.add_css_class("caption")
     label.add_css_class("dimmed")
-    label.add_css_class("dim-label")
     revealer = Gtk.Revealer(child=label,
                             transition_type=Gtk.RevealerTransitionType.SLIDE_DOWN)
     content = Adw.ButtonContent(label="Details", icon_name="pan-end-symbolic")

@@ -35,7 +35,7 @@ def now_playing(images_, track):
                           wrap_mode=Pango.WrapMode.WORD_CHAR, max_width_chars=28)
         label.add_css_class(css)
         if css == "dimmed":
-            label.add_css_class("dim-label")
+            label.add_css_class("dimmed")
         names.append(label)
         labels.append(label)
     box.append(names)
