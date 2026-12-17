@@ -9,7 +9,7 @@ import os
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 
-from phosh_toolkit import download_storage
+from phosh_toolkit import download_fetch, download_storage
 
 from ephyra.offline import plan
 
@@ -238,9 +238,10 @@ class Index:
                 path = self.path(rel)
             except ValueError:
                 continue
-            for name in (path, path.with_name(path.name + ".part"),
-                         path.with_name(path.name + ".part.json")):
-                name.unlink(missing_ok=True)
+            path.unlink(missing_ok=True)
+            download_fetch.discard(path)
+            for old in _legacy_parts(path):
+                old.unlink(missing_ok=True)
         self._prune_folders()
 
     def _prune_folders(self):
@@ -266,6 +267,16 @@ class Index:
             (self.root / plan.item_dir(record.id) / ITEM_JSON).unlink(missing_ok=True)
         self._prune_folders()
 
+    def _is_live_part(self, path, known):
+        """True for the hidden part, its state file or a temporary copy of
+        it belonging to a known file; the visible `<name>.part` of toolkit
+        v0.10.0 is never live."""
+        name = path.name.removesuffix(".tmp").removesuffix(".json")
+        if not (name.startswith(".") and name.endswith(".part")):
+            return False
+        target = path.with_name(name[1:-len(".part")])
+        return target.relative_to(self.root).as_posix() in known
+
     def forget_orphans(self):
         """Delete what no record names: a removal the app was closed in
         the middle of, a download whose record was never written. Not
@@ -282,8 +293,13 @@ class Index:
                 if not path.is_file() or path.is_symlink():
                     continue
                 rel = path.relative_to(self.root).as_posix()
-                stem = rel.removesuffix(".tmp").removesuffix(".part.json") \
-                    .removesuffix(".part")
-                if rel not in known and stem not in known:
+                if rel not in known and not self._is_live_part(path, known):
                     path.unlink(missing_ok=True)
         self._prune_folders()
+
+
+def _legacy_parts(path):
+    """The unfinished files of toolkit v0.10.0 (`<name>.part` and its
+    `.json`), which later versions no longer write."""
+    return (path.with_name(path.name + ".part"),
+            path.with_name(path.name + ".part.json"))
