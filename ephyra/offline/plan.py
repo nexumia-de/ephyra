@@ -79,27 +79,44 @@ def is_converted(job):
     return kind == MEDIA and bool(detail) and detail[0] in quality.PRESETS
 
 
-def files(item, preset):
+def text_subtitles(item):
+    """The text subtitle streams of `item` that can be fetched as SRT."""
+    source = (item.get("MediaSources") or [{}])[0]
+    return [s for s in source.get("MediaStreams") or []
+            if s.get("Type") == "Subtitle" and s.get("IsTextSubtitleStream")
+            and not s.get("IsExternalUrl") and "Index" in s]
+
+
+def container(item, preset):
+    """The extension of the media file a download of `item` gets."""
+    source = (item.get("MediaSources") or [{}])[0]
+    if preset in quality.PRESETS:
+        return "mp4"
+    return source.get("Container", "mkv").split(",")[0]
+
+
+def files(item, preset, targets=None):
     """The jobs for `item` (a full BaseItemDto with MediaSources) at
     quality `preset`: [(job id, target, size, estimate, resumable, kind)].
     Text subtitles as SRT, the item's images, and for an episode its
-    series' images."""
+    series' images. `targets` (naming.Targets) chooses the paths of the
+    media file and the subtitles; without it they are hashes of the
+    ids, in the app's own directory."""
     item_id = item["Id"]
     source = (item.get("MediaSources") or [{}])[0]
     source_id = source.get("Id") or item_id
     converted = preset in quality.PRESETS
-    container = "mp4" if converted else source.get("Container", "mkv").split(",")[0]
     media = job_id(MEDIA, item_id, preset, source_id)
-    out = [(media, media_target(item_id, container),
+    out = [(media, targets.media if targets else media_target(
+                item_id, container(item, preset)),
             None if converted else source.get("Size"),
             quality.estimate(preset, item.get("RunTimeTicks")),
             not converted, MEDIA)]
-    for stream in source.get("MediaStreams") or []:
-        if (stream.get("Type") == "Subtitle" and stream.get("IsTextSubtitleStream")
-                and not stream.get("IsExternalUrl") and "Index" in stream):
-            out.append((job_id(SUBTITLE, item_id, source_id, stream["Index"]),
-                        subtitle_target(item_id, stream["Index"]),
-                        None, None, True, SUBTITLE))
+    for stream in text_subtitles(item):
+        target = (targets.subtitles.get(stream["Index"]) if targets else None) \
+            or subtitle_target(item_id, stream["Index"])
+        out.append((job_id(SUBTITLE, item_id, source_id, stream["Index"]),
+                    target, None, None, True, SUBTITLE))
     return out + images(item)
 
 

@@ -97,6 +97,23 @@ cloud on x86_64 only; nothing below has run on the phone.
 - [ ] Set `quality_home` and `quality_away` in `ephyra/settings.py`
   from the results and record the numbers in [playback](playback.md).
 
+## Download folder on the phone (issue 72)
+
+Covered in the cloud by `tests/test_download_folder.py` with a folder in a
+temporary directory ([downloads](downloads.md#a-folder-of-your-own)). Not
+checked on a card or with a portal path.
+
+- [ ] Choose a folder on the microSD card (file chooser): a film and an
+  episode download into `Movies/…` and `Shows/…`, play, and another
+  player or a local Jellyfin recognises the names and the subtitles.
+- [ ] Take the card out during a download: the Downloads page shows the
+  folder banner, nothing is written to the phone's storage; with the card
+  back Try Again (or mounting it) continues.
+- [ ] Finished downloads with the card out read "Not available"; they play
+  again with the card in.
+- [ ] Change from the app to the card and use Move Downloads: the files are
+  copied, the old ones go, playing still works after a restart.
+
 ## Downloads and offline mode on the phone (issues 41–45)
 
 Covered in the cloud by `tests/test_downloads.py`,

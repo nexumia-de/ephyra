@@ -85,6 +85,9 @@ def status(window, item_id, jobs=None):
     percent = f"{int(fraction * 100)} %" if fraction else ""
     if state == manager.READY:
         return text.size(record.size) if record and record.size else "On this phone"
+    if state == manager.UNAVAILABLE:
+        return ("Not available · the download folder is not there"
+                if downloads.index.folder_problem(record) else "Not available · file is missing")
     if state == manager.DOWNLOADING:
         return f"Downloading · {percent}".rstrip(" ·")
     if state == manager.PAUSED_STATE:

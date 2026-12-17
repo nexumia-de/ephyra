@@ -51,6 +51,10 @@ class Account:
     download_quality: str = "original"
     download_network: str = "wifi"
     download_limit: int = 0
+    # Where videos and subtitles of downloads go: a folder the user chose
+    # through the file chooser portal, "" for the app's own directory
+    # (docs/downloads.md#a-folder-of-your-own).
+    download_folder: str = ""
     # Said once that the account may not download original files.
     download_notice: bool = False
     # Smart downloads: episodes to keep, when to delete watched ones
