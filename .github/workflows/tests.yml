@@ -26,7 +26,7 @@ jobs:
           repository: nexumia-de/phosh-toolkit
           ref: ${{ steps.toolkit.outputs.commit }}
           path: .phosh-toolkit
-      - uses: nexumia-de/phosh-toolkit/.github/actions/apt-install@3d7fc7d590eba14717ed0e9e8093f67121cc5aaa # v0.11.0
+      - uses: nexumia-de/phosh-toolkit/.github/actions/apt-install@e1a69785574a459749e04b11c5a91fafd7954a46 # v0.12.0
         with:
           packages: >-
             python3-pytest python3-gi gir1.2-gtk-4.0 gir1.2-adw-1

@@ -93,6 +93,15 @@ def test_nfo_fields_and_a_hostile_file(tmp_path):
                               "runtime": 170, "tmdb": "949", "imdb": "tt0113277"}
     bomb = touch(tmp_path / "b.nfo", b'<!DOCTYPE x [<!ENTITY a "aaaa">]><movie><title>&a;</title></movie>')
     assert nfo.read(bomb) == {}
+    # Whatever the encoding, a DOCTYPE is refused by the parser, even one
+    # that expands to little.
+    payload = '<!DOCTYPE x [<!ENTITY a "aaaa">]><movie><title>&a;</title></movie>'
+    for name, encoding in (("u16", "utf-16"), ("u16le", "utf-16-le"), ("u8", "utf-8")):
+        body = ('<?xml version="1.0" encoding="%s"?>' % encoding.replace("-le", "")
+                + payload).encode(encoding)
+        assert nfo.read(touch(tmp_path / f"{name}.nfo", body)) == {}
+    plain = b'<!DOCTYPE movie><movie><title>X</title></movie>'
+    assert nfo.read(touch(tmp_path / "e.nfo", plain)) == {}
     assert nfo.read(touch(tmp_path / "c.nfo", b"not xml")) == {}
     assert nfo.read(tmp_path / "missing.nfo") == {}
     old = touch(tmp_path / "d.nfo", b"<movie><title>Old</title><id>tt1234567</id></movie>")
