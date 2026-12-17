@@ -43,7 +43,7 @@ class Artwork(Gtk.Overlay):
         super().__init__()
         self.picture = Gtk.Picture(content_fit=Gtk.ContentFit.COVER,
                                    can_shrink=True)
-        self.placeholder = Gtk.Image(pixel_size=48, opacity=0.4)
+        self.placeholder = Gtk.Image(pixel_size=48, css_classes=["dimmed"])
         box = Gtk.Overlay(overflow=Gtk.Overflow.HIDDEN)
         box.add_css_class(css)
         box.set_child(self.picture)

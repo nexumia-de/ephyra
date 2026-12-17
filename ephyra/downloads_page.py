@@ -21,7 +21,7 @@ class DownloadsPage(Gtk.Stack):
         self.add_named(Adw.StatusPage(
             icon_name="folder-download-symbolic", title="No Downloads",
             description="Download movies and episodes from their pages to "
-                        "watch them without a connection."), "empty")
+                        "watch them without a connection"), "empty")
         self.banner = Adw.Banner(button_label="Continue")
         self.banner.connect("button-clicked", self._on_banner)
         self.list_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=24,
@@ -184,7 +184,7 @@ class DownloadsPage(Gtk.Stack):
         remove.add_css_class("flat")
         remove.add_css_class("circular")
         remove.connect("clicked", lambda *_: download_actions.remove(
-            self.window, [record.id], f"Removed {item.get('Name', 'download')}"))
+            self.window, [record.id], f"Removed “{item.get('Name', 'download')}”"))
         row.add_suffix(remove)
         row.connect("activated", self._on_activated, record.id, item)
         self._rows[record.id] = row
