@@ -37,7 +37,7 @@ add), `preferences_library.py`.
   `S01E02`, `S01E01-E02`, `1x02`; the series comes from the file name,
   else from the folder above `Season 01`/`Specials`. `<name>.nfo`,
   `movie.nfo`, `tvshow.nfo`: title, year, plot, runtime, TMDb and IMDb ids
-  (files over 1 MB or with entity declarations are ignored). Images beside
+  (files over 1 MB, with a DOCTYPE or in an encoding Python cannot decode are ignored; the declared encoding or a BOM is decoded first, so Shift_JIS, Big5 and UTF-16 are read). Images beside
   the files: `poster`/`folder`/`cover`, `fanart`/`backdrop`,
   `<name>-poster`, `<name>-thumb`; subtitles `<name>.<language>[.forced].srt`
   (the naming of #72, so downloads in such a folder are found too). No
