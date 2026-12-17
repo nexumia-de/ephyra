@@ -1,10 +1,11 @@
 """Kodi's `.nfo` files next to films, series and episodes: title, year,
 plot, runtime and the TMDb and IMDb ids. Files are read as the user's
-data and never trusted: size capped, entity declarations refused, bad
+data and never trusted: size capped, any DOCTYPE refused by the parser, bad
 XML ignored."""
 import logging
 import re
 import xml.etree.ElementTree as ET
+from xml.parsers import expat
 
 log = logging.getLogger("ephyra.videos")
 MAX_BYTES = 1_000_000
@@ -26,6 +27,27 @@ def _number(text):
         return 0
 
 
+class _Doctype(Exception):
+    pass
+
+
+def _parse(data):
+    """Parse `data`, refusing any DOCTYPE in the parser itself, so the
+    encoding (UTF-16 has no `<!ENTITY` bytes) does not matter. The first
+    pass only looks for a declaration and expands nothing."""
+    probe = expat.ParserCreate()
+
+    def refuse(*args):
+        raise _Doctype
+
+    probe.StartDoctypeDeclHandler = refuse
+    try:
+        probe.Parse(data, True)
+    except expat.ExpatError:
+        pass  # the real parse below reports it
+    return ET.fromstring(data)
+
+
 def read(path):
     """The fields of the `.nfo` at `path` as a dict (title, year, plot,
     runtime in minutes, tmdb, imdb; absent when the file has none), or
@@ -35,16 +57,18 @@ def read(path):
             data = f.read(MAX_BYTES + 1)
     except OSError:
         return {}
-    if len(data) > MAX_BYTES or b"<!ENTITY" in data:
+    if len(data) > MAX_BYTES :
         return {}
     try:
-        root = ET.fromstring(data)
+        root = _parse(data)
+    except _Doctype:
+        return {}
     except ET.ParseError:
         # A URL after the XML (Kodi's scraper link) is common: try the XML alone.
         end = data.rfind(b">")
         try:
-            root = ET.fromstring(data[:end + 1]) if end > 0 else None
-        except ET.ParseError:
+            root = _parse(data[:end + 1]) if end > 0 else None
+        except (ET.ParseError, _Doctype):
             root = None
         if root is None:
             return {}
