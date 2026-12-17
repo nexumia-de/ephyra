@@ -46,9 +46,11 @@ class MainPage(Adw.NavigationPage):
         menu.append("_Preferences", "app.preferences")
         menu.append("_Report a Problem…", "app.report-problem")
         menu.append(f"_About {NAME}", "app.about")
-        header.pack_end(Gtk.MenuButton(icon_name="open-menu-symbolic",
-                                       menu_model=menu, primary=True,
-                                       tooltip_text="Main Menu"))
+        menu_button = Gtk.MenuButton(icon_name="open-menu-symbolic",
+                                     menu_model=menu, primary=True,
+                                     tooltip_text="Main Menu")
+        menu_button.update_property([Gtk.AccessibleProperty.LABEL], ["Main Menu"])
+        header.pack_end(menu_button)
         sidebar_view = Adw.ToolbarView()
         sidebar_view.add_top_bar(header)
         sidebar_view.set_content(Gtk.ScrolledWindow(

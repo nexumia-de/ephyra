@@ -107,7 +107,12 @@ widgets. Decision and trade-offs: [Jellyfin look](decisions/jellyfin-style.md).
    One Retry per error: while the content shows an error page with its
    own Retry, the "Can’t reach the server" banner hides (`MainPage.
    _update_banner`); the page's Retry also looks for the server again.
-   Texts use typographic quotes and apostrophes (’, “ ”), toolkit rule 7.
+   Texts use typographic quotes and apostrophes (’, “ ”), toolkit rule 7;
+   a name in a text is quoted (the Undo toast "Removed “Title”", #92).
+   Icon-only buttons set an accessible label besides the tooltip, which
+   GTK 4 reads only as the description (the main menu, #92). Dimmed
+   icons (the artwork placeholder) use the `dimmed` class, not a
+   hand-set opacity, so high contrast can override it.
 9. **Not Jellyfin's brand.** No Jellyfin logo, wordmark or icon
    anywhere; the app icon is Ephyra's own (an eight-armed young
    jellyfish). The About dialog and the metainfo say Ephyra is not

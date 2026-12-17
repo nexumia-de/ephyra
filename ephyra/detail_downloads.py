@@ -50,7 +50,7 @@ def item_button(window, item):
         elif state in (manager.FAILED_STATE, manager.PAUSED_STATE):
             download_actions.retry(window, item_id)
         elif state in (manager.READY, manager.UNAVAILABLE):
-            download_actions.remove(window, [item_id], f"Removed {item.get('Name', 'download')}")
+            download_actions.remove(window, [item_id], f"Removed “{item.get('Name', 'download')}”")
         else:
             offline.downloads.cancel(item_id)
 
