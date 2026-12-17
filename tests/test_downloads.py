@@ -301,3 +301,17 @@ def test_the_local_files_are_those_the_player_gets(offline, demo):
     assert stream.uri.startswith("file://") and stream.local
     assert stream.method == "DirectPlay" and stream.subtitle_path is None
     assert stream_for(offline.downloads, item(demo, EPISODE)) is None
+
+
+def test_a_download_request_gets_the_cancellable_of_the_engine(offline, demo):
+    from types import SimpleNamespace
+    from gi.repository import Gio
+    from ephyra.offline import plan
+    seen = []
+    jellyfin = offline.downloads.conn.jellyfin
+    real = jellyfin.http.open
+    jellyfin.http.open = lambda *a, **kw: seen.append(kw.get("cancellable")) or real(*a, **kw)
+    cancellable = Gio.Cancellable()
+    job = SimpleNamespace(id=plan.job_id(plan.MEDIA, MOVIE))
+    offline.downloads._open_request(job, {}, cancellable)[2].close()
+    assert seen == [cancellable]

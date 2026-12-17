@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-12-17
+* **Fix**: #55, `Offline._open_request` and `Jellyfin.open_download` take the engine's `cancellable` and pass it to `Client.open()` (toolkit `v0.10.0`), so stop, pause, cancel and "network off" also end a request that still waits for the server's headers instead of after the 30 s session timeout. Test: `test_a_download_request_gets_the_cancellable_of_the_engine` (fails without the change).
 * **Update**: #71, the deprecated `dim-label` style class is replaced by `dimmed` (libadwaita 1.7+; the GNOME 51 runtime has 1.9) in `widgets.py`, `detail.py`, `album_header.py`, `audio_view.py`, `downloads_page.py` and `player.py`. Host runs with libadwaita 1.5 show no difference ([dev environment](dev-environment.md)).
 
 ## 2026-12-16

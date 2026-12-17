@@ -201,13 +201,15 @@ class Jellyfin:
             return self.post(path, userId=self.user_id)
         return self.delete(path, userId=self.user_id)
 
-    def open_download(self, path, headers=None):
+    def open_download(self, path, headers=None, cancellable=None):
         """(status, headers, input stream) of a GET of `path`, before the
         body is read: the download engine's request, with the token as
-        header like every call (phosh_toolkit.downloads)."""
+        header like every call (phosh_toolkit.downloads). Cancelling
+        `cancellable` ends a request that still waits for its headers."""
         return self.http.open("GET", self.url(path),
                               {**(headers or {}),
-                               "Authorization": self.authorization()})
+                               "Authorization": self.authorization()},
+                              cancellable=cancellable)
 
     def image(self, item_id, kind="Primary", tag=None, width=None):
         """JPEG bytes of an item image, scaled by the server."""
