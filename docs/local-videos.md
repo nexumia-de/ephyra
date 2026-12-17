@@ -97,7 +97,9 @@ the server does not have it watched ("newer wins", as
 [offline progress](downloads.md#watching-offline)): watched with its
 date, else the resume position; a favourite is added. Then the phone
 forgets that state; a state changed during the hand-over, or one the
-server refused, stays for the next time. An upload of a file to the
+server refused, stays for the next time. After a reconnect the
+hand-over waits until the outbox is sent, so it compares with the
+server's newest dates. An upload of a file to the
 server (#74) is handed over the same way once the server lists it.
 
 **Home**: videos only on the phone are added to Continue Watching (by

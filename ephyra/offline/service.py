@@ -79,8 +79,12 @@ class Offline:
         self._state = self.conn.state
 
     def _reconnected(self):
-        self.watching.send(self.smart.later)
-        self.match_videos()
+        def sent():
+            self.smart.later()
+            # After the outbox: the hand-over compares with the server's
+            # dates, which the outbox may still change.
+            self.match_videos()
+        self.watching.send(sent)
 
     def match_videos(self):
         """Ask the server which videos of the video folders it has and
