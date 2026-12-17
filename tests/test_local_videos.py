@@ -108,6 +108,38 @@ def test_nfo_fields_and_a_hostile_file(tmp_path):
     assert nfo.read(old)["imdb"] == "tt1234567"
 
 
+@pytest.mark.parametrize("encoding", ["Shift_JIS", "Big5", "UTF-16LE", "UTF-16", "ISO-8859-1", "GBK"])
+def test_nfo_in_any_declared_encoding_is_read_or_skipped(tmp_path, encoding):
+    text = '<?xml version="1.0" encoding="%s"?><movie><title>%s</title></movie>' % (encoding, "Heat")
+    path = touch(tmp_path / "a.nfo", text.encode(encoding))
+    assert nfo.read(path) == {"title": "Heat"}
+    # A DOCTYPE stays refused in every encoding.
+    bomb = text.replace("<movie>", '<!DOCTYPE x [<!ENTITY a "aa">]><movie>')
+    assert nfo.read(touch(tmp_path / "b.nfo", bomb.encode(encoding))) == {}
+
+
+def test_nfo_with_text_the_encoding_cannot_hold_or_an_unknown_one_is_skipped(tmp_path):
+    bad = b'<?xml version="1.0" encoding="Shift_JIS"?><movie><title>\xff\xff</title></movie>'
+    assert nfo.read(touch(tmp_path / "a.nfo", bad)) == {}
+    unknown = b'<?xml version="1.0" encoding="x-nope"?><movie><title>A</title></movie>'
+    assert nfo.read(touch(tmp_path / "b.nfo", unknown)) == {}
+    assert nfo.read(touch(tmp_path / "c.nfo", b"\xff\xfe<\x00")) == {}
+
+
+def test_the_scan_goes_on_past_a_bad_nfo(tmp_path):
+    root = tmp_path / "v"
+    touch(root / "A (2001)" / "A (2001).mkv")
+    touch(root / "A (2001)" / "A (2001).nfo",
+          '<?xml version="1.0" encoding="Shift_JIS"?><movie><title>\u65e5\u672c</title></movie>'.encode("shift_jis"))
+    touch(root / "B (2002)" / "B (2002).mkv")
+    touch(root / "B (2002)" / "B (2002).nfo",
+          b'<?xml version="1.0" encoding="x-nope"?><movie><title>B</title></movie>')
+    touch(root / "C (2003)" / "C (2003).mkv")
+    found = {e["path"].split("/")[-1]: e for e in scanner.scan([str(root)])}
+    assert sorted(found) == ["A (2001).mkv", "B (2002).mkv", "C (2003).mkv"]
+    assert found["A (2001).mkv"]["title"] == "\u65e5\u672c"
+
+
 # --- the scan -----------------------------------------------------------------
 
 def test_the_scan_finds_films_and_episodes_with_their_files(tree):
