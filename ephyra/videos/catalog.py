@@ -12,7 +12,7 @@ def _played(item):
     return bool((item.get("UserData") or {}).get("Played"))
 
 
-def _started(item):
+def _not_started(item):
     return not (item.get("UserData") or {}).get("PlaybackPositionTicks")
 
 
@@ -59,8 +59,39 @@ class VideoCatalog:
 
     def row(self, limit=24):
         """"On This Phone" on Home: films and series, started ones
-        first."""
-        started = [m for m in self.movies() if not _started(m)]
-        started += [e for e in self.next_up(limit) if not _started(e)]
-        rest = [m for m in self.movies() if _started(m)] + self.series()
-        return (started + rest)[:limit]
+        first; not those the server has (they are on the server's rows)."""
+        started = [m for m in self.movies() if not _not_started(m)]
+        started += [e for e in self.next_up(limit) if not _not_started(e)]
+        rest = [m for m in self.movies() if _not_started(m)] + self.series()
+        return [i for i in started + rest if not self.videos.matched(i["Id"])][:limit]
+
+    def resume(self):
+        """Started films and episodes only on the phone, last watched
+        first: for Continue Watching on Home."""
+        found = [i for i in list(self.videos.movies.values()) + [
+            e for episodes in self.videos.episodes_by_series.values() for e in episodes]
+            if not _not_started(i) and not _played(i) and not self.videos.matched(i["Id"])]
+        return sorted(found, key=lambda i: i["UserData"].get("LastPlayedDate") or "",
+                      reverse=True)
+
+    def waiting(self):
+        """The next episodes of series only on the phone that were
+        started: for Next Up on Home."""
+        return [e for e in self.next_up() if not self.videos.matched(e["Id"])
+                and any(_played(o) for o in self.episodes(e["SeriesId"]))]
+
+    def with_home(self, sections):
+        """The server's Home sections [(title, items, shape, view id)]
+        with the videos only on the phone added to Continue Watching (by
+        when they were watched) and Next Up."""
+        added = {"Continue Watching": self.resume(), "Next Up": self.waiting()}
+        out = []
+        for title, found, *rest in sections:
+            mine = added.get(title)
+            if mine:
+                found = list(found) + mine
+                if title == "Continue Watching":
+                    found.sort(key=lambda i: (i.get("UserData") or {}).get(
+                        "LastPlayedDate") or "", reverse=True)
+            out.append((title, found, *rest))
+        return out

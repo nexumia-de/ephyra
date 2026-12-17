@@ -1,6 +1,8 @@
 """Everything offline of one signed-in server, as the window holds it:
 downloads, local pages, watching and smart downloads
 (docs/downloads.md)."""
+import logging
+
 from phosh_toolkit import route
 
 from ephyra.connection import OFFLINE
@@ -12,6 +14,9 @@ from ephyra.videos import folders as video_folders
 from ephyra.videos import is_local_id
 from ephyra.videos.catalog import VideoCatalog
 from ephyra.videos.library import LocalVideos
+from ephyra.videos.server import look_up
+
+log = logging.getLogger("ephyra.videos")
 
 
 class Offline:
@@ -26,6 +31,7 @@ class Offline:
         self.smart = SmartRunner(self.downloads, self.watching)
         self._state = connection.state
         self._handler = connection.connect("state-changed", self._on_state)
+        self.videos.connect("scanned", lambda *_: self.match_videos())
 
     def start(self):
         self.downloads.start()
@@ -67,7 +73,30 @@ class Offline:
         the smart rule wants."""
         if self.conn.state in (route.LOCAL, route.REMOTE) and self._state != self.conn.state:
             self._reconnected()
+        elif self.conn.state == OFFLINE:
+            # Without the server every video plays and counts on the phone.
+            self.videos.set_matches({})
         self._state = self.conn.state
 
     def _reconnected(self):
         self.watching.send(self.smart.later)
+        self.match_videos()
+
+    def match_videos(self):
+        """Ask the server which videos of the video folders it has and
+        hand it their state from the phone (docs/local-videos.md)."""
+        videos = self.videos
+        if not videos.entries or self.conn.state not in (route.LOCAL, route.REMOTE):
+            return
+        entries, state = list(videos.entries.values()), dict(videos.state)
+
+        def done(result, error):
+            if error is not None:
+                log.info("matching the video folders: %s", error)
+            elif self.conn.state in (route.LOCAL, route.REMOTE):
+                matches, handed = result
+                # Watched again meanwhile: that state waits for next time.
+                videos.set_matches(matches, [i for i in handed
+                                             if videos.state.get(i) == state[i]])
+        jellyfin = self.conn.jellyfin
+        self.conn.call(lambda: look_up(jellyfin, entries, state), done)

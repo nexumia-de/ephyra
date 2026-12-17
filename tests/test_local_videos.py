@@ -74,6 +74,11 @@ def test_a_film_name_gives_title_and_year(stem, expected):
     ("Harbour Tales S01E02 The Tide", ("Harbour Tales", 1, 2, None, "The Tide")),
     ("harbour.tales.s02e10.1080p.web-dl", ("harbour.tales", 2, 10, None, "")),
     ("Show S01E01-E02 Double", ("Show", 1, 1, 2, "Double")),
+    ("Show.S01E01E02.720p", ("Show", 1, 1, 2, "")),
+    ("Show S01E01-02", ("Show", 1, 1, 2, "")),
+    # A quality tag after the number is no last episode.
+    ("Loose.Show.S03E05.720p.WEB-DL", ("Loose.Show", 3, 5, None, "")),
+    ("Show.S01E01.480p", ("Show", 1, 1, None, "")),
     ("Show 3x07", ("Show", 3, 7, None, "")),
     ("S01E05", ("", 1, 5, None, "")),
 ])
