@@ -272,3 +272,26 @@ def test_error_page_without_libraries_hides_the_banner(app, demo, monkeypatch):
     assert main.stack.get_visible_child().get_title() == "Can’t Reach the Server"
     assert not main.banner.get_revealed()
     window.destroy()
+
+
+def test_the_folder_banner_offers_try_again_in_both_states(app, demo, monkeypatch):
+    window, conn = window_for(app, demo, monkeypatch, seed=True)
+    run_until(lambda: window.main is not None and conn.state == REMOTE)
+    window.main.show("downloads")
+    page = window.main.content_pages["downloads"]
+    run_until(lambda: page.get_visible_child_name() == "list")
+    downloads = window.offline.downloads
+    # "Downloads not available": the folder is gone, nothing is blocked.
+    monkeypatch.setattr(downloads, "folder_problem", lambda: "Card is not there")
+    monkeypatch.setattr(downloads, "unavailable", lambda: [object()])
+    page._update_banner()
+    assert page.banner.get_revealed() and page.banner.get_button_label() == "Try Again"
+    changed = []
+    downloads.connect("changed", lambda *_: changed.append(1))
+    page.banner.emit("button-clicked")
+    assert changed
+    # The queue is blocked: the same button.
+    blocked = type("Blocked", (str,), {"kind": "folder"})("Card is not there")
+    monkeypatch.setattr(type(downloads.downloader), "blocked", property(lambda _s: blocked))
+    page._update_banner()
+    assert page.banner.get_button_label() == "Try Again"

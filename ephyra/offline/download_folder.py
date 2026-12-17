@@ -49,12 +49,15 @@ def move(downloads, finished):
     well)."""
     index, folder = downloads.index, downloads.folder
     moves = relocate.plan_moves(index, folder)
+    root = index.root if not folder else folder
     done = []
 
     def one(move):
         record = move.record
         if downloads.index.get(record.id) is not record:
-            return      # removed while it was copied
+            # Removed while it was copied: the copies are Ephyra's own.
+            relocate.discard(root, [rel for _src, rel in move.pairs])
+            return
         index.delete_files([rel for rel, kind in record.files.items()
                             if kind != plan.IMAGE], record)
         images = {rel: kind for rel, kind in record.files.items() if kind == plan.IMAGE}
@@ -74,7 +77,6 @@ def move(downloads, finished):
             return
         finished(len(done), error)
 
-    root = index.root if not folder else folder
     mover = relocate.Mover(root, bool(folder), moves, one, end)
     cancel_move(downloads)
     downloads._mover = mover

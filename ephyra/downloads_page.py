@@ -5,7 +5,7 @@ from gi.repository import Adw, GLib, Gtk
 from phosh_toolkit.downloads import FOLDER
 
 from ephyra import download_actions, images, text, widgets
-from ephyra.offline import manager
+from ephyra.offline import download_folder, manager
 
 
 class DownloadsPage(Gtk.Stack):
@@ -77,8 +77,8 @@ class DownloadsPage(Gtk.Stack):
         elif problem and self.downloads.unavailable():
             self.banner.set_title(GLib.markup_escape_text(
                 f"{problem} · its downloads are not available until it is back"))
-            self.banner.set_button_label("")
-            self._banner_action = None
+            self.banner.set_button_label("Try Again")
+            self._banner_action = "recheck"
             self.banner.set_revealed(True)
         elif self.offline.smart.paused() and self.offline.smart.own_series():
             self.banner.set_title("Smart downloads paused: space limit reached")
@@ -91,6 +91,9 @@ class DownloadsPage(Gtk.Stack):
     def _on_banner(self, *_):
         if self._banner_action == "resume":
             self.downloads.downloader.resume()
+        elif self._banner_action == "recheck":
+            # A folder can come back without a mount (renamed back, made again).
+            download_folder.may_be_back(self.downloads)
 
     # --- building ---------------------------------------------------------
 

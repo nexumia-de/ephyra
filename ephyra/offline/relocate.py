@@ -4,6 +4,7 @@ the finished ones on request (Move Downloads;
 docs/downloads.md#a-folder-of-your-own). The copy runs in a thread and
 reports to the main loop; the old file goes only after its copy is
 complete. No GTK."""
+import errno
 import logging
 import os
 import shutil
@@ -117,10 +118,36 @@ def copy_file(source, root, rel, cancelled):
                 if cancelled():
                     raise InterruptedError
                 dst.write(chunk)
-        os.replace(part, target)
+        _publish(part, target)
     except BaseException:
         part.unlink(missing_ok=True)
         raise
+
+
+def _publish(part, target):
+    """Give `part` its final name, never replacing a file that is there
+    now (it was free when the moves were planned; another player or a
+    new download may have made it since): FileExistsError then. A hard
+    link is atomic; where the folder has none (FAT) check right before."""
+    try:
+        os.link(part, target)
+    except FileExistsError:
+        raise
+    except OSError:
+        if target.exists():
+            raise FileExistsError(errno.EEXIST, "File exists", str(target)) from None
+        os.replace(part, target)
+        return
+    part.unlink(missing_ok=True)
+
+
+def discard(root, rels):
+    """Delete the copies Ephyra made at `rels` below `root`."""
+    for rel in rels:
+        try:
+            download_storage.resolve(root, rel).unlink(missing_ok=True)
+        except OSError as e:
+            log.warning("could not remove the copy %s: %s", rel, e)
 
 
 class Mover:
@@ -160,8 +187,14 @@ class Mover:
         size = sum(src.stat().st_size for src, _rel in move.pairs)
         if download_storage.free(self.root) - download_storage.RESERVE < size:
             raise OSError(0, "Not enough space")
-        for source, rel in move.pairs:
-            copy_file(source, self.root, rel, lambda: self._cancelled)
+        copied = []
+        try:
+            for source, rel in move.pairs:
+                copy_file(source, self.root, rel, lambda: self._cancelled)
+                copied.append(rel)
+        except BaseException:
+            discard(self.root, copied)      # our own copies; the old files stay
+            raise
 
     def _tell(self, move, error=""):
         if move is not None:

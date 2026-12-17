@@ -293,3 +293,76 @@ def test_downloads_made_before_the_folder_existed_still_open(signed_in, demo):
     reread = Index(service.downloads.root)
     assert reread.get(MOVIE).home == "" and reread.playable(MOVIE)
     service.close()
+
+
+# --- never overwrite, clean up ------------------------------------------------
+
+def test_a_file_that_appeared_before_the_copy_is_never_overwritten(tmp_path):
+    from ephyra.offline import relocate
+    source = tmp_path / "source.mkv"
+    source.write_bytes(b"ours")
+    root = tmp_path / "root"
+    (root / "Movies").mkdir(parents=True)
+    (root / "Movies" / "A.mkv").write_bytes(b"theirs")
+    with pytest.raises(FileExistsError):
+        relocate.copy_file(source, root, "Movies/A.mkv", lambda: False)
+    assert (root / "Movies" / "A.mkv").read_bytes() == b"theirs"
+    assert not [p for p in root.rglob(".*") if p.is_file()]
+    relocate.copy_file(source, root, "Movies/B.mkv", lambda: False)
+    assert (root / "Movies" / "B.mkv").read_bytes() == b"ours"
+    assert not [p for p in root.rglob(".*") if p.is_file()]
+
+
+def test_a_move_that_meets_a_new_file_keeps_the_old_downloads(offline, card, demo, tmp_path):
+    offline.downloads.add(demo.items[MOVIE])
+    ready(offline, MOVIE)
+    other = tmp_path / "other"
+    other.mkdir()
+    downloads = offline.downloads
+    downloads.set_folder(str(other))
+    # The name was free when planned; a player writes it before the copy.
+    from ephyra.offline import relocate
+    moves = relocate.plan_moves(offline.index, str(other))
+    target = other / moves[0].pairs[0][1]
+    real = relocate.copy_file
+
+    def late(source, root, rel, cancelled):
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(b"theirs")
+        return real(source, root, rel, cancelled)
+
+    relocate.copy_file = late
+    try:
+        done = []
+        downloads.move_downloads(lambda moved, error: done.append((moved, error)))
+        run_until(lambda: done, 10)
+    finally:
+        relocate.copy_file = real
+    assert done[0][0] == 0 and "exists" in done[0][1].lower()
+    assert target.read_bytes() == b"theirs"
+    assert offline.index.get(MOVIE).home == str(card) and offline.index.playable(MOVIE)
+
+
+def test_the_copies_of_a_download_removed_during_its_move_are_deleted(offline, card, demo, tmp_path):
+    offline.downloads.add(demo.items[MOVIE])
+    ready(offline, MOVIE)
+    other = tmp_path / "other"
+    other.mkdir()
+    downloads = offline.downloads
+    downloads.set_folder(str(other))
+    from ephyra.offline import relocate
+    real = relocate.copy_file
+
+    def copy_then_remove(*args):
+        real(*args)
+        offline.index.records.pop(MOVIE, None)      # the user removed it meanwhile
+
+    relocate.copy_file = copy_then_remove
+    try:
+        done = []
+        downloads.move_downloads(lambda moved, error: done.append((moved, error)))
+        run_until(lambda: done, 10)
+    finally:
+        relocate.copy_file = real
+    assert done == [(0, "")]
+    assert files(other) == []
