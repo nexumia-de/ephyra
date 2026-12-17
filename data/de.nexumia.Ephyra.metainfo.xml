@@ -51,30 +51,47 @@
   <screenshots>
     <screenshot type="default">
       <caption>Downloads, continue watching, next episodes and the newest movies</caption>
-      <image>https://github.com/nexumia-de/ephyra/releases/download/v0.5.1/home-phone-light.png</image>
+      <image>https://github.com/nexumia-de/ephyra/releases/download/v0.6.0/home-phone-light.png</image>
     </screenshot>
     <screenshot>
       <caption>Downloads, continue watching, next episodes and the newest movies</caption>
-      <image>https://github.com/nexumia-de/ephyra/releases/download/v0.5.1/home-desktop-light.png</image>
+      <image>https://github.com/nexumia-de/ephyra/releases/download/v0.6.0/home-desktop-light.png</image>
     </screenshot>
     <screenshot>
       <caption>A movie library</caption>
-      <image>https://github.com/nexumia-de/ephyra/releases/download/v0.5.1/movies-phone-light.png</image>
+      <image>https://github.com/nexumia-de/ephyra/releases/download/v0.6.0/movies-phone-light.png</image>
     </screenshot>
     <screenshot>
       <caption>A movie library</caption>
-      <image>https://github.com/nexumia-de/ephyra/releases/download/v0.5.1/movies-desktop-light.png</image>
+      <image>https://github.com/nexumia-de/ephyra/releases/download/v0.6.0/movies-desktop-light.png</image>
     </screenshot>
     <screenshot>
       <caption>Movies and episodes on the phone, to watch without a connection</caption>
-      <image>https://github.com/nexumia-de/ephyra/releases/download/v0.5.1/downloads-phone-light.png</image>
+      <image>https://github.com/nexumia-de/ephyra/releases/download/v0.6.0/downloads-phone-light.png</image>
     </screenshot>
     <screenshot>
       <caption>Movies and episodes on the phone, to watch without a connection</caption>
-      <image>https://github.com/nexumia-de/ephyra/releases/download/v0.5.1/downloads-desktop-light.png</image>
+      <image>https://github.com/nexumia-de/ephyra/releases/download/v0.6.0/downloads-desktop-light.png</image>
     </screenshot>
   </screenshots>
   <releases>
+    <release version="0.6.0" date="2026-12-17">
+      <description>
+        <ul>
+          <li>Downloads and Smart Downloads can go to a folder you choose, for example on the memory card, under names other players understand, with Move Downloads when you change it.</li>
+          <li>Films and series from your video folders, for example on the memory card, show up on Home under On This Phone and play without a server.</li>
+          <li>Library pages now sit on the same background as Home.</li>
+          <li>Series pages have a Play or Resume button for the next episode, season pages show the show's name and artwork with a button to mark the season watched, and episode pages show the episode's picture.</li>
+          <li>Stopping, pausing or cancelling a download now ends at once, even while the server is slow to answer.</li>
+          <li>When a file with the same name appears in your download folder, Home Cinema keeps it and offers to save the download under a new name.</li>
+          <li>Move Downloads never overwrites a file already in the new folder, and the banner of a missing download folder always offers Try Again.</li>
+          <li>A local videos folder scan no longer stops at a .nfo file in an unusual encoding such as Shift_JIS, Big5 or UTF-16.</li>
+          <li>Fixed a possible crash when switching between light and dark style while the player had been open.</li>
+          <li>Connection and sign-in errors now show their whole reason under the form instead of in a short message that was cut off, and stay until you change the field.</li>
+          <li>Downloads set to Wi-Fi only now wait when a VPN or the phone's hotspot runs over mobile data.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.5.1" date="2026-12-07">
       <description>
         <ul>
