@@ -7,14 +7,14 @@ import logging
 import time
 from collections import namedtuple
 
-from gi.repository import GLib, GObject
+from gi.repository import Gio, GLib, GObject
 from phosh_toolkit import download_network, download_storage, route
 from phosh_toolkit.download_queue import DONE, FAILED, PAUSED, Job
-from phosh_toolkit.downloads import Downloader
 from phosh_toolkit.http import NETWORK, HttpError
 
 from ephyra import settings
-from ephyra.offline import plan, quality
+from ephyra.offline import download_folder, naming, plan, quality, relocate
+from ephyra.offline.engines import Engines
 from ephyra.offline.index import Index, Record
 from ephyra.offline.outbox import Outbox
 
@@ -24,8 +24,8 @@ log = logging.getLogger("ephyra.offline")
 # not finished are queued again on undo.
 Removal = namedtuple("Removal", "record")
 
-NONE, QUEUED, DOWNLOADING, PAUSED_STATE, FAILED_STATE, READY = (
-    "none", "queued", "downloading", "paused", "failed", "ready")
+NONE, QUEUED, DOWNLOADING, PAUSED_STATE, FAILED_STATE, READY, UNAVAILABLE = (
+    "none", "queued", "downloading", "paused", "failed", "ready", "unavailable")
 
 
 def downloads_root(account):
@@ -49,12 +49,19 @@ class Downloads(GObject.Object):
         self.root = root or downloads_root(connection.account)
         self.index = Index(self.root)
         self.outbox = Outbox(self.root / "offline-progress.json")
-        self.downloader = Downloader(
-            self.root, self._open_request, notify=self._from_worker,
-            workers=1, limit=self._limit())
+        # The folder the user chose for videos and subtitles; "" is the
+        # app's own directory (docs/downloads.md#a-folder-of-your-own).
+        self.folder = connection.account.download_folder
+        self.downloader = Engines(
+            self.root, self._open_request, self._from_worker, self._limit(),
+            self.folder, used=lambda: self.index.bytes_in(self.folder))
         self._handlers = []
+        self._mover = None
         self.smart = None       # set by smart_run.SmartRunner
         self.index.forget_orphans()
+        for record in self.index.incomplete():
+            if record.home != self.folder:
+                relocate.rehome(self.index, record, self.folder)
         self._queue_missing()
 
     # --- life -------------------------------------------------------------
@@ -67,8 +74,12 @@ class Downloads(GObject.Object):
             self._handlers.append((self.conn.watcher, self.conn.watcher.connect(
                 "changed", lambda *_: self.update_allowed())))
         self.update_allowed()
+        monitor = Gio.VolumeMonitor.get()
+        self._handlers.append((monitor, monitor.connect(
+            "mount-added", lambda *_: download_folder.may_be_back(self))))
 
     def close(self):
+        download_folder.cancel_move(self)
         for emitter, handler in self._handlers:
             emitter.disconnect(handler)
         self._handlers = []
@@ -101,7 +112,7 @@ class Downloads(GObject.Object):
 
     def _on_job(self, job):
         if job is not None and job.state == DONE:
-            for record in self.index.file_done(job.target):
+            for record in self.index.file_done(job.target, self.folder):
                 self.finished(record)
             if plan.is_converted(job.id):
                 self._stop_encoding(job.id)
@@ -123,8 +134,26 @@ class Downloads(GObject.Object):
     # --- queries ----------------------------------------------------------
 
     def used(self):
-        """Bytes of all downloads on the phone, of every server."""
-        return download_storage.used(self.root.parent)
+        """Bytes of all downloads on the phone, of every server, and of
+        this account's in the download folder."""
+        return download_storage.used(self.root.parent) + self.index.bytes_in(self.folder)
+
+    def set_folder(self, folder):
+        """The user chose another download folder; see download_folder."""
+        return download_folder.change(self, folder)
+
+    def move_downloads(self, finished):
+        download_folder.move(self, finished)
+
+    def folder_problem(self):
+        """Why the download folder cannot be used now (card out), or None."""
+        return download_storage.root_problem(self.folder) if self.folder else None
+
+    def unavailable(self):
+        """Complete downloads whose files cannot be read: their folder is
+        gone. They count as not downloaded until it is back."""
+        return [r for r in self.index.records.values()
+                if r.complete and self.index.playable(r.id) is None]
 
     def has_downloads(self):
         return len(self.index) > 0
@@ -146,6 +175,8 @@ class Downloads(GObject.Object):
             return NONE, None
         if self.index.playable(item_id) is not None:
             return READY, 1.0
+        if record.complete:
+            return UNAVAILABLE, None
         job = (jobs if jobs is not None else self.media_jobs()).get(item_id)
         if job is None:
             return QUEUED, None
@@ -250,9 +281,17 @@ class Downloads(GObject.Object):
             quality=chosen, smart=smart, added=time.time(),
             user_data=dict(item.get("UserData") or {}),
             segments=segments or {}, next_id=following or "")
-        specs = plan.files(item, chosen)
-        for _job, target, _size, _estimate, _resumable, kind in specs:
+        record.home = self.folder
+        targets = None
+        if self.folder:
+            targets = relocate.targets_for(
+                self.index, item, self.folder, plan.container(item, chosen),
+                plan.text_subtitles(item), parents=parents)
+        specs = plan.files(item, chosen, targets)
+        for job, target, _size, _estimate, _resumable, kind in specs:
             record.files[target] = kind
+            if kind == plan.SUBTITLE:
+                record.streams[target] = int(plan.parse(job)[2][1])
         for job, target, *_ in specs:
             if plan.parse(job)[0] == plan.IMAGE:
                 _kind, owner, detail = plan.parse(job)
@@ -275,7 +314,13 @@ class Downloads(GObject.Object):
             item = self.index.item(record.id)
             if item is None:
                 continue
-            self._enqueue(record, plan.files(item, record.quality))
+            # The names chosen when the download was made, not new ones.
+            targets = None
+            if record.media:
+                streams = self.index.subtitle_streams(record)
+                targets = naming.Targets(
+                    record.media, {number: rel for rel, number in streams.items()})
+            self._enqueue(record, plan.files(item, record.quality, targets))
 
     # --- removing ---------------------------------------------------------
 

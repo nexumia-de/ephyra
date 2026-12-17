@@ -28,16 +28,13 @@ software rendering, a busy phone) a redraw is always ready. Reproduced
 under xvfb with 20–50 ms frames, also with a plain `GLib.MainLoop` as
 in the app. Ephyra's own hand-offs (download progress, starting a
 downloaded stream, the rotation notice) now use
-`GLib.PRIORITY_DEFAULT`; `tasks.run` gets the same fix in
-nexumia-de/phosh-toolkit#100 and needs a toolkit tag.
+`GLib.PRIORITY_DEFAULT`; `tasks.run` got the same fix in
+nexumia-de/phosh-toolkit#100 (toolkit `v0.11.0`, which Ephyra pins).
 
 Earlier fixes from this issue stay: the mutual-TLS demo server shakes
 hands in each connection's own thread with a 10 s limit, the library
 page asks for the libraries once, and the sign-in test records every
 request and answer with times (`ephyra.connection`, `ephyra.browse`).
-
-- [ ] (owner only) Tag phosh-toolkit once nexumia-de/phosh-toolkit#100
-  is merged; the firm then moves Ephyra's pin (issue 61).
 
 ## Server certificate from a private CA (issue 6)
 
@@ -96,6 +93,33 @@ cloud on x86_64 only; nothing below has run on the phone.
   and a long run; the demo's highest is 6.9 Mbit/s)
 - [ ] Set `quality_home` and `quality_away` in `ephyra/settings.py`
   from the results and record the numbers in [playback](playback.md).
+
+## Local videos on the phone (issue 73)
+
+Covered in the cloud by `tests/test_local_videos*.py` on a made-up tree
+([local videos](local-videos.md)).
+
+- [ ] Scan time with a real film collection on the microSD card; the
+  Found row and Home stay usable while it scans.
+- [ ] `~/Videos` is found with the Flatpak permission, and a card folder
+  added through the chooser keeps working after a restart.
+
+## Download folder on the phone (issue 72)
+
+Covered in the cloud by `tests/test_download_folder.py` with a folder in a
+temporary directory ([downloads](downloads.md#a-folder-of-your-own)). Not
+checked on a card or with a portal path.
+
+- [ ] Choose a folder on the microSD card (file chooser): a film and an
+  episode download into `Movies/…` and `Shows/…`, play, and another
+  player or a local Jellyfin recognises the names and the subtitles.
+- [ ] Take the card out during a download: the Downloads page shows the
+  folder banner, nothing is written to the phone's storage; with the card
+  back Try Again (or mounting it) continues.
+- [ ] Finished downloads with the card out read "Not available"; they play
+  again with the card in.
+- [ ] Change from the app to the card and use Move Downloads: the files are
+  copied, the old ones go, playing still works after a restart.
 
 ## Downloads and offline mode on the phone (issues 41–45)
 

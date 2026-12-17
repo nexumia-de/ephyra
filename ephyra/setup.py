@@ -108,7 +108,7 @@ class SignInPage(Adw.NavigationPage):
     def _on_sign_in(self, *_):
         user = self.user.get_text().strip()
         if not user:
-            self.message.show("Enter your user name.", self.user)
+            self.message.show("Enter your user name", self.user)
             return
         conn = self.window.connection
         self.button.set_sensitive(False)

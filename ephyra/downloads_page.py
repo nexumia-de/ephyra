@@ -2,6 +2,7 @@
 smart downloads marked, and what is waiting or wrong
 (docs/downloads.md#the-downloads-page)."""
 from gi.repository import Adw, GLib, Gtk
+from phosh_toolkit.downloads import FOLDER
 
 from ephyra import download_actions, images, text, widgets
 from ephyra.offline import manager
@@ -64,10 +65,20 @@ class DownloadsPage(Gtk.Stack):
 
     def _update_banner(self):
         blocked = self.downloads.downloader.blocked
+        problem = self.downloads.folder_problem()
         if blocked is not None:
-            self.banner.set_title(f"Downloads are waiting: {blocked}")
-            self.banner.set_button_label("Continue")
+            folder = getattr(blocked, "kind", "") == FOLDER
+            self.banner.set_title(GLib.markup_escape_text(
+                f"{blocked} · downloads wait until it is back" if folder
+                else f"Downloads are waiting: {blocked}"))
+            self.banner.set_button_label("Try Again" if folder else "Continue")
             self._banner_action = "resume"
+            self.banner.set_revealed(True)
+        elif problem and self.downloads.unavailable():
+            self.banner.set_title(GLib.markup_escape_text(
+                f"{problem} · its downloads are not available until it is back"))
+            self.banner.set_button_label("")
+            self._banner_action = None
             self.banner.set_revealed(True)
         elif self.offline.smart.paused() and self.offline.smart.own_series():
             self.banner.set_title("Smart downloads paused: space limit reached")

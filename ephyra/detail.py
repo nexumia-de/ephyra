@@ -41,8 +41,9 @@ class DetailPage(Adw.NavigationPage):
     def load(self):
         conn = self.window.connection
         offline = self.window.offline
-        if offline.offline:
-            # No server: the pages are made from what is on the phone.
+        if offline.offline or offline.watching.local_only(self.item["Id"]):
+            # No server, or an item the server does not know: the pages
+            # are made from what is on the phone.
             self._load_local()
             return
         conn.call(self._fetch, self._on_loaded, conn.jellyfin)
@@ -72,7 +73,7 @@ class DetailPage(Adw.NavigationPage):
 
     def _load_local(self):
         try:
-            result = self._fetch(self.window.offline.catalog)
+            result = self._fetch(self.window.offline.catalog_for(self.item["Id"]))
         except HttpError as e:
             self._on_loaded(None, e)
         else:
@@ -85,7 +86,7 @@ class DetailPage(Adw.NavigationPage):
                 self.stack.remove(old)
         if error is not None:
             offline = self.window.offline
-            if offline.offline and offline.downloads.has_downloads() \
+            if offline.offline and offline.has_local() \
                     and self.item["Id"] not in self._tried_local:
                 self._tried_local.add(self.item["Id"])
                 self._load_local()
@@ -149,14 +150,17 @@ class DetailPage(Adw.NavigationPage):
             box.append(_dimmed(_label(("caption",), label=", ".join(item["Genres"]))))
 
         kind = item.get("Type")
+        local = self.window.offline.watching.local_only(item["Id"])
         if kind == "Series":
-            box.append(detail_downloads.smart_group(self.window, item))
+            if not local:
+                box.append(detail_downloads.smart_group(self.window, item))
             if next_up:
                 box.append(self._section("Next Up", self._rows(next_up, episode=True)))
             if children:
                 box.append(self._section("Seasons", self._rows(children)))
         elif kind == "Season" and children:
-            box.append(detail_downloads.season_button(self.window, children))
+            if not local:
+                box.append(detail_downloads.season_button(self.window, children))
             box.append(self._section("Episodes", self._rows(children, episode=True)))
         elif kind == "MusicAlbum" and children:
             box.append(self._section("Tracks", self._rows(children, track=True)))
@@ -192,26 +196,30 @@ class DetailPage(Adw.NavigationPage):
         offline = self.window.offline
         # Without the server a downloaded video can still be marked; the
         # server hears of it later (docs/downloads.md#watching-offline).
+        only = offline.watching.local_only(item["Id"])
         played = self._toggle("object-select-symbolic", "Mark as Played",
                               "Mark as Unplayed", data.get("Played", False),
                               self.window.connection.jellyfin.set_played,
                               local=offline.watching.mark
-                              if item["Id"] in offline.index else None)
+                              if only or item["Id"] in offline.index else None)
         row.append(played)
         favorite = self._toggle("emblem-favorite-symbolic", "Add to Favorites",
                                 "Remove from Favorites",
                                 data.get("IsFavorite", False),
-                                self.window.connection.jellyfin.set_favorite)
+                                self.window.connection.jellyfin.set_favorite,
+                                local=offline.watching.favourite if only else None)
         row.append(favorite)
-        if offline.offline:
+        if offline.offline and not only:
             favorite.set_sensitive(False)
             favorite.set_tooltip_text(detail_downloads.NOT_OFFLINE)
             if item["Id"] not in offline.index:
                 played.set_sensitive(False)
                 played.set_tooltip_text(detail_downloads.NOT_OFFLINE)
         box.append(row)
-        if item.get("MediaType") == "Video":
+        if item.get("MediaType") == "Video" and not only:
             box.append(detail_downloads.item_button(self.window, item))
+        elif only and item.get("MediaType") == "Video":
+            box.append(_dimmed(_label(("caption",), label="Only on this phone")))
         if resume:
             bar = Gtk.ProgressBar(fraction=text.played_fraction(item))
             box.append(bar)
@@ -233,7 +241,8 @@ class DetailPage(Adw.NavigationPage):
         def toggled(*_):
             label()
             state = button.get_active()
-            if local is not None and self.window.offline.offline:
+            if local is not None and (self.window.offline.offline or
+                                      self.window.offline.watching.local_only(self.item["Id"])):
                 local(self.item["Id"], state)
                 return
 
