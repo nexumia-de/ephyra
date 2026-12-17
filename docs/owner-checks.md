@@ -103,6 +103,10 @@ Covered in the cloud by `tests/test_local_videos*.py` on a made-up tree
   Found row and Home stay usable while it scans.
 - [ ] `~/Videos` is found with the Flatpak permission, and a card folder
   added through the chooser keeps working after a restart.
+- [ ] With the real server: a film and an episode on the card that the
+  server has too are matched (gone from On This Phone), play from the
+  card, and the server shows the watched state afterwards; how long the
+  matching takes with the full library.
 
 ## Download folder on the phone (issue 72)
 

@@ -31,8 +31,10 @@ def _load(path):
 
 
 class LocalVideos(GObject.Object):
-    """"changed" after a scan or a change of state."""
-    __gsignals__ = {"changed": (GObject.SignalFlags.RUN_FIRST, None, ())}
+    """"changed" after a scan, a change of state or of the matches;
+    "scanned" after each scan that found something."""
+    __gsignals__ = {"changed": (GObject.SignalFlags.RUN_FIRST, None, ()),
+                    "scanned": (GObject.SignalFlags.RUN_FIRST, None, ())}
 
     def __init__(self, directory=None):
         super().__init__()
@@ -41,6 +43,9 @@ class LocalVideos(GObject.Object):
         self.state = {}
         self.scanning = False
         self._scan_again = None
+        # {entry id: server id} of the videos the server has too, while
+        # it can be reached (matched(), docs/local-videos.md).
+        self.matches = {}
         for entry in _load(self.directory / "local-videos.json").get("entries", []):
             if isinstance(entry, dict) and entry.get("id") and entry.get("path"):
                 self.entries[entry["id"]] = entry
@@ -82,16 +87,47 @@ class LocalVideos(GObject.Object):
     def has_videos(self):
         return bool(self.movies or self.episodes_by_series)
 
+    # --- matched to the server ----------------------------------------------
+
+    def set_matches(self, matches, handed=()):
+        """The server has these videos too ({entry id: server id}); the
+        state of the `handed` entries went to the server and is no longer
+        kept on the phone. Empty matches: no server now."""
+        matches = {i: s for i, s in matches.items() if i in self.entries}
+        handed = [i for i in handed if i in self.state]
+        if matches == self.matches and not handed:
+            return
+        self.matches = matches
+        for entry_id in handed:
+            del self.state[entry_id]
+        if handed:
+            self._save_state()
+            self._build()
+        self.emit("changed")
+
+    def matched(self, item_id):
+        """True for a film or episode the server has, and for a series or
+        season all of whose episodes it has."""
+        if item_id in self.entries:
+            return item_id in self.matches
+        episodes = self.episodes(item_id)
+        return bool(episodes) and all(e["Id"] in self.matches for e in episodes)
+
+    def entry_for(self, server_id):
+        """The entry id of the file of a server's film or episode, or None."""
+        return next((i for i, s in self.matches.items() if s == server_id), None)
+
     def owns(self, item_id):
         """True for the id of anything from the video folders."""
         return is_local_id(item_id)
 
     def entry(self, item_id):
-        return self.entries.get(item_id)
+        return self.entries.get(item_id) or self.entries.get(self.entry_for(item_id))
 
     def path(self, item_id):
-        """The video file of a film or episode, or None."""
-        entry = self.entries.get(item_id)
+        """The video file of a film or episode (or of the server's film
+        or episode it was matched to), or None."""
+        entry = self.entries.get(item_id) or self.entries.get(self.entry_for(item_id))
         return Path(entry["path"]) if entry and os.path.isfile(entry["path"]) else None
 
     def image(self, item_id, kind):
@@ -132,6 +168,7 @@ class LocalVideos(GObject.Object):
             self._save_entries()
             self._build()
             self.emit("changed")
+            self.emit("scanned")
         if self._scan_again:
             again, self._scan_again = self._scan_again, None
             self.scan(*again)

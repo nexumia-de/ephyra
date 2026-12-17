@@ -9,8 +9,10 @@ EXTENSIONS = (".mkv", ".mp4", ".m4v", ".webm", ".mov", ".avi", ".ts")
 SKIPPED_FOLDERS = {"extras", "trailers", "featurettes", "behind the scenes",
                    "sample", "samples", "subs", "subtitles", "scenes", "shorts"}
 
+# A last episode needs an E or a dash (`S01E01E02`, `S01E01-02`), so a
+# quality tag after the number (`S03E05.720p`) is not one.
 _EPISODE = re.compile(r"(?<![A-Za-z0-9])[Ss](\d{1,3})[ ._-]*[Ee](\d{1,3})"
-                      r"(?:[ ._-]*-?[ ._-]*[Ee]?(\d{1,3})(?!\d))?")
+                      r"(?:(?:[ ._]*-[ ._]*[Ee]?|[ ._-]*[Ee])(\d{1,3})(?![A-Za-z0-9]))?")
 _ALT = re.compile(r"(?<![A-Za-z0-9])(\d{1,2})x(\d{2,3})(?!\d)")
 _YEAR_BRACKET = re.compile(r"^(.+?)[ ._]*[(\[]((?:19|20)\d{2})[)\]]")
 _YEAR_DOTTED = re.compile(r"^(.+?)[ ._]((?:19|20)\d{2})(?=[ ._-]|$)")

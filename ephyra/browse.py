@@ -312,6 +312,7 @@ class HomeView(Gtk.Stack):
             sections, error = [], None
         elif error is None:
             offline.watching.learn([i for _t, items, *_ in sections for i in items])
+            sections = offline.video_catalog.with_home(sections)
         if (local or phone) and error is None:
             sections = ([("Downloaded", local, "landscape", None)] if local else []) + (
                 [("On This Phone", phone, "poster", None)] if phone else []) + list(sections)
