@@ -1,0 +1,66 @@
+"""The server's answers for pages, made from the video folders: the same
+dicts as `Jellyfin.item()`, `seasons()`, `episodes()` and `next_up()`
+(like ephyra/offline/catalog.py for downloads). No GTK."""
+from phosh_toolkit.http import NETWORK, HttpError
+
+
+def _order(item):
+    return (item.get("ParentIndexNumber") or 0, item.get("IndexNumber") or 0)
+
+
+def _played(item):
+    return bool((item.get("UserData") or {}).get("Played"))
+
+
+def _started(item):
+    return not (item.get("UserData") or {}).get("PlaybackPositionTicks")
+
+
+class VideoCatalog:
+    def __init__(self, videos):
+        self.videos = videos
+
+    def item(self, item_id):
+        found = self.videos.by_id.get(item_id)
+        if found is None:
+            raise HttpError(NETWORK, "This video is not in a video folder now")
+        return dict(found)
+
+    def seasons(self, series_id):
+        found = [s for s in self.videos.season_items.values() if s["SeriesId"] == series_id]
+        return sorted(found, key=lambda s: s["IndexNumber"])
+
+    def episodes(self, series_id, season_id=None):
+        return self.videos.episodes(series_id, season_id)
+
+    def next_up(self, limit=12, series_id=None):
+        """The first unwatched episode after the last watched one of each
+        series (of one series)."""
+        found = []
+        for sid in ([series_id] if series_id else sorted(self.videos.episodes_by_series)):
+            episodes = self.episodes(sid)
+            last = max((i for i, e in enumerate(episodes) if _played(e)), default=-1)
+            following = [e for e in episodes[last + 1:] if not _played(e)]
+            if following:
+                found.append(following[0])
+        return found[:limit]
+
+    def following(self, episode):
+        """The episode after `episode` in its series, or None."""
+        later = [e for e in self.episodes(episode.get("SeriesId"))
+                 if _order(e) > _order(episode)]
+        return later[0] if later else None
+
+    def movies(self):
+        return sorted(self.videos.movies.values(), key=lambda m: m["SortName"])
+
+    def series(self):
+        return sorted(self.videos.series_items.values(), key=lambda s: s["SortName"])
+
+    def row(self, limit=24):
+        """"On This Phone" on Home: films and series, started ones
+        first."""
+        started = [m for m in self.movies() if not _started(m)]
+        started += [e for e in self.next_up(limit) if not _started(e)]
+        rest = [m for m in self.movies() if _started(m)] + self.series()
+        return (started + rest)[:limit]

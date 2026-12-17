@@ -296,7 +296,8 @@
    "UserData": {
     "Played": false,
     "PlaybackPositionTicks": 0,
-    "IsFavorite": false
+    "IsFavorite": false,
+    "UnplayedItemCount": 7
    },
    "Name": "Harbour Tales",
    "Type": "Series",
@@ -319,7 +320,8 @@
    "UserData": {
     "Played": false,
     "PlaybackPositionTicks": 0,
-    "IsFavorite": false
+    "IsFavorite": false,
+    "UnplayedItemCount": 3
    },
    "Name": "Season 1",
    "Type": "Season",
@@ -477,7 +479,8 @@
    "UserData": {
     "Played": false,
     "PlaybackPositionTicks": 0,
-    "IsFavorite": false
+    "IsFavorite": false,
+    "UnplayedItemCount": 4
    },
    "Name": "Season 2",
    "Type": "Season",
@@ -589,7 +592,8 @@
    "UserData": {
     "Played": false,
     "PlaybackPositionTicks": 0,
-    "IsFavorite": false
+    "IsFavorite": false,
+    "UnplayedItemCount": 8
    },
    "Name": "Night Market",
    "Type": "Series",
@@ -612,7 +616,8 @@
    "UserData": {
     "Played": false,
     "PlaybackPositionTicks": 0,
-    "IsFavorite": false
+    "IsFavorite": false,
+    "UnplayedItemCount": 8
    },
    "Name": "Season 1",
    "Type": "Season",
@@ -845,6 +850,7 @@
    "Album": "Tidal Sketches",
    "AlbumArtist": "The Low Tides",
    "IndexNumber": 1,
+   "AlbumPrimaryImageTag": "3722c785",
    "RunTimeTicks": 2000000000
   },
   {
@@ -863,6 +869,7 @@
    "Album": "Tidal Sketches",
    "AlbumArtist": "The Low Tides",
    "IndexNumber": 2,
+   "AlbumPrimaryImageTag": "3722c785",
    "RunTimeTicks": 2200000000
   },
   {
@@ -881,6 +888,7 @@
    "Album": "Tidal Sketches",
    "AlbumArtist": "The Low Tides",
    "IndexNumber": 3,
+   "AlbumPrimaryImageTag": "3722c785",
    "RunTimeTicks": 2400000000
   },
   {
@@ -899,6 +907,7 @@
    "Album": "Tidal Sketches",
    "AlbumArtist": "The Low Tides",
    "IndexNumber": 4,
+   "AlbumPrimaryImageTag": "3722c785",
    "RunTimeTicks": 2600000000
   }
  ]

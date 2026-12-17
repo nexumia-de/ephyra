@@ -64,20 +64,7 @@ def stream_for(downloads, item):
         return None
     record = index.get(item["Id"])
     snapshot = index.item(item["Id"]) or item
-    files = {}
-    for rel, kind in record.files.items():
-        if kind == plan.SUBTITLE and rel in record.done:
-            number = _subtitle_index(snapshot, rel)
-            if number is not None:
-                files[number] = index.path(rel)
+    streams = index.subtitle_streams(record)
+    files = {number: index.record_path(record, rel)
+             for rel, number in streams.items() if rel in record.done}
     return LocalStream(snapshot, local_source(snapshot, record, set(files)), path, files)
-
-
-def _subtitle_index(item, rel):
-    """The stream index a subtitle file belongs to (its name is made
-    from it by plan.subtitle_target)."""
-    for stream in (item.get("MediaSources") or [{}])[0].get("MediaStreams") or []:
-        if stream.get("Type") == "Subtitle" and "Index" in stream \
-                and plan.subtitle_target(item["Id"], stream["Index"]) == rel:
-            return stream["Index"]
-    return None

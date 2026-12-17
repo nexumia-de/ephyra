@@ -12,6 +12,9 @@ sources:
   - id: issue-41
     resource: https://github.com/nexumia-de/ephyra/issues/41
     title: Offline mode overview and the decisions of 2026-11-30
+  - id: issue-72
+    resource: https://github.com/nexumia-de/ephyra/issues/72
+    title: Download folder with readable names
   - id: toolkit-downloads
     resource: ../../phosh-toolkit/docs/downloads.md
     title: The shared download engine
@@ -22,7 +25,7 @@ sources:
 A movie or an episode can be downloaded, watched without a connection,
 and what was watched is sent to the server when it is back. Series can
 keep their next episodes on the phone by themselves (Smart Downloads).
-The engine that fetches files (queue, `Range` resume, `*.part` then
+The engine that fetches files (queue, `Range` resume, hidden `.<name>.part` then
 rename, room accounting, retry with backoff, network condition) is
 phosh-toolkit's, shared with Nauta[^toolkit-downloads]; Ephyra decides
 what to fetch and owns the index, the pages and the player's side. The
@@ -74,20 +77,93 @@ after the next sign-in of that account).
 |---|---|
 | `index.json` | One record per download (id, type, series, quality, smart flag, files and which are done, user data, segments, next episode id), the libraries and the series/season items the offline pages show, the smart settings per series. Mode 600, written atomically. |
 | `items/<hash>/item.json` | The item as `GET /Items/{id}` answered, without user data. |
-| `items/<hash>/<hash>.mkv` | The media file; `.part` while it downloads. |
+| `items/<hash>/<hash>.mkv` | The media file; `.<name>.part` (hidden, with `.part.json`) while it downloads. |
 | `items/<hash>/<hash>.srt` | A text subtitle. |
 | `images/<hash>.jpg` | A poster or backdrop; shared by the episodes of a series, deleted with the last user. |
-| `queue.json` | The engine's queue (files in progress). |
+| `queue.json`, `queue-images.json` | The media engine's queue and the image engine's (files in progress); before the folder option `queue.json` held the images too, they move over at the next start. |
 | `offline-progress.json` | The outbox (below). |
 
-File names are hashes of server ids, so server data never chooses a
-path. The index is the intent, the queue the progress: after a restart
+In the app's own directory file names are hashes of server ids, so server
+data never chooses a path; in a [folder of your own](#a-folder-of-your-own)
+they are readable names made by `safe_name()`. The index is the intent, the queue the progress: after a restart
 the files of records that are not complete are queued again, and a
 download whose record is gone is deleted (`Index.forget_orphans`). An
 `index.json` that cannot be read is kept as `index.bad`, and while it is
 there no file counts as an orphan: a lost index never deletes the
 downloads. *Remove All Downloads* removes `index.bad`, so the next start
 cleans up.
+
+# A folder of your own
+
+**Preferences → Downloads → Download Folder** (issue #72)[^issue-72]:
+*In the App* (default) or a folder chosen with the file chooser portal
+(`phosh_toolkit.folder_row.FolderRow`, saved as `download_folder` in the
+account file). The setting is for downloads and Smart Downloads alike. The
+engine part is the toolkit's `external` download root
+([folders](../../phosh-toolkit/docs/folders.md)).
+
+- **Permissions**: none added to the manifest. A folder from
+  `Gtk.FileDialog` is a document portal path
+  (`/run/user/<uid>/doc/<id>/<name>`), read-write and valid after a
+  restart; Ephyra keeps it as given and never resolves it. (`xdg-videos:ro`
+  is only for the video folders of #73.)
+- **What goes where**: videos and text subtitles in the folder; posters,
+  backdrops, `item.json`, `index.json`, queues and the outbox stay in the
+  app's directory, so the folder holds media files only. Two engines
+  (`offline/engines.py`): media into the folder, images into the app.
+- **Names** (`offline/naming.py`), as Jellyfin and Kodi name local media:
+
+  | | Path below the folder |
+  |---|---|
+  | Movie | `Movies/<Title> (<Year>)/<Title> (<Year>).<ext>` |
+  | Episode | `Shows/<Series> (<Year>)/Season <NN>/<Series> S<NN>E<NN> <Episode>.<ext>` (`S01E01-E02` for a double episode, `Season 00` for specials) |
+  | Subtitle | `<video name>.<language>[.forced].srt` beside the video (`und` without a language) |
+
+  No year: the part is left out. Names are cut and cleaned by the toolkit's
+  `safe_name()` (FAT-safe, at most 240 bytes). A name that is taken, by
+  another download or by a file that is there, gets ` (2)`, case-insensitive;
+  the subtitles follow the video's final name, a subtitle that collides gets
+  its stream index (`.eng.3.srt`). The year of an episode's series comes from
+  the series item fetched with the download. The chosen paths are stored
+  in the record and reused after a restart, never computed again.
+- **Index**: every record has `home` (the folder its media file and
+  subtitles are in, `""` for the app's directory) and `streams`
+  (subtitle path to stream index); files are paths relative to `home`.
+  Records from before have no `home` and keep working unchanged: nothing
+  is migrated at start. Existing downloads stay in the app until the user
+  moves them.
+- **Changing the folder** (`offline/download_folder.py`): downloads that
+  are not finished are cancelled and start again under new names in the
+  new folder (finished subtitles of them are deleted). Finished ones stay
+  where they are and play from there; when there are any, a dialog offers
+  **Move Downloads** or **Keep Them**. Moving (`offline/relocate.py`)
+  copies in a worker thread, one download after another, through hidden
+  `.<name>.part` files, checks the room first (`RESERVE` 500 MB) and
+  deletes each old file only after its copy is complete; an error
+  (card full or gone) stops the move and leaves the rest where it is.
+  Choosing *In the App* again offers the same move back.
+- **Removing** deletes only the files Ephyra wrote and then the folders
+  that became empty, up to but never including the download folder
+  itself; a file of the user's in the same folder keeps its folder.
+  Orphan cleanup (`forget_orphans`) only looks at the app's directory,
+  never at the user's folder. *Remove All Downloads* does the same per
+  record; `remove_all()` of the toolkit is not used.
+- **Space**: the space limit and the 500 MB reserve are measured on the
+  folder's file system; "Used by Downloads" counts the app's directory
+  plus the bytes of Ephyra's own files in the folder (`Index.bytes_in`),
+  not what else the folder holds.
+- **The folder is gone** (card taken out, grant revoked): a download that
+  is running or queued blocks the engine with a `folder` error and the
+  Downloads page shows a banner "The download folder is not there ·
+  downloads wait until it is back" with Try Again; the queue is kept and
+  nothing is created on the phone. Finished downloads there count as
+  not downloaded (state `unavailable`, "Not available · the download
+  folder is not there", not listed offline, no Play); the detail page
+  button reads "Not on This Phone Now" and removes the record. When a
+  drive is mounted (`Gio.VolumeMonitor`) a blocked queue goes on by
+  itself, otherwise Try Again does it.
+- **Not verified** on a real microSD card (FAT/exFAT, portal path):
+  the task "On the phone" of #72 is on the [owner checks](owner-checks.md).
 
 # Quality, network, space
 
@@ -112,6 +188,18 @@ progress ("Downloading · 35 %", "Waiting for a network that is allowed",
 series with Smart Downloads shows "3 of 3 kept". A banner says when the
 queue waits for a sign-in or when smart downloads paused because the
 space limit was reached.
+
+With a download folder (toolkit `v0.13.1`) a finished file is never put
+over another one: if a file with that name turns up while the download
+runs, the job ends `failed` with the error `exists` (the complete part
+stays) and the row says "Failed: a file with this name is already there ·
+tap to choose". Tapping it opens "File Already There" with **Save Under a
+New Name**: `Downloads.save_under_new_name` removes the record and the
+queued files, but never the user's file or the shared posters, and adds the
+item again, which picks a free name (" (2)"). The file in the way is the user's: removing, cancelling, Remove All and
+the Undo of a removal never delete it (`Removal.kept`, `taken_names`), and
+the hidden part goes with the cancelled job. A file that is there before the
+job starts is taken for the download itself (toolkit `_download`).
 
 # Offline mode
 
@@ -206,10 +294,13 @@ conflicts, index, catalog), `tests/test_downloads.py` (engine against
 the demo server: headers, network condition, converted copies, policy
 fallback, undo, restart, watching offline, smart downloads),
 `tests/test_offline_ui.py` (button, page, preferences, offline start,
-playing and reconnecting). `EPHYRA_DEMO_DOWNLOADS=1` fills a temporary
+playing and reconnecting), `tests/test_download_folder.py` (names, the
+folder, collisions, removal, a folder that is gone, changing the folder,
+Move Downloads). `EPHYRA_DEMO_DOWNLOADS=1` fills a temporary
 data directory with downloads of the demo library (placeholder media);
 `EPHYRA_DEMO_OFFLINE=1` also stops the demo server, so the app starts
 offline.
 
+[^issue-72]: https://github.com/nexumia-de/ephyra/issues/72, owner's decision of 2026-12-17 (same as nexumia-de/nauta#117).
 [^jellyfin]: Jellyfin.Api `LibraryController.GetDownload`, `VideosController.GetVideoStreamByContainer`, `ItemsController.GetItemUserData`/`UpdateItemUserData`, `PlaystateController.MarkPlayedItem`, `TvShowsController`.
-[^toolkit-downloads]: phosh-toolkit `docs/downloads.md`, released as `v0.10.0`.
+[^toolkit-downloads]: phosh-toolkit `docs/downloads.md`, released as `v0.11.0`.

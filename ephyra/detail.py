@@ -29,7 +29,6 @@ def _label(css=(), **props):
 
 def _dimmed(label):
     label.add_css_class("dimmed")
-    label.add_css_class("dim-label")
     return label
 
 
@@ -50,8 +49,9 @@ class DetailPage(Adw.NavigationPage):
     def load(self):
         conn = self.window.connection
         offline = self.window.offline
-        if offline.offline:
-            # No server: the pages are made from what is on the phone.
+        if offline.offline or offline.watching.local_only(self.item["Id"]):
+            # No server, or an item the server does not know: the pages
+            # are made from what is on the phone.
             self._load_local()
             return
         conn.call(self._fetch, self._on_loaded, conn.jellyfin)
@@ -84,7 +84,7 @@ class DetailPage(Adw.NavigationPage):
 
     def _load_local(self):
         try:
-            result = self._fetch(self.window.offline.catalog)
+            result = self._fetch(self.window.offline.catalog_for(self.item["Id"]))
         except HttpError as e:
             self._on_loaded(None, e)
         else:
@@ -97,13 +97,13 @@ class DetailPage(Adw.NavigationPage):
                 self.stack.remove(old)
         if error is not None:
             offline = self.window.offline
-            if offline.offline and offline.downloads.has_downloads() \
+            if offline.offline and offline.has_local() \
                     and self.item["Id"] not in self._tried_local:
                 self._tried_local.add(self.item["Id"])
                 self._load_local()
                 return
             self.stack.add_named(widgets.error_page(
-                "Can't Load This", str(error), self.load), "error")
+                "Can\u2019t Load This", str(error), self.load), "error")
             self.stack.set_visible_child_name("error")
             return
         self.item, children, next_up = result
@@ -169,14 +169,17 @@ class DetailPage(Adw.NavigationPage):
         if item.get("Genres"):
             box.append(_dimmed(_label(("caption",), label=", ".join(item["Genres"]))))
 
+        local = self.window.offline.watching.local_only(item["Id"])
         if kind == "Series":
-            box.append(detail_downloads.smart_group(self.window, item))
+            if not local:
+                box.append(detail_downloads.smart_group(self.window, item))
             if next_up:
                 box.append(self._section("Next Up", self._rows(next_up, episode=True)))
             if children:
                 box.append(self._section("Seasons", self._rows(children)))
         elif kind == "Season" and children:
-            box.append(detail_downloads.season_button(self.window, children))
+            if not local:
+                box.append(detail_downloads.season_button(self.window, children))
             box.append(self._section("Episodes", self._rows(children, episode=True)))
         elif kind == "MusicAlbum" and children:
             box.append(self._section("Tracks", self._rows(children, track=True)))
@@ -208,11 +211,14 @@ class DetailPage(Adw.NavigationPage):
             restart.add_css_class("circular")
             restart.connect("clicked", lambda *_: self.window.play(self.item, 0))
             row.append(restart)
+        only = self.window.offline.watching.local_only(item["Id"])
         for button in detail_marks.buttons(self.window, item):
             row.append(button)
         box.append(row)
-        if item.get("MediaType") == "Video":
+        if item.get("MediaType") == "Video" and not only:
             box.append(detail_downloads.item_button(self.window, item))
+        elif only and item.get("MediaType") == "Video":
+            box.append(_dimmed(_label(("caption",), label="Only on this phone")))
         if resume:
             bar = Gtk.ProgressBar(fraction=text.played_fraction(item))
             box.append(bar)

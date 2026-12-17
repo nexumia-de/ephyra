@@ -14,24 +14,27 @@ def buttons(window, item, favorite=True):
     offline = window.offline
     folder = item.get("Type") in ("Series", "Season")
     # Without the server a downloaded video can still be marked; the
-    # server hears of it later.
+    # server hears of it later. A video only on this phone is always
+    # marked here.
+    only = offline.watching.local_only(item["Id"])
     played = _toggle(window, item["Id"], "object-select-symbolic",
                      "Mark as Played", "Mark as Unplayed",
                      data.get("Played", False),
                      window.connection.jellyfin.set_played,
                      local=offline.watching.mark
-                     if item["Id"] in offline.index else None,
+                     if only or item["Id"] in offline.index else None,
                      then=window.marks_changed if folder else None)
     found = [played]
-    if offline.offline and item["Id"] not in offline.index:
+    if offline.offline and not only and item["Id"] not in offline.index:
         played.set_sensitive(False)
         played.set_tooltip_text(detail_downloads.NOT_OFFLINE)
     if favorite:
         heart = _toggle(window, item["Id"], "emblem-favorite-symbolic",
                         "Add to Favorites", "Remove from Favorites",
                         data.get("IsFavorite", False),
-                        window.connection.jellyfin.set_favorite)
-        if offline.offline:
+                        window.connection.jellyfin.set_favorite,
+                        local=offline.watching.favourite if only else None)
+        if offline.offline and not only:
             heart.set_sensitive(False)
             heart.set_tooltip_text(detail_downloads.NOT_OFFLINE)
         found.append(heart)
@@ -52,8 +55,11 @@ def _toggle(window, item_id, icon, on_label, off_label, active, call,
     def toggled(*_):
         label()
         state = button.get_active()
-        if local is not None and window.offline.offline:
+        if local is not None and (window.offline.offline or
+                                  window.offline.watching.local_only(item_id)):
             local(item_id, state)
+            if then is not None:
+                then()
             return
 
         def done(result, error):

@@ -4,19 +4,19 @@ the home network (docs/connection.md). The connection form
 preferences."""
 from gi.repository import Adw, GLib, Gtk
 from phosh_toolkit.connection_form import ConnectionForm, describe_error
+from phosh_toolkit.form_message import FormMessage
 
 from ephyra import USER_AGENT, connection, settings
 
 
-def connection_form(window, account, toast=None):
+def connection_form(window, account):
     return ConnectionForm(
         window, account, settings.certificates(), connection.probe_with,
         USER_AGENT,
         server_description="The address you use to reach Jellyfin from anywhere",
         home_description="On these Wi-Fi networks Home Cinema talks to the server "
                          "directly. Leave the local address empty to always "
-                         "use the server address.",
-        toast=toast)
+                         "use the server address.")
 
 
 def _busy_button(label):
@@ -89,6 +89,7 @@ class SignInPage(Adw.NavigationPage):
         self.password = Adw.PasswordEntryRow(title="Password")
         group.add(self.user)
         group.add(self.password)
+        self.message = FormMessage(group)
         page.add(group)
         actions = Adw.PreferencesGroup()
         self.button = _busy_button("Sign In")
@@ -96,6 +97,8 @@ class SignInPage(Adw.NavigationPage):
         actions.add(self.button)
         page.add(actions)
         self.password.connect("entry-activated", self._on_sign_in)
+        for row in (self.user, self.password):
+            row.connect("changed", lambda *_: self.message.clear())
         self.user.connect("entry-activated", lambda *_: self.password.grab_focus())
         view = Adw.ToolbarView(content=page)
         view.add_top_bar(Adw.HeaderBar())
@@ -105,7 +108,7 @@ class SignInPage(Adw.NavigationPage):
     def _on_sign_in(self, *_):
         user = self.user.get_text().strip()
         if not user:
-            self.user.add_css_class("error")
+            self.message.show("Enter your user name", self.user)
             return
         conn = self.window.connection
         self.button.set_sensitive(False)
@@ -113,8 +116,7 @@ class SignInPage(Adw.NavigationPage):
         def done(result, error):
             self.button.set_sensitive(True)
             if error is not None:
-                self.password.add_css_class("error")
-                self.window.toast(describe_error(error))
+                self.message.show(describe_error(error), self.password)
                 return
             self.form.apply(conn.account)
             conn.save()

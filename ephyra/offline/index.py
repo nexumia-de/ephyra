@@ -9,7 +9,7 @@ import os
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 
-from phosh_toolkit import download_storage
+from phosh_toolkit import download_fetch, download_storage
 
 from ephyra.offline import plan
 
@@ -37,6 +37,10 @@ class Record:
     segments: dict = field(default_factory=dict)  # MediaSegments answer
     next_id: str = ""               # the episode after it on the server
     size: int = 0                   # bytes of the media file when known
+    # The folder the media file and subtitles are in ("" is the app's own
+    # directory); the images always are in the app's directory.
+    home: str = ""
+    streams: dict = field(default_factory=dict)   # subtitle path -> stream index
 
     @property
     def media(self):
@@ -173,8 +177,54 @@ class Index:
     def incomplete(self):
         return [r for r in self.records.values() if not r.complete]
 
-    def path(self, rel):
-        return download_storage.resolve(self.root, rel)
+    def path(self, rel, home=""):
+        """The path of `rel` below `home` (a download folder; "" is the
+        app's directory)."""
+        return download_storage.resolve(Path(home) if home else self.root, rel)
+
+    def record_path(self, record, rel):
+        """Where one file of `record` is: the media file and subtitles
+        in its home, images in the app's directory."""
+        return self.path(rel, "" if record.files.get(rel) == plan.IMAGE else record.home)
+
+    def subtitle_streams(self, record):
+        """{subtitle path: stream index} of the finished subtitles of
+        `record`; downloads made before readable names are found from
+        their hashed names."""
+        found = dict(record.streams)
+        item = self.item(record.id)
+        for rel, kind in record.files.items():
+            if kind == plan.SUBTITLE and rel not in found and item:
+                for stream in plan.text_subtitles(item):
+                    if plan.subtitle_target(record.id, stream["Index"]) == rel:
+                        found[rel] = stream["Index"]
+        return found
+
+    def folder_problem(self, record):
+        """Why the files of `record` cannot be read now (its folder is
+        not there), or None."""
+        return download_storage.root_problem(record.home) if record.home else None
+
+    def bytes_in(self, home):
+        """Bytes the downloads in the folder `home` take, the hidden
+        parts included: the folder may hold other files too."""
+        total = 0
+        for record in self.records.values():
+            if record.home != home:
+                continue
+            for rel, kind in record.files.items():
+                if kind == plan.IMAGE:
+                    continue
+                try:
+                    path = self.path(rel, home)
+                except ValueError:
+                    continue
+                for candidate in (path, download_fetch.part_path(path)):
+                    try:
+                        total += candidate.lstat().st_size
+                    except OSError:
+                        pass
+        return total
 
     def playable(self, item_id):
         """The media file of a finished download, or None."""
@@ -182,7 +232,7 @@ class Index:
         if record is None or record.media not in record.done:
             return None
         try:
-            path = self.path(record.media)
+            path = self.record_path(record, record.media)
         except ValueError:
             return None
         return path if path.is_file() else None
@@ -201,16 +251,17 @@ class Index:
 
     # --- progress ---------------------------------------------------------
 
-    def file_done(self, rel):
-        """A file finished: the records that wait for it, now complete,
-        are returned."""
+    def file_done(self, rel, home=""):
+        """A file finished (in the folder `home` unless it is an image):
+        the records that wait for it, now complete, are returned."""
         finished = []
         for record in self.records.values():
-            if rel in record.files and rel not in record.done:
+            if rel in record.files and rel not in record.done and (
+                    record.files[rel] == plan.IMAGE or record.home == home):
                 record.done.append(rel)
                 if rel == record.media:
                     try:
-                        record.size = self.path(rel).stat().st_size
+                        record.size = self.record_path(record, rel).stat().st_size
                     except (OSError, ValueError):
                         pass
                 if record.complete:
@@ -228,19 +279,31 @@ class Index:
     def unreferenced(self, record):
         """Files of `record` that no other record uses (images are shared
         between the episodes of a series)."""
-        used = {rel for other in self.records.values() if other is not record
-                for rel in other.files}
-        return [rel for rel in record.files if rel not in used]
+        used = {self._place(other, rel) for other in self.records.values()
+                if other is not record for rel in other.files}
+        return [rel for rel in record.files if self._place(record, rel) not in used]
 
-    def delete_files(self, rels):
+    @staticmethod
+    def _place(record, rel):
+        return ("" if record.files.get(rel) == plan.IMAGE else record.home, rel)
+
+    def delete_files(self, rels, record=None):
+        """Delete the files `rels` (of `record`, whose folder they are
+        in; without it in the app's directory), then the folders that
+        became empty. Only files the app wrote; a folder of the user's
+        stays, with whatever else is in it."""
         for rel in rels:
             try:
-                path = self.path(rel)
+                path = (self.record_path(record, rel) if record
+                        else self.path(rel))
             except ValueError:
                 continue
-            for name in (path, path.with_name(path.name + ".part"),
-                         path.with_name(path.name + ".part.json")):
-                name.unlink(missing_ok=True)
+            path.unlink(missing_ok=True)
+            download_fetch.discard(path)
+            for old in _legacy_parts(path):
+                old.unlink(missing_ok=True)
+            if record is not None and record.home and record.files.get(rel) != plan.IMAGE:
+                _prune_up(path.parent, Path(record.home).resolve())
         self._prune_folders()
 
     def _prune_folders(self):
@@ -261,10 +324,20 @@ class Index:
     def delete(self, record):
         """Delete what only `record` used, with its metadata. An item
         downloaded again before the removal was final keeps its metadata."""
-        self.delete_files(self.unreferenced(record))
+        self.delete_files(self.unreferenced(record), record)
         if record.id not in self.records:
             (self.root / plan.item_dir(record.id) / ITEM_JSON).unlink(missing_ok=True)
         self._prune_folders()
+
+    def _is_live_part(self, path, known):
+        """True for the hidden part, its state file or a temporary copy of
+        it belonging to a known file; the visible `<name>.part` of toolkit
+        v0.10.0 is never live."""
+        name = path.name.removesuffix(".tmp").removesuffix(".json")
+        if not (name.startswith(".") and name.endswith(".part")):
+            return False
+        target = path.with_name(name[1:-len(".part")])
+        return target.relative_to(self.root).as_posix() in known
 
     def forget_orphans(self):
         """Delete what no record names: a removal the app was closed in
@@ -282,8 +355,24 @@ class Index:
                 if not path.is_file() or path.is_symlink():
                     continue
                 rel = path.relative_to(self.root).as_posix()
-                stem = rel.removesuffix(".tmp").removesuffix(".part.json") \
-                    .removesuffix(".part")
-                if rel not in known and stem not in known:
+                if rel not in known and not self._is_live_part(path, known):
                     path.unlink(missing_ok=True)
         self._prune_folders()
+
+
+def _legacy_parts(path):
+    """The unfinished files of toolkit v0.10.0 (`<name>.part` and its
+    `.json`), which later versions no longer write."""
+    return (path.with_name(path.name + ".part"),
+            path.with_name(path.name + ".part.json"))
+
+
+def _prune_up(folder, stop):
+    """Remove `folder` and its parents while they are empty, never
+    `stop` (the download folder) itself or anything above it."""
+    while folder != stop and stop in folder.parents:
+        try:
+            folder.rmdir()
+        except OSError:
+            return          # not empty, or not ours to remove
+        folder = folder.parent
