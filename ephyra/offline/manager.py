@@ -89,11 +89,12 @@ class Downloads(GObject.Object):
 
     # --- the engine -------------------------------------------------------
 
-    def _open_request(self, job, headers):
+    def _open_request(self, job, headers, cancellable=None):
         jellyfin = self.conn.jellyfin
         if not jellyfin.base_url:
             raise HttpError(NETWORK, "Not connected")
-        return jellyfin.open_download(plan.path(job.id, jellyfin.device_id), headers)
+        return jellyfin.open_download(plan.path(job.id, jellyfin.device_id), headers,
+                                      cancellable)
 
     def _from_worker(self, job):
         GLib.idle_add(self._on_job, job, priority=GLib.PRIORITY_DEFAULT)

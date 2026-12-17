@@ -46,7 +46,6 @@ def play_buttons(window, tracks):
     label = Gtk.Label(label=where, xalign=0, wrap=True)
     label.add_css_class("caption")
     label.add_css_class("dimmed")
-    label.add_css_class("dim-label")
     box.append(label)
     return box
 
