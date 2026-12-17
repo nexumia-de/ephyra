@@ -159,6 +159,7 @@ class CardGrid(Gtk.GridView):
         super().__init__(model=Gtk.NoSelection(model=store), factory=factory,
                          min_columns=2, max_columns=12,
                          single_click_activate=True)
+        self.add_css_class("ephyra-grid")
         self.connect("activate", lambda grid, pos: on_activate(
             store.get_item(pos).data))
 

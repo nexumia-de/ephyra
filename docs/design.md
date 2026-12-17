@@ -51,7 +51,9 @@ widgets. Decision and trade-offs: [Jellyfin look](decisions/jellyfin-style.md).
    above four posters of about 157 px (#91). No horizontal carousels:
    Jellyfin's scrolling rows become wrapping grids, and sections with
    more items have "Show All". Library grids keep Home's 12 px side
-   margin (15 px with the cards' own padding).
+   margin (15 px with the cards' own padding) and its window background:
+   `gridview.ephyra-grid { background: none; }` replaces the grid view's
+   own sheet, which looked like a darker panel in dark style (#90).
    **Libraries** sort and filter from a menu button in the content
    header (`view-sort-descending-symbolic`, "Sort and Filter", only on a
    library, not on Home): Sort By Name, Date Added, Release Date or
