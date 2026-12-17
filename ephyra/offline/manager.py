@@ -203,6 +203,27 @@ class Downloads(GObject.Object):
         job = (jobs if jobs is not None else self.media_jobs()).get(item_id)
         return job.message if job is not None and job.state == FAILED else ""
 
+    def name_taken(self, item_id):
+        """True when the download stopped because another file is at its
+        name in the download folder (toolkit job error `exists`); the
+        finished part is kept and `resume` publishes it once the name is
+        free."""
+        job = self.media_jobs().get(item_id)
+        return job is not None and job.state == FAILED and job.error == "exists"
+
+    def save_under_new_name(self, item_id, done=None):
+        """Download an item again under a name that is free; the file
+        that was in the way is the user's and stays. done(error)."""
+        record, item = self.index.get(item_id), self.index.item(item_id)
+        if record is None or item is None:
+            return
+        removal = self.remove(item_id, by_user=False)
+        for rel in [record.media, *(r for r, kind in record.files.items()
+                                    if kind == plan.IMAGE)]:
+            removal.record.files.pop(rel, None)    # the user's file; the images' jobs run on
+        self.commit(removal)
+        self.add(item, smart=record.smart, done=done)
+
     def space_short(self):
         """True when a smart or other download stopped for lack of room."""
         return any(job.error == "space" for job in self.downloader.jobs())
