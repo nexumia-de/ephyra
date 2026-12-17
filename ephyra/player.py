@@ -11,6 +11,7 @@ from phosh_toolkit.media import Media
 
 from ephyra import audio_view, playback, text, widgets
 from ephyra.offline.local import stream_for
+from ephyra.videos.stream import stream_for as video_stream_for
 from ephyra.rotator import Rotator
 from ephyra.screen_off import ScreenOffPause
 from ephyra.sessions import Sessions
@@ -347,6 +348,12 @@ class PlayerPage(Adw.NavigationPage):
 
     # --- start -------------------------------------------------------
 
+    @property
+    def local_only(self):
+        """The video is from a video folder: the server does not know
+        it (docs/local-videos.md)."""
+        return self.offline.watching.local_only(self.item["Id"])
+
     def bitrate(self):
         account = self.conn.account
         return (account.quality_home if self.conn.state == route.LOCAL
@@ -355,8 +362,9 @@ class PlayerPage(Adw.NavigationPage):
     def prepare(self, replace=None):
         """Ask the server for a stream. `replace`: what _end_stream()
         returned for the stream being left, stopped on the server first."""
-        local = None if self.force_transcode else stream_for(
-            self.offline.downloads, self.item)
+        local = None if self.force_transcode else (
+            video_stream_for(self.offline.videos, self.item)
+            or stream_for(self.offline.downloads, self.item))
         if local is not None and replace is None:
             # Default priority: an idle source waits behind every redraw
             # and never runs while slow frames keep redrawing (#21).
@@ -417,10 +425,11 @@ class PlayerPage(Adw.NavigationPage):
     def _load_extras(self):
         """Segments and the next episode: from the server, or without it
         from the download (the next episode only if it is downloaded too)."""
-        if self.is_local and self.offline.offline:
+        if self.is_local and (self.offline.offline or self.local_only):
             record = self.offline.index.get(self.item["Id"])
             self.skipper.set_local(record.segments if record else {},
-                                   self.offline.catalog.following(self.item),
+                                   self.offline.catalog_for(
+                                       self.item["Id"]).following(self.item),
                                    self._on_extras)
         else:
             self.skipper.load(self.conn.call, self.conn.jellyfin, self.item,
@@ -460,7 +469,8 @@ class PlayerPage(Adw.NavigationPage):
         page = Adw.StatusPage(icon_name="dialog-error-symbolic",
                               title="Can\u2019t Play This", description=message)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
-        if not self.force_transcode and not (self.is_local and self.offline.offline):
+        if not self.force_transcode and not (
+                self.is_local and (self.offline.offline or self.local_only)):
             button = Gtk.Button(label="Convert on the Server",
                                 halign=Gtk.Align.CENTER)
             button.add_css_class("pill")
@@ -830,7 +840,7 @@ class PlayerPage(Adw.NavigationPage):
             # when it can be reached (ephyra/offline/watching.py).
             self.offline.watching.progress(self.item["Id"], self.position(),
                                            self.duration())
-            if not self.offline.watching.online:
+            if not self.offline.watching.online or self.local_only:
                 return
         payload = self.stream.report(self.position(),
                                      paused=not (self.media and self.media.get_playing()),
@@ -885,7 +895,7 @@ class PlayerPage(Adw.NavigationPage):
         watching = self.offline.watching
         played, ticks = watching.stopped(stream.item_id, position,
                                          stream.duration, self.finished)
-        if not watching.online:
+        if not watching.online or self.local_only:
             return
 
         def done(result, error):

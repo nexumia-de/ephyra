@@ -62,6 +62,10 @@ class Account:
     smart_count: int = 3
     smart_delete: str = "1d"
     smart_scope: str = "own"
+    # Video folders (docs/local-videos.md): the folders added through the
+    # file chooser portal and whether ~/Videos is scanned too.
+    video_folders: list = field(default_factory=list)
+    video_default_on: bool = True
 
     @property
     def signed_in(self):

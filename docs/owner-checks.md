@@ -94,6 +94,16 @@ cloud on x86_64 only; nothing below has run on the phone.
 - [ ] Set `quality_home` and `quality_away` in `ephyra/settings.py`
   from the results and record the numbers in [playback](playback.md).
 
+## Local videos on the phone (issue 73)
+
+Covered in the cloud by `tests/test_local_videos*.py` on a made-up tree
+([local videos](local-videos.md)).
+
+- [ ] Scan time with a real film collection on the microSD card; the
+  Found row and Home stay usable while it scans.
+- [ ] `~/Videos` is found with the Flatpak permission, and a card folder
+  added through the chooser keeps working after a restart.
+
 ## Download folder on the phone (issue 72)
 
 Covered in the cloud by `tests/test_download_folder.py` with a folder in a

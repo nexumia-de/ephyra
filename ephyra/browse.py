@@ -6,7 +6,7 @@ from gi.repository import Adw, Gio, Gtk, Pango
 
 from phosh_toolkit import route
 
-from ephyra import NAME, widgets
+from ephyra import NAME, download_actions, widgets
 from ephyra.connection import CONNECTING, OFFLINE
 from ephyra.downloads_page import DownloadsPage
 from ephyra.library import LibraryView, SortActions, filtered, sort_menu
@@ -115,7 +115,7 @@ class MainPage(Adw.NavigationPage):
         self._views_pending = False
         offline = self.window.offline
         if error is not None:
-            if offline.offline and offline.downloads.has_downloads():
+            if offline.offline and offline.has_local():
                 self._enter_offline()
                 return
             self._show_error(error, self.reload)
@@ -134,7 +134,7 @@ class MainPage(Adw.NavigationPage):
         self.offline_mode = True
         self.views = self.window.offline.index.views
         self._build_sidebar()
-        self.show("downloads")
+        self.show("downloads" if self.window.offline.downloads.has_downloads() else "home")
         self._on_state()
 
     def _build_sidebar(self):
@@ -243,9 +243,11 @@ class MainPage(Adw.NavigationPage):
         if offline:
             if self.window.offline.downloads.has_downloads():
                 self.banner.set_title("Offline · Showing downloads")
+            elif self.window.offline.has_local():
+                self.banner.set_title("Offline · Showing videos on this phone")
             else:
                 self.banner.set_title("Can\u2019t reach the server")
-            if self.window.offline.downloads.has_downloads() and not self.offline_mode:
+            if self.window.offline.has_local() and not self.offline_mode:
                 self._enter_offline()
         self._update_banner()
         if not offline:
@@ -261,7 +263,15 @@ class HomeView(Gtk.Stack):
         self.window, self.main = window, main
         self.add_named(widgets.loading_page(), "loading")
         self._requests = 0
+        self._phone = []
         self.load()
+        # A scan of the video folders that ends later adds its row.
+        download_actions.follow(window.offline.videos, self, self._on_videos)
+
+    def _on_videos(self):
+        catalog = self.window.offline.video_catalog
+        if [i["Id"] for i in catalog.row()] != self._phone and self.get_mapped():
+            self.load()
 
     def load(self):
         jellyfin = self.window.connection.jellyfin
@@ -270,7 +280,7 @@ class HomeView(Gtk.Stack):
         request = self._requests
         log.debug("home: request %d for %d libraries", request, len(views))
         offline = self.window.offline
-        if offline.offline and offline.downloads.has_downloads():
+        if offline.offline and offline.has_local():
             # Nothing to ask: what is on the phone. Without downloads the
             # request fails and the error page offers to try again.
             self._on_loaded([], None, request)
@@ -297,12 +307,15 @@ class HomeView(Gtk.Stack):
             return
         offline = self.window.offline
         local = offline.catalog.row() if offline.downloads.has_downloads() else []
-        if error is not None and local and offline.offline:
+        phone = offline.video_catalog.row() if offline.videos.has_videos() else []
+        if error is not None and (local or phone) and offline.offline:
             sections, error = [], None
         elif error is None:
             offline.watching.learn([i for _t, items, *_ in sections for i in items])
-        if local and error is None:
-            sections = [("Downloaded", local, "landscape", None)] + list(sections)
+        if (local or phone) and error is None:
+            sections = ([("Downloaded", local, "landscape", None)] if local else []) + (
+                [("On This Phone", phone, "poster", None)] if phone else []) + list(sections)
+        self._phone = [i["Id"] for i in phone]
         for name in ("content", "error"):
             old = self.get_child_by_name(name)
             if old:

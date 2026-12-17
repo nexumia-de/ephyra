@@ -13,10 +13,16 @@ log = logging.getLogger("ephyra.offline")
 
 
 class Watching:
-    def __init__(self, downloads):
+    def __init__(self, downloads, videos=None):
         self.downloads = downloads
+        self.videos = videos
         self.conn = downloads.conn
         self._sending = False
+
+    def local_only(self, item_id):
+        """True for something from a video folder: the server does not
+        know it, so its state stays on the phone (docs/local-videos.md)."""
+        return self.videos is not None and self.videos.owns(item_id)
 
     @property
     def online(self):
@@ -27,6 +33,9 @@ class Watching:
     def note(self, item_id, data):
         """Update the local copy of an item's user data (from the
         server's answer or from watching)."""
+        if self.local_only(item_id):
+            self.videos.note(item_id, data)
+            return
         record = self.downloads.index.get(item_id)
         if record is None or not data:
             return
@@ -57,6 +66,8 @@ class Watching:
         """The player is at `position` seconds: returns (played, ticks)
         and keeps them locally. Stopping early does not make a watched
         item unwatched, as on the server (UserDataManager.UpdatePlayState)."""
+        if self.local_only(item_id):
+            return self.videos.progress(item_id, position, duration, ended)
         played, ticks = outbox.outcome(position, duration, ended)
         data = {"PlaybackPositionTicks": ticks,
                 "LastPlayedDate": outbox.stamp(outbox.now())}
@@ -72,9 +83,13 @@ class Watching:
         ticks). Offline the result waits in the outbox; online the player
         tells the server."""
         played, ticks = self.progress(item_id, position, duration, ended)
-        if not self.online:
+        if not self.online and not self.local_only(item_id):
             self.defer(item_id, played, ticks)
         return played, ticks
+
+    def favourite(self, item_id, on):
+        """Favourite or not for something from a video folder."""
+        self.videos.favourite(item_id, on)
 
     def defer(self, item_id, played, ticks):
         """Keep the result of watching for the next time the server can
@@ -84,6 +99,9 @@ class Watching:
 
     def mark(self, item_id, played):
         """Mark as watched or unwatched without the server."""
+        if self.local_only(item_id):
+            self.videos.mark(item_id, played)
+            return
         self.note(item_id, {"Played": played, "PlaybackPositionTicks": 0})
         self.downloads.outbox.record(
             item_id, outbox.PLAYED if played else outbox.UNPLAYED)

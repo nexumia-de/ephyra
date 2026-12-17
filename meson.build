@@ -34,6 +34,7 @@ python.install_sources(
   'ephyra/preferences.py',
   'ephyra/preferences_downloads.py',
   'ephyra/preferences_folder.py',
+  'ephyra/preferences_library.py',
   'ephyra/rotator.py',
   'ephyra/screen_off.py',
   'ephyra/segments.py',
@@ -71,6 +72,18 @@ python.install_sources(
   'ephyra/offline/smart_run.py',
   'ephyra/offline/watching.py',
   subdir: 'ephyra/offline',
+)
+python.install_sources(
+  'ephyra/videos/__init__.py',
+  'ephyra/videos/catalog.py',
+  'ephyra/videos/folders.py',
+  'ephyra/videos/items.py',
+  'ephyra/videos/library.py',
+  'ephyra/videos/names.py',
+  'ephyra/videos/nfo.py',
+  'ephyra/videos/scanner.py',
+  'ephyra/videos/stream.py',
+  subdir: 'ephyra/videos',
 )
 # Loaded next to the Python files, also from the source tree.
 install_data('ephyra/style.css', install_dir: pythondir / 'ephyra')

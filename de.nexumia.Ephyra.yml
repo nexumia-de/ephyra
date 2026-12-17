@@ -12,6 +12,10 @@ finish-args:
   - --socket=pulseaudio
   # The Jellyfin server, local and remote.
   - --share=network
+  # The user's Videos folder, read only: films and series there are shown
+  # and played (docs/local-videos.md). Other folders come through the file
+  # chooser portal and need no permission.
+  - --filesystem=xdg-videos:ro
   # The Wi-Fi name, to use the local address at home (docs/connection.md).
   - --system-talk-name=org.freedesktop.NetworkManager
 cleanup:

@@ -70,7 +70,7 @@ class Window(Adw.ApplicationWindow):
     def _start_offline(self):
         if self.offline is None:
             self.offline = Offline(self.connection)
-            self.images.local = self.offline.index.local_image
+            self.images.local = self.offline.local_image
             self.offline.downloads.connect(
                 "message", lambda _d, text: self.toast(text))
             self.offline.start()
