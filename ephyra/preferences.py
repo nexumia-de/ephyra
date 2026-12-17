@@ -17,7 +17,7 @@ class PreferencesDialog(Adw.PreferencesDialog):
 
         connection_page = Adw.PreferencesPage(
             title="Connection", icon_name="network-server-symbolic")
-        self.form = connection_form(window, account, toast=self.toast)
+        self.form = connection_form(window, account)
         for group in self.form.groups:
             connection_page.add(group)
         actions = Adw.PreferencesGroup()
@@ -122,8 +122,9 @@ class PreferencesDialog(Adw.PreferencesDialog):
                 return
             ids = {a["Id"] for a in answers.values() if isinstance(a, dict)}
             if conn.account.server_id and conn.account.server_id not in ids:
-                self.toast("That is a different server. Sign out first to "
-                           "use it.")
+                self.form.server_message.show(
+                    "That is a different server. Sign out first to use it.",
+                    self.form.remote)
                 return
             self.form.apply(conn.account)
             conn.save()

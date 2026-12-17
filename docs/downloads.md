@@ -22,7 +22,7 @@ sources:
 A movie or an episode can be downloaded, watched without a connection,
 and what was watched is sent to the server when it is back. Series can
 keep their next episodes on the phone by themselves (Smart Downloads).
-The engine that fetches files (queue, `Range` resume, `*.part` then
+The engine that fetches files (queue, `Range` resume, hidden `.<name>.part` then
 rename, room accounting, retry with backoff, network condition) is
 phosh-toolkit's, shared with Nauta[^toolkit-downloads]; Ephyra decides
 what to fetch and owns the index, the pages and the player's side. The
@@ -74,7 +74,7 @@ after the next sign-in of that account).
 |---|---|
 | `index.json` | One record per download (id, type, series, quality, smart flag, files and which are done, user data, segments, next episode id), the libraries and the series/season items the offline pages show, the smart settings per series. Mode 600, written atomically. |
 | `items/<hash>/item.json` | The item as `GET /Items/{id}` answered, without user data. |
-| `items/<hash>/<hash>.mkv` | The media file; `.part` while it downloads. |
+| `items/<hash>/<hash>.mkv` | The media file; `.<name>.part` (hidden, with `.part.json`) while it downloads. |
 | `items/<hash>/<hash>.srt` | A text subtitle. |
 | `images/<hash>.jpg` | A poster or backdrop; shared by the episodes of a series, deleted with the last user. |
 | `queue.json` | The engine's queue (files in progress). |
@@ -212,4 +212,4 @@ data directory with downloads of the demo library (placeholder media);
 offline.
 
 [^jellyfin]: Jellyfin.Api `LibraryController.GetDownload`, `VideosController.GetVideoStreamByContainer`, `ItemsController.GetItemUserData`/`UpdateItemUserData`, `PlaystateController.MarkPlayedItem`, `TvShowsController`.
-[^toolkit-downloads]: phosh-toolkit `docs/downloads.md`, released as `v0.10.0`.
+[^toolkit-downloads]: phosh-toolkit `docs/downloads.md`, released as `v0.11.0`.

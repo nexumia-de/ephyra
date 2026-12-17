@@ -62,12 +62,9 @@ def test_setup_sign_in_browse_and_play(app, mtls_demo, pki, trust, monkeypatch,
     page.form.remote.set_text(mtls_demo.url)
     page.form.local.set_text("http://127.0.0.1:9")
     page.form._add("Home")
-    toasts = []
-    monkeypatch.setattr(window, "toast", toasts.append)
-    page.form.toast = window.toast
     page.button.emit("clicked")
     run_until(lambda: page.button.get_sensitive())
-    assert "client certificate" in toasts[-1]
+    assert "client certificate" in page.form.server_message.text
     assert page.form.cert_row.has_css_class("error")
 
     page.form.certificate_data = (pki / "client.p12").read_bytes()
@@ -77,7 +74,14 @@ def test_setup_sign_in_browse_and_play(app, mtls_demo, pki, trust, monkeypatch,
 
     sign_in = visible(window)
     sign_in.user.set_text("robin")
+    # A wrong password is explained under the group, not in a toast, and
+    # goes when the person types.
+    sign_in.password.set_text("wrong")
+    sign_in.button.emit("clicked")
+    run_until(lambda: sign_in.message.text)
+    assert sign_in.password.has_css_class("error")
     sign_in.password.set_text(PASSWORD)
+    assert not sign_in.message.text
     sign_in.button.emit("clicked")
     run_until(lambda: isinstance(visible(window), MainPage))
 
