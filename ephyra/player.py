@@ -440,8 +440,11 @@ class PlayerPage(Adw.NavigationPage):
         url = stream.uri if self.is_local else self.proxy.url(stream.path)
         # Not Gtk.MediaFile: GTK 4.20 reads http:// through GIO, which
         # the Flatpak can't (phosh_toolkit.media).
+        # The proxy lets stop() end its streams first (toolkit v0.12.0);
+        # a downloaded file has none.
         self.media = Media(url, video=self.item.get("MediaType") != "Audio",
-                           audio_position=stream.audio_position)
+                           audio_position=stream.audio_position,
+                           proxy=None if self.is_local else self.proxy)
         self._media_handlers = [
             self.media.connect(f"notify::{prop}", self._on_media)
             for prop in ("timestamp", "duration", "playing", "error", "prepared",
