@@ -28,16 +28,13 @@ software rendering, a busy phone) a redraw is always ready. Reproduced
 under xvfb with 20–50 ms frames, also with a plain `GLib.MainLoop` as
 in the app. Ephyra's own hand-offs (download progress, starting a
 downloaded stream, the rotation notice) now use
-`GLib.PRIORITY_DEFAULT`; `tasks.run` gets the same fix in
-nexumia-de/phosh-toolkit#100 and needs a toolkit tag.
+`GLib.PRIORITY_DEFAULT`; `tasks.run` got the same fix in
+nexumia-de/phosh-toolkit#100 (toolkit `v0.11.0`, which Ephyra pins).
 
 Earlier fixes from this issue stay: the mutual-TLS demo server shakes
 hands in each connection's own thread with a 10 s limit, the library
 page asks for the libraries once, and the sign-in test records every
 request and answer with times (`ephyra.connection`, `ephyra.browse`).
-
-- [ ] (owner only) Tag phosh-toolkit once nexumia-de/phosh-toolkit#100
-  is merged; the firm then moves Ephyra's pin (issue 61).
 
 ## Server certificate from a private CA (issue 6)
 
