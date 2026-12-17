@@ -8,6 +8,11 @@ from ephyra import images, text
 
 POSTER_WIDTH = 150      # two columns at 360 px
 LANDSCAPE_WIDTH = 150   # two per row at 360 px: 2 × (150 + 6 padding) + 12 + 24
+# A FlowBox fills its lines by natural width: with room, 16:9 cards are
+# wider than posters, as in Jellyfin's clients (#91): three above four
+# posters at 1000 px (1.4 times a poster's width), four above five in
+# Home's clamp on wider windows (1.3 times); still two per row at 360 px.
+LANDSCAPE_NATURAL_WIDTH = 210
 
 
 class Item(GObject.Object):
@@ -73,7 +78,8 @@ class Card(Gtk.Box):
         width = LANDSCAPE_WIDTH if shape == "landscape" else POSTER_WIDTH
         self.set_size_request(width, -1)
         ratio = 16 / 9 if shape == "landscape" else 2 / 3
-        self.art = Artwork(ratio, natural_width=width)
+        natural = LANDSCAPE_NATURAL_WIDTH if shape == "landscape" else width
+        self.art = Artwork(ratio, natural_width=natural)
         self.badge = Gtk.Label(halign=Gtk.Align.END, valign=Gtk.Align.START)
         self.badge.add_css_class("ephyra-badge")
         self.badge.add_css_class("caption-heading")
@@ -103,7 +109,7 @@ class Card(Gtk.Box):
                                  else 1 if square else 2 / 3)
         if self.shape == "landscape":
             ref = images.landscape(item)
-            width = LANDSCAPE_WIDTH
+            width = LANDSCAPE_NATURAL_WIDTH
         else:
             ref = images.primary(item)
             width = POSTER_WIDTH
