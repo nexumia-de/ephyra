@@ -149,11 +149,11 @@ def collided(offline, card, demo, monkeypatch):
     mine = []
     real = fetching._finish
 
-    def finish(part, state_path, target, overwrite=True):
+    def finish(part, state_path, target, *args, **kwargs):
         if not mine and target.suffix == ".mkv":
             mine.append(target)     # the user copies a file there meanwhile
             target.write_bytes(b"mine")
-        return real(part, state_path, target, overwrite)
+        return real(part, state_path, target, *args, **kwargs)
     monkeypatch.setattr(fetching, "_finish", finish)
     offline.downloads.add(demo.items[MOVIE])
     run_until(lambda: offline.downloads.name_taken(MOVIE))
