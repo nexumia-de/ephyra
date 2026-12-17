@@ -5,12 +5,13 @@ import json
 import os
 
 import pytest
+from phosh_toolkit import download_fetch as fetching
 from phosh_toolkit.downloads import FOLDER
 
 from conftest import run_until
 from ephyra.offline import naming, plan
 from ephyra.offline.index import Index
-from ephyra.offline.manager import READY, UNAVAILABLE
+from ephyra.offline.manager import FAILED_STATE, READY, UNAVAILABLE
 from ephyra.offline.service import Offline
 
 pytestmark = pytest.mark.usefixtures("main_context")
@@ -140,6 +141,66 @@ def test_two_downloads_never_share_a_name(offline, card, demo):
         run_until(lambda: found in offline.index)
     names = [offline.index.get(i).media for i in (MOVIE, other["Id"])]
     assert names[0] != names[1] and names[1].endswith("(2021) (2).mkv")
+
+
+@pytest.fixture
+def collided(offline, card, demo, monkeypatch):
+    """A download that ended `exists`: the user's file is at its name."""
+    mine = []
+    real = fetching._finish
+
+    def finish(part, state_path, target, overwrite=True):
+        if not mine and target.suffix == ".mkv":
+            mine.append(target)     # the user copies a file there meanwhile
+            target.write_bytes(b"mine")
+        return real(part, state_path, target, overwrite)
+    monkeypatch.setattr(fetching, "_finish", finish)
+    offline.downloads.add(demo.items[MOVIE])
+    run_until(lambda: offline.downloads.name_taken(MOVIE))
+    assert offline.downloads.state(MOVIE)[0] == FAILED_STATE
+    return mine[0]
+
+
+def test_a_file_that_appears_meanwhile_is_kept_and_the_download_gets_a_new_name(
+        offline, collided, demo):
+    downloads = offline.downloads
+    downloads.save_under_new_name(MOVIE)
+    run_until(lambda: MOVIE in offline.index)
+    ready(offline, MOVIE)
+    assert collided.read_bytes() == b"mine"
+    assert offline.index.get(MOVIE).media.endswith("(2021) (2).mkv")
+    assert offline.index.playable(MOVIE).read_bytes() == demo.media
+
+
+def hidden_parts(card):
+    return [p for p in card.rglob("*.part")]
+
+
+def test_cancel_keeps_the_file_of_the_user(offline, collided, card):
+    offline.downloads.cancel(MOVIE)
+    assert collided.read_bytes() == b"mine" and not hidden_parts(card)
+
+
+def test_remove_and_commit_keep_the_file_of_the_user(offline, collided, card):
+    downloads = offline.downloads
+    downloads.commit(downloads.remove(MOVIE))
+    assert collided.read_bytes() == b"mine" and not hidden_parts(card)
+
+
+def test_remove_all_and_commit_keep_the_file_of_the_user(offline, collided, card):
+    downloads = offline.downloads
+    for removal in downloads.remove_all():
+        downloads.commit(removal)
+    assert collided.read_bytes() == b"mine" and not hidden_parts(card)
+
+
+def test_undo_then_cancel_keeps_the_file_of_the_user(offline, collided, card):
+    downloads = offline.downloads
+    removal = downloads.remove(MOVIE)
+    downloads.undo(removal)
+    run_until(lambda: downloads.name_taken(MOVIE))
+    downloads.cancel(MOVIE)
+    assert collided.read_bytes() == b"mine" and not hidden_parts(card)
 
 
 def test_removing_deletes_only_our_files_and_empty_folders(offline, card, demo):

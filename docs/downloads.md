@@ -189,6 +189,18 @@ series with Smart Downloads shows "3 of 3 kept". A banner says when the
 queue waits for a sign-in or when smart downloads paused because the
 space limit was reached.
 
+With a download folder (toolkit `v0.13.1`) a finished file is never put
+over another one: if a file with that name turns up while the download
+runs, the job ends `failed` with the error `exists` (the complete part
+stays) and the row says "Failed: a file with this name is already there ·
+tap to choose". Tapping it opens "File Already There" with **Save Under a
+New Name**: `Downloads.save_under_new_name` removes the record and the
+queued files, but never the user's file or the shared posters, and adds the
+item again, which picks a free name (" (2)"). The file in the way is the user's: removing, cancelling, Remove All and
+the Undo of a removal never delete it (`Removal.kept`, `taken_names`), and
+the hidden part goes with the cancelled job. A file that is there before the
+job starts is taken for the download itself (toolkit `_download`).
+
 # Offline mode
 
 With no route to the server (`Connection` state *Offline*) and at least
