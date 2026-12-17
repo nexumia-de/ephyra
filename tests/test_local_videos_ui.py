@@ -137,3 +137,36 @@ def test_playing_a_local_film_asks_nothing_of_the_server_and_keeps_the_position(
     assert not [r for r in demo.requests[before:] if heat["Id"] in str(r)]
     assert not len(window.offline.downloads.outbox)
     window.destroy()
+
+
+def test_a_server_episode_with_a_file_on_the_phone_plays_it_and_tells_the_server(
+        app, demo, monkeypatch, tree):
+    import shutil
+
+    from conftest import owning_main_context
+    from test_offline_ui import CLIP
+    pilot = tree / "Shows" / "Harbour Tales (2022)" / "Season 01" / "Harbour Tales S01E01 Pilot.mkv"
+    shutil.copyfile(CLIP, pilot)
+    use_folder(tree)
+    window, conn = window_for(app, demo, monkeypatch)
+    run_until(lambda: window.main is not None and conn.state == REMOTE)
+    videos = window.offline.videos
+    run_until(lambda: len(videos.matches) == 3, 10)
+    # Matched by the TMDb id of tvshow.nfo: not on the phone's own row.
+    home = window.main.content_pages["home"]
+    run_until(lambda: "On This Phone" in labels(home), 10)
+    assert "Harbour Tales" not in [i["Name"] for i in window.offline.video_catalog.row()]
+    episode = next(i for i in demo.items.values() if i["Id"].startswith("7cdc6aaa"))
+    with owning_main_context():
+        window.play(dict(episode), 0)
+        player = window.nav.get_visible_page()
+        run_until(lambda: player.started, 20)
+        assert player.is_local and not player.local_only
+        assert player.stream.uri.startswith("file://") and "S01E01" in player.stream.uri
+        run_until(lambda: player.media.position_now() >= 2_000_000, 20)
+        window.nav.pop()
+        run_until(lambda: player.stopped)
+    run_until(lambda: any(path.endswith("Stopped") and (body or {}).get("ItemId") == episode["Id"]
+                          for path, body in demo.reports), 10)
+    assert not demo.playback_requests
+    window.destroy()

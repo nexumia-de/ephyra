@@ -125,6 +125,14 @@ class Jellyfin:
                         fields=FIELDS, imageTypeLimit=1,
                         enableImageTypes="Primary,Backdrop,Thumb")
 
+    def provider_items(self, types):
+        """Every item of `types` (Movie, Series) with its TMDb and IMDb
+        ids, year and user data, without images: what the video folders
+        are matched against (docs/local-videos.md)."""
+        return self.get("/Items", userId=self.user_id, recursive=True,
+                        includeItemTypes=types, fields="ProviderIds,ProductionYear",
+                        enableImages=False, enableUserData=True)["Items"]
+
     def item(self, item_id):
         return self.get(f"/Items/{quote(item_id)}", userId=self.user_id)
 
