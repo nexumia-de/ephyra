@@ -709,3 +709,14 @@ def test_report_a_problem_action_and_about_issue_url(app):
     url = main.about_dialog().get_issue_url()
     assert url.startswith("https://github.com/nexumia-de/ephyra/issues/new")
     assert "template=bug.yml" in url and f"version={VERSION}" in url
+
+
+def test_landscape_cards_grow_wider_than_posters():
+    """#91: 16:9 cards keep the poster's minimum (two per row at 360 px)
+    but ask for more width, so a wide section gives them more."""
+    from ephyra import widgets
+    landscape = widgets.Card(None, "landscape").measure(
+        Gtk.Orientation.HORIZONTAL, -1)
+    poster = widgets.Card(None).measure(Gtk.Orientation.HORIZONTAL, -1)
+    assert landscape[0] == poster[0] == widgets.POSTER_WIDTH
+    assert landscape[1] >= 1.3 * poster[1]

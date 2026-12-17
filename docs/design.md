@@ -44,7 +44,11 @@ widgets. Decision and trade-offs: [Jellyfin look](decisions/jellyfin-style.md).
    of cards: 2:3 posters (1:1 for albums, 16:9 for "Continue Watching"
    and "Next Up"), rounded (`.ephyra-poster`, 8 px), title in `heading`,
    year or `S1:E4 · Episode` in `caption` + `dimmed` below. Two columns
-   at 360 px, more as the window grows. No horizontal carousels:
+   at 360 px, more as the window grows. 16:9 cards have the poster's
+   minimum width (two per row at 360 px) but a natural width of 210 px
+   (`LANDSCAPE_NATURAL_WIDTH`), so with room they are wider than posters,
+   as in Jellyfin's clients: at 1000×700 three per row of about 215 px
+   above four posters of about 157 px (#91). No horizontal carousels:
    Jellyfin's scrolling rows become wrapping grids, and sections with
    more items have "Show All". Library grids keep Home's 12 px side
    margin (15 px with the cards' own padding) and its window background:
