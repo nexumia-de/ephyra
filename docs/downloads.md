@@ -196,7 +196,9 @@ stays) and the row says "Failed: a file with this name is already there ·
 tap to choose". Tapping it opens "File Already There" with **Save Under a
 New Name**: `Downloads.save_under_new_name` removes the record and the
 queued files, but never the user's file or the shared posters, and adds the
-item again, which picks a free name (" (2)"). A file that is there before the
+item again, which picks a free name (" (2)"). The file in the way is the user's: removing, cancelling, Remove All and
+the Undo of a removal never delete it (`Removal.kept`, `taken_names`), and
+the hidden part goes with the cancelled job. A file that is there before the
 job starts is taken for the download itself (toolkit `_download`).
 
 # Offline mode

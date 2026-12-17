@@ -21,8 +21,10 @@ from ephyra.offline.outbox import Outbox
 log = logging.getLogger("ephyra.offline")
 
 # A removal that can still be taken back: the record; files that were
-# not finished are queued again on undo.
-Removal = namedtuple("Removal", "record")
+# not finished are queued again on undo. `kept`: files of the user's
+# that took the name of a download (job error `exists`); commit() never
+# deletes them.
+Removal = namedtuple("Removal", "record kept", defaults=((),))
 
 NONE, QUEUED, DOWNLOADING, PAUSED_STATE, FAILED_STATE, READY, UNAVAILABLE = (
     "none", "queued", "downloading", "paused", "failed", "ready", "unavailable")
@@ -211,6 +213,14 @@ class Downloads(GObject.Object):
         job = self.media_jobs().get(item_id)
         return job is not None and job.state == FAILED and job.error == "exists"
 
+    def taken_names(self):
+        """{item id: (target,)} of the media jobs that stopped with
+        `exists`: the file there is the user's, not ours."""
+        return {plan.parse(job.id)[1]: (job.target,)
+                for job in self.downloader.jobs()
+                if job.state == FAILED and job.error == "exists"
+                and plan.parse(job.id)[0] == plan.MEDIA}
+
     def save_under_new_name(self, item_id, done=None):
         """Download an item again under a name that is free; the file
         that was in the way is the user's and stays. done(error)."""
@@ -218,9 +228,9 @@ class Downloads(GObject.Object):
         if record is None or item is None:
             return
         removal = self.remove(item_id, by_user=False)
-        for rel in [record.media, *(r for r, kind in record.files.items()
-                                    if kind == plan.IMAGE)]:
-            removal.record.files.pop(rel, None)    # the user's file; the images' jobs run on
+        for rel, kind in list(record.files.items()):
+            if kind == plan.IMAGE:      # shared; their jobs run on
+                removal.record.files.pop(rel)
         self.commit(removal)
         self.add(item, smart=record.smart, done=done)
 
@@ -351,6 +361,7 @@ class Downloads(GObject.Object):
         record = self.index.remove(item_id)
         if record is None:
             return None
+        kept = self.taken_names().get(item_id, ())
         for job in self.downloader.jobs():
             if plan.parse(job.id)[1] == item_id and plan.parse(job.id)[0] != plan.IMAGE:
                 self.downloader.cancel(job.id)
@@ -361,7 +372,7 @@ class Downloads(GObject.Object):
             series.setdefault("skip", []).append(item_id)
             self.index.save()
         self.emit("changed")
-        return Removal(record)
+        return Removal(record, kept)
 
     def cancel(self, item_id):
         """The user stops a download that is not finished: gone at once,
@@ -371,7 +382,10 @@ class Downloads(GObject.Object):
             self.commit(removal)
 
     def commit(self, removal):
-        """The removal is final: delete the files nothing else uses."""
+        """The removal is final: delete the files nothing else uses,
+        except a file of the user's that is at a download's name."""
+        for rel in removal.kept:
+            removal.record.files.pop(rel, None)
         self.index.delete(removal.record)
 
     def undo(self, removal):
@@ -387,11 +401,13 @@ class Downloads(GObject.Object):
         for job in self.downloader.jobs():
             if plan.is_converted(job.id):
                 self._stop_encoding(job.id)
+        taken = self.taken_names()
         self.downloader.cancel_all()
         self.index.forget_damage()
         removals = [self.remove(item_id, by_user=False)
                     for item_id in list(self.index.records)]
-        return [r for r in removals if r is not None]
+        return [r._replace(kept=taken.get(r.record.id, ())) for r in removals
+                if r is not None]
 
 
 def _ignored(result, error):
