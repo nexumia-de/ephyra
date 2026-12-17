@@ -58,6 +58,15 @@ def landscape(item):
     return primary(item)
 
 
+def detail_backdrop(item):
+    """The 16:9 picture at the top of a detail page: an episode's own
+    still, else the item's backdrop or its series'."""
+    tags = item.get("ImageTags") or {}
+    if item.get("Type") == "Episode" and tags.get("Primary"):
+        return item["Id"], "Primary", tags["Primary"]
+    return backdrop(item)
+
+
 def backdrop(item):
     if item.get("BackdropImageTags"):
         return item["Id"], "Backdrop", item["BackdropImageTags"][0]

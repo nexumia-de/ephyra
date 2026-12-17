@@ -37,6 +37,23 @@ class _Server(ThreadingHTTPServer):
         super().finish_request(request, client_address)
 
 
+def inherit_images(items):
+    """The series' images on its seasons and episodes, as the server's
+    DtoService adds them: SeriesPrimaryImageTag, and the parent's
+    backdrop (ParentBackdropItemId/-ImageTags) on items without their
+    own."""
+    for item in items.values():
+        series = items.get(item.get("SeriesId"))
+        if series is None:
+            continue
+        tag = (series.get("ImageTags") or {}).get("Primary")
+        if tag:
+            item.setdefault("SeriesPrimaryImageTag", tag)
+        if series.get("BackdropImageTags") and not item.get("BackdropImageTags"):
+            item.setdefault("ParentBackdropItemId", series["Id"])
+            item.setdefault("ParentBackdropImageTags", list(series["BackdropImageTags"]))
+
+
 class DemoServer:
     def __init__(self, directory, tls=None):
         """tls: (server cert file, key file, CA file for client
@@ -44,6 +61,7 @@ class DemoServer:
         self.directory = Path(directory)
         self.library = json.loads((self.directory / "library.json").read_text())
         self.items = {i["Id"]: i for i in self.library["items"]}
+        inherit_images(self.items)
         self.reports = []      # (path, payload) of /Sessions/Playing*
         self.playback_requests = []   # PlaybackInfo payloads
         self.stopped_encodings = []   # (deviceId, playSessionId) deleted

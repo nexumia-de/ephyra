@@ -45,6 +45,20 @@
                                     var(--window-bg-color));
 }
 
+/* The show's name above an episode's title: a link in line with the
+   title, still a full touch target. */
+button.ephyra-series-link {
+  min-height: 44px;
+  padding: 0;
+  background: none;
+  color: @accent_color;
+  color: var(--accent-color);
+}
+
+button.ephyra-series-link:hover > label {
+  text-decoration: underline;
+}
+
 /* Letterbox around the video: part of the content, not chrome. */
 .ephyra-video {
   background-color: black;
