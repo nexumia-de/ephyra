@@ -19,6 +19,13 @@
   background-color: alpha(currentColor, 0.08);
 }
 
+/* Library grids on the window background like Home, not on GtkGridView's
+   own view sheet (#90). Their 12 px side margins stay: GTK 4.14 shrinks a
+   grid view by its CSS padding but does not move the cards. */
+gridview.ephyra-grid {
+  background: none;
+}
+
 /* Played check and unplayed count in the poster's corner. */
 .ephyra-badge {
   margin: 6px;
