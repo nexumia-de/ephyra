@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-12-17
+* **Update**: [Visual design](design.md) rule 4, #90: library grids (`CardGrid`, class `ephyra-grid`) are drawn on the window background like Home (`background: none` in `style.css`) instead of `GtkGridView`'s view sheet, so a library with few items no longer shows a darker (dark style) or white (light style) panel between 12 px window-coloured strips. The 12 px margins stay: on GTK 4.14 a grid view's CSS padding shrank its width but did not move the cards. Screenshots of Shows (dark) and Movies (light) at 360×720 and Movies at 1000×700.
 * **Update**: #52 (PR 67) merged with main: `detail_marks.buttons` takes over the local-only handling `detail.py` got for local videos (#73): a video only on this phone marks played and favourite locally and is never greyed out offline.
 * **Update**: the toolkit pin is `v0.13.3` (`e419326`; manifest, reusable workflows, `apt-install` action): a file at a download's target counts as finished only if the engine published it itself (toolkit #123, #125); otherwise the job ends `exists`, which the app already handles. No other change.
 * **Fix**: PR 87 review: after a job failed with `exists`, cancel, remove+commit, remove all+commit and remove+undo+cancel deleted the user's file (it was still in `record.files`). `Removal` has `kept` (from `taken_names()`, read before the jobs are cancelled); `commit` never deletes those. Tests: `test_cancel_keeps_the_file_of_the_user` and three more.
