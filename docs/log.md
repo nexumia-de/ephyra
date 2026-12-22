@@ -1,5 +1,8 @@
 # Directory Update Log
 
+## 2026-12-22
+* **Update**: PR 98, the toolkit pin is `v0.15.0` (`8ce45ad`; manifest, reusable workflows, `apt-install` action, [dependencies](dependencies.md)): the image cache writes atomically and fetches an image again when the cached file does not decode (toolkit #135), download workers share the space limit (#136), `connection_form` is split by job (#137; `ConnectionForm` and `describe_error` import as before). No call changed; the full suite (216 tests) passes and the app starts with the demo library.
+
 ## 2026-12-17
 * **Update**: the toolkit pin is `v0.14.0` (`a74da69`; manifest, reusable workflows, `apt-install` action): Wi-Fi-only downloads wait on a VPN or the phone's hotspot next to mobile data (toolkit #80), plus the download folder fixes (#127). No call changed.
 * **Update**: [Visual design](design.md) rule 4, #90: library grids (`CardGrid`, class `ephyra-grid`) are drawn on the window background like Home (`background: none` in `style.css`) instead of `GtkGridView`'s view sheet, so a library with few items no longer shows a darker (dark style) or white (light style) panel between 12 px window-coloured strips. The 12 px margins stay: on GTK 4.14 a grid view's CSS padding shrank its width but did not move the cards. Screenshots of Shows (dark) and Movies (light) at 360×720 and Movies at 1000×700.
