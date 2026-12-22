@@ -51,30 +51,42 @@
   <screenshots>
     <screenshot type="default">
       <caption>Downloads, continue watching, next episodes and the newest movies</caption>
-      <image>https://github.com/nexumia-de/ephyra/releases/download/v0.6.0/home-phone-light.png</image>
+      <image>https://github.com/nexumia-de/ephyra/releases/download/v0.7.0/home-phone-light.png</image>
     </screenshot>
     <screenshot>
       <caption>Downloads, continue watching, next episodes and the newest movies</caption>
-      <image>https://github.com/nexumia-de/ephyra/releases/download/v0.6.0/home-desktop-light.png</image>
+      <image>https://github.com/nexumia-de/ephyra/releases/download/v0.7.0/home-desktop-light.png</image>
     </screenshot>
     <screenshot>
       <caption>A movie library</caption>
-      <image>https://github.com/nexumia-de/ephyra/releases/download/v0.6.0/movies-phone-light.png</image>
+      <image>https://github.com/nexumia-de/ephyra/releases/download/v0.7.0/movies-phone-light.png</image>
     </screenshot>
     <screenshot>
       <caption>A movie library</caption>
-      <image>https://github.com/nexumia-de/ephyra/releases/download/v0.6.0/movies-desktop-light.png</image>
+      <image>https://github.com/nexumia-de/ephyra/releases/download/v0.7.0/movies-desktop-light.png</image>
     </screenshot>
     <screenshot>
       <caption>Movies and episodes on the phone, to watch without a connection</caption>
-      <image>https://github.com/nexumia-de/ephyra/releases/download/v0.6.0/downloads-phone-light.png</image>
+      <image>https://github.com/nexumia-de/ephyra/releases/download/v0.7.0/downloads-phone-light.png</image>
     </screenshot>
     <screenshot>
       <caption>Movies and episodes on the phone, to watch without a connection</caption>
-      <image>https://github.com/nexumia-de/ephyra/releases/download/v0.6.0/downloads-desktop-light.png</image>
+      <image>https://github.com/nexumia-de/ephyra/releases/download/v0.7.0/downloads-desktop-light.png</image>
     </screenshot>
   </screenshots>
   <releases>
+    <release version="0.7.0" date="2026-12-22">
+      <description>
+        <ul>
+          <li>Films and episodes in your video folders that your server also has now play from the phone and keep their watched state on the server. Videos that are only on the phone appear in Continue Watching and Next Up.</li>
+          <li>Small text and accessibility fixes: removed downloads are named in quotes in the Undo message, and screen readers announce the main menu button.</li>
+          <li>On wide windows, Continue Watching and Next Up show larger thumbnails, wider than the posters below them.</li>
+          <li>On movie, series and episode pages, the Favorite button shows a star instead of a broken icon, and Played and Favorite turn blue when they are on.</li>
+          <li>Episode files with a quality tag such as 720p after the episode number no longer get that tag as their title.</li>
+          <li>Posters and pictures whose saving was cut short are loaded again instead of staying blank.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.6.0" date="2026-12-17">
       <description>
         <ul>
