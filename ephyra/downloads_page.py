@@ -128,8 +128,12 @@ class DownloadsPage(Gtk.Stack):
             for record in sorted(movies, key=lambda r: (index.item(r.id) or {}).get("SortName", r.id)):
                 group.add(self._row(record, jobs))
             self.list_box.append(group)
-        for series_id in index.series_ids():
-            self.list_box.append(self._series(series_id, jobs))
+        series = index.series_ids()
+        if series:
+            group = Adw.PreferencesGroup(title="Shows")
+            for series_id in series:
+                group.add(self._series(series_id, jobs))
+            self.list_box.append(group)
         self.set_visible_child_name("list")
         self._update_banner()
 
@@ -159,9 +163,7 @@ class DownloadsPage(Gtk.Stack):
         expander.set_subtitle(GLib.markup_escape_text(" · ".join(parts)))
         for record in records:
             expander.add_row(self._row(record, jobs, episode=True))
-        group = Adw.PreferencesGroup()
-        group.add(expander)
-        return group
+        return expander
 
     def _on_expanded(self, expander, _pspec, series_id):
         (self._expanded.add if expander.get_expanded() else self._expanded.discard)(series_id)

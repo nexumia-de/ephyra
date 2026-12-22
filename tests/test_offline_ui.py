@@ -275,6 +275,29 @@ def test_error_page_without_libraries_hides_the_banner(app, demo, monkeypatch):
     window.destroy()
 
 
+def test_movies_and_series_have_their_own_heading_on_the_downloads_page(
+        app, demo, monkeypatch):
+    window, conn = window_for(app, demo, monkeypatch, seed=True)
+    run_until(lambda: window.main is not None and conn.state == REMOTE)
+    window.main.show("downloads")
+    page = window.main.content_pages["downloads"]
+    run_until(lambda: page.get_visible_child_name() == "list")
+
+    def groups():
+        return {g.get_title(): [r.get_title() for r in walk(g)
+                                if isinstance(r, Adw.PreferencesRow)]
+                for g in walk(page.list_box) if isinstance(g, Adw.PreferencesGroup)}
+
+    found = groups()
+    assert list(found) == ["Movies", "Shows"]
+    assert found["Movies"] == ["The Lighthouse Keeper"]
+    assert found["Shows"][0] == "Harbour Tales"
+    # Only series left: no empty Movies group.
+    window.offline.downloads.remove(MOVIE)
+    run_until(lambda: list(groups()) == ["Shows"])
+    window.destroy()
+
+
 def test_the_folder_banner_offers_try_again_in_both_states(app, demo, monkeypatch):
     window, conn = window_for(app, demo, monkeypatch, seed=True)
     run_until(lambda: window.main is not None and conn.state == REMOTE)

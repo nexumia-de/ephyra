@@ -184,7 +184,8 @@ engine part is the toolkit's `external` download root
 Uploads in the queue are listed above the downloads ([uploads](uploads.md)).
 
 Home, Downloads and the libraries are in the sidebar (Ctrl+D opens
-Downloads). Movies and series with their episodes, each with size or
+Downloads). Movies are listed under "Movies", series with their episodes
+under "Shows"; a heading without downloads is left out. Each has size or
 progress ("Downloading · 35 %", "Waiting for a network that is allowed",
 "Failed: … · tap to try again"); smart downloads are marked "Smart" and a
 series with Smart Downloads shows "3 of 3 kept". A banner says when the
