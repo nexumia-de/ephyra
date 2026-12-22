@@ -3,21 +3,18 @@ downloads that are not finished when the folder changes, and copying
 the finished ones on request (Move Downloads;
 docs/downloads.md#a-folder-of-your-own). The copy runs in a thread and
 reports to the main loop; the old file goes only after its copy is
-complete. No GTK."""
-import errno
+complete and on the disk. No GTK."""
 import logging
-import os
-import shutil
 import threading
 from pathlib import Path
 
 from gi.repository import GLib
 from phosh_toolkit import download_storage
+from phosh_toolkit.download_publish import copy_new
 
 from ephyra.offline import naming, plan
 
 log = logging.getLogger("ephyra.offline")
-CHUNK = 4 * 1024 * 1024
 
 
 def parents_of(index, item):
@@ -106,39 +103,13 @@ def plan_moves(index, folder):
 
 
 def copy_file(source, root, rel, cancelled):
-    """Copy `source` to `rel` below `root` through a hidden part file,
-    so no other player sees half a file. OSError when the room or the
-    folder is gone; InterruptedError when cancelled."""
-    target = download_storage.resolve(root, rel)
-    target.parent.mkdir(parents=True, exist_ok=True)
-    part = target.with_name("." + target.name + ".part")
-    try:
-        with open(source, "rb") as src, open(part, "wb") as dst:
-            while chunk := src.read(CHUNK):
-                if cancelled():
-                    raise InterruptedError
-                dst.write(chunk)
-        _publish(part, target)
-    except BaseException:
-        part.unlink(missing_ok=True)
-        raise
-
-
-def _publish(part, target):
-    """Give `part` its final name, never replacing a file that is there
-    now (it was free when the moves were planned; another player or a
-    new download may have made it since): FileExistsError then. A hard
-    link is atomic; where the folder has none (FAT) check right before."""
-    try:
-        os.link(part, target)
-    except FileExistsError:
-        raise
-    except OSError:
-        if target.exists():
-            raise FileExistsError(errno.EEXIST, "File exists", str(target)) from None
-        os.replace(part, target)
-        return
-    part.unlink(missing_ok=True)
+    """Copy `source` to `rel` below `root`, never replacing a file that
+    is there now (the name was free when the moves were planned; another
+    player may have made it since): FileExistsError then. The copy is on
+    the disk when this returns. InterruptedError when cancelled, another
+    OSError when the room or the folder is gone."""
+    root = Path(root).resolve()     # as resolve() does: root= must match
+    copy_new(source, download_storage.resolve(root, rel), cancelled, root=root)
 
 
 def discard(root, rels):

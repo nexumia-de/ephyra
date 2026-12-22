@@ -3,6 +3,7 @@ names, what is kept where, a folder that is gone, changing the folder
 and moving downloads."""
 import json
 import os
+import stat
 
 import pytest
 from phosh_toolkit import download_fetch as fetching
@@ -372,6 +373,51 @@ def test_a_file_that_appeared_before_the_copy_is_never_overwritten(tmp_path):
     relocate.copy_file(source, root, "Movies/B.mkv", lambda: False)
     assert (root / "Movies" / "B.mkv").read_bytes() == b"ours"
     assert not [p for p in root.rglob(".*") if p.is_file()]
+
+
+def test_a_moved_copy_is_on_the_disk_before_it_gets_its_name(tmp_path, monkeypatch):
+    # The old file is deleted after the copy: without the sync a power cut
+    # then could leave a short file. Pins the order only, no real power cut.
+    from ephyra.offline import relocate
+    source = tmp_path / "source.mkv"
+    source.write_bytes(b"ours")
+    root = tmp_path / "root"
+    root.mkdir()
+    target = root / "Movies" / "A.mkv"
+    synced, real = [], os.fsync
+
+    def fsync(fd):
+        info = os.fstat(fd)
+        synced.append((stat.S_ISREG(info.st_mode), info.st_size if
+                       stat.S_ISREG(info.st_mode) else None, target.exists()))
+        real(fd)
+
+    monkeypatch.setattr(os, "fsync", fsync)
+    relocate.copy_file(source, root, "Movies/A.mkv", lambda: False)
+    assert synced[0] == (True, 4, False)            # the whole part, no name yet
+    assert (False, None, True) in synced[1:]        # then the directory
+    assert stat.S_IMODE(target.stat().st_mode) == 0o600
+
+
+def test_a_card_taken_out_before_the_copy_is_not_made_on_the_phone(tmp_path):
+    from ephyra.offline import relocate
+    source = tmp_path / "source.mkv"
+    source.write_bytes(b"ours")
+    root = tmp_path / "card"
+    with pytest.raises(FileNotFoundError):
+        relocate.copy_file(source, root, "Movies/A.mkv", lambda: False)
+    assert not root.exists() and source.read_bytes() == b"ours"
+
+
+def test_a_cancelled_copy_leaves_nothing_behind(tmp_path):
+    from ephyra.offline import relocate
+    source = tmp_path / "source.mkv"
+    source.write_bytes(b"ours")
+    root = tmp_path / "root"
+    root.mkdir()
+    with pytest.raises(InterruptedError):
+        relocate.copy_file(source, root, "Movies/A.mkv", lambda: True)
+    assert not list(root.iterdir()) and source.read_bytes() == b"ours"
 
 
 def test_a_move_that_meets_a_new_file_keeps_the_old_downloads(offline, card, demo, tmp_path):

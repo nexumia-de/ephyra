@@ -137,10 +137,15 @@ engine part is the toolkit's `external` download root
   new folder (finished subtitles of them are deleted). Finished ones stay
   where they are and play from there; when there are any, a dialog offers
   **Move Downloads** or **Keep Them**. Moving (`offline/relocate.py`)
-  copies in a worker thread, one download after another, through hidden
-  `.<name>.part` files, checks the room first (`RESERVE` 500 MB) and
-  deletes each old file only after its copy is complete; an error
-  (card full or gone) stops the move and leaves the rest where it is.
+  copies in a worker thread, one download after another, and checks the
+  room first (`RESERVE` 500 MB). The toolkit's
+  `download_publish.copy_new()` (from `v0.17.0`) copies each file through
+  a hidden `.<name>.part` (mode 600) that is synced to the disk before it
+  gets its name, so the old file is deleted only when a power cut can no
+  longer harm the copy; it never replaces a file and makes no folder
+  above the download folder. An error (card full or gone, name taken)
+  stops the move, removes the unfinished copy and leaves the rest where
+  it is.
   Choosing *In the App* again offers the same move back.
 - **Removing** deletes only the files Ephyra wrote and then the folders
   that became empty, up to but never including the download folder

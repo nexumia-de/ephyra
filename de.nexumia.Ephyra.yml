@@ -37,9 +37,8 @@ modules:
     sources:
       - type: git
         url: https://github.com/nexumia-de/phosh-toolkit.git
-        # The uploads (phosh-toolkit #150); newer than v0.16.0. The next
-        # toolkit tag has them: pin that tag again.
-        commit: f6f520e9fd964d025d1cc275cba177f6e08c28fc
+        tag: v0.17.0
+        commit: d68d9b69c4c399f6a21e7f5db24e1441782af231
         x-checker-data:
           type: git
           tag-pattern: ^v([\d.]+)$
