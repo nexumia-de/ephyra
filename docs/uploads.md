@@ -1,0 +1,126 @@
+---
+type: Concept
+title: Uploads of videos on the phone
+description: How Ephyra copies films, episodes, seasons and series that are only on the phone to a library of the server over WebDAV, asks Jellyfin for a scan, recognises them there and hands over the phone's watched state.
+tags: [uploads, webdav, local-videos, jellyfin-api, matching]
+resource: ../ephyra/videos/uploads.py
+generated: { by: claude-code, at: 2026-12-22T18:00:00Z }
+sources:
+  - id: issue-74
+    resource: https://github.com/nexumia-de/ephyra/issues/74
+    title: Upload local films and episodes to the server
+  - id: toolkit-uploads
+    resource: ../../phosh-toolkit/docs/uploads.md
+    title: The shared upload engine, its form and the server setup
+  - id: jellyfin
+    resource: https://github.com/jellyfin/jellyfin
+    title: Jellyfin server at 17c3d43 (2026-12-22) - LibraryController, LibraryManager, LibraryStructureController, DtoService, ServerConfiguration, RefreshMediaLibraryTask
+---
+
+# Overview
+
+Issue #74[^issue-74]. Jellyfin has no upload API, so the app writes into
+the libraries' folders through a WebDAV folder the user sets up on the
+server. Queue, retries, network condition and "never replace a file" are
+phosh-toolkit's engine[^toolkit-uploads]; Ephyra decides what is sent,
+under which name and what happens afterwards. The file on the phone
+stays.
+
+# For the user
+
+- **Preferences → Connection → Uploads**: address, user name and
+  password of the upload folder, saved with Save and Reconnect. An empty
+  address turns uploads off. The login is in the keyring
+  (`upload-login`).
+- **Upload to Server** on the page of a film or an episode that is only
+  on the phone, **Upload Season / Series to Server** for all its episodes
+  the server lacks (`detail_uploads.py`). It waits until the server has
+  said which videos it has (`Offline.videos_matched`), so nothing is sent
+  twice. Without an address it leads to the preferences.
+- Progress on that page and above the downloads on the **Downloads**
+  page (`uploads_group.py`), with Cancel; a stopped one says why and is
+  tried again with a tap; a refused login shows a banner.
+- **Preferences → Library → Uploads**: the libraries and *Upload On*
+  (any Wi-Fi by default, as downloads).
+
+# The library
+
+The first film and the first episode ask for the library
+(`upload_library.py`): one of the server's film or series libraries (or
+one without a type) and its **folder below the upload folder**, empty
+when the upload folder is the library's own folder. The suggestion is the
+name of the library's folder on the server (`GET
+/Library/VirtualFolders`, administrators only[^jellyfin]), else the
+library's name. Saved as `upload_libraries` in the account file.
+
+The folder must be there: a `PROPFIND` checks it when it is chosen and
+before each upload. The engine makes missing folders, and a mistyped name
+would become a folder no library reads. These requests do not go through
+`Connection.call`, where a 401 signs the user out of Jellyfin.
+
+# What is sent
+
+`upload_plan.py` (pure): the names of
+[downloads in a folder](downloads.md#a-folder-of-your-own)
+(`offline/naming.py`) below the library's folder:
+
+```
+<library>/<Title> (<Year>)/<Title> (<Year>).mkv  .nfo  .eng.srt  .ger.forced.srt
+<library>/<Series> (<Year>)/tvshow.nfo
+<library>/<Series> (<Year>)/Season 01/<Series> S01E02 <Title>.mkv  .nfo  …
+```
+
+- A series the server has goes into the folder it has there (the last
+  part of its `Path`), so it does not appear twice.
+- `movie.nfo` is sent as `<name>.nfo`; only `.nfo` files the scan could
+  read are sent. Posters are not: the server finds its own.
+- The video is queued last, so a scan that sees it sees its `.nfo`.
+- An `.nfo` or subtitle the server has in another version stays the
+  server's, silently. A video of that name with another length stops the
+  upload: "… is on the server already".
+
+Queue and `uploaded.json` ({entry id: path, time}) are in
+`uploads/<account>/` in the data directory.
+
+# On the server
+
+`after_upload.py`, once per batch, when nothing more can be sent:
+
+1. `POST /Library/Refresh`. It only queues the scan and answers at once,
+   but cancels a running one[^jellyfin], hence one request per batch and
+   no retry. It needs an administrator; on 403 Jellyfin's real-time
+   monitoring (60 s after the last change) or its scan every 12 hours
+   finds the file.
+2. The [matching](local-videos.md#matched-to-the-server) runs again after
+   15 s, 1, 2, 5, 15, 30 and 60 min until the server lists every uploaded
+   video; later at each start and reconnect. A match hands over watched
+   state, position and favourite as for any matched video.
+
+A film the server names differently (a translated title), or whose year
+the phone does not know, would never match by name. For uploads the end
+of the server's path decides then (`Path` is in the answer for every
+account[^jellyfin]): two libraries with the same path match none.
+
+The button says "Uploaded" until the match, for a day at most; then the
+video can be sent again (a file that is there is skipped).
+
+# Limits
+
+- Uploads run while the app runs, and start again from the first byte
+  after a break[^toolkit-uploads].
+- If the app is closed between the last file and the request for the
+  scan, the server finds the file by its own monitoring or scan.
+
+# Tests
+
+`tests/test_uploads.py` (names, matching by path, the queue against the
+toolkit's `tests/lib/webdav_server.py`, hand-over, one scan per batch,
+missing folder, a file that is there, refused login, network, restart)
+and `tests/test_uploads_ui.py` (button, library dialog, Downloads page,
+preferences). The demo server stands in for Jellyfin's scan: the test
+adds the item. Not proven: a real Jellyfin, a real WebDAV server behind
+the proxy, and the phone ([owner checks](owner-checks.md#uploads-on-the-phone-issue-74)).
+
+[^issue-74]: https://github.com/nexumia-de/ephyra/issues/74
+[^toolkit-uploads]: ../../phosh-toolkit/docs/uploads.md
+[^jellyfin]: https://github.com/jellyfin/jellyfin

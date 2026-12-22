@@ -36,6 +36,13 @@ def _image(directory, files, stems):
     return ""
 
 
+def _nfo(directory, files, name):
+    """(fields, path) of an `.nfo` file; ({}, "") without a usable one."""
+    path = os.path.join(directory, name)
+    info = nfo.read(path) if name in files else {}
+    return info, path if info else ""
+
+
 def _subtitles(directory, files, stem):
     """`<stem>.<language>[.forced].srt` beside the video."""
     found = []
@@ -71,12 +78,12 @@ def _episode(root, directory, files, name, stem, parsed):
     if before and names.series_title(before)[1]:
         year = names.series_title(before)[1]
     series = series or "Unknown Series"
-    info = nfo.read(os.path.join(directory, stem + ".nfo")) if stem + ".nfo" in files else {}
-    show = {}
+    info, info_path = _nfo(directory, files, stem + ".nfo")
+    show, show_path = {}, ""
     posters = backdrop = ""
     if series_folder:
         listing = set(os.listdir(series_folder))
-        show = nfo.read(os.path.join(series_folder, "tvshow.nfo")) if "tvshow.nfo" in listing else {}
+        show, show_path = _nfo(series_folder, listing, "tvshow.nfo")
         posters = _image(series_folder, listing, POSTERS)
         backdrop = _image(series_folder, listing, BACKDROPS)
     series = show.get("title") or series
@@ -89,7 +96,7 @@ def _episode(root, directory, files, name, stem, parsed):
         "series_imdb": show.get("imdb", ""), "series_poster": posters,
         "series_backdrop": backdrop, "season": season, "number": number,
         "number_end": end or 0, "tmdb": info.get("tmdb", ""), "imdb": info.get("imdb", ""),
-        "poster": "", "backdrop": "",
+        "nfo": info_path, "series_nfo": show_path, "poster": "", "backdrop": "",
         "thumb": _image(directory, files, [stem + "-thumb", stem]),
     }
 
@@ -97,9 +104,9 @@ def _episode(root, directory, files, name, stem, parsed):
 def _movie(root, directory, files, stem, siblings):
     title, year = names.movie(stem)
     own_folder = os.path.normpath(directory) != os.path.normpath(root) and siblings == 1
-    info = nfo.read(os.path.join(directory, stem + ".nfo")) if stem + ".nfo" in files else {}
-    if not info and own_folder and "movie.nfo" in files:
-        info = nfo.read(os.path.join(directory, "movie.nfo"))
+    info, info_path = _nfo(directory, files, stem + ".nfo")
+    if not info and own_folder:
+        info, info_path = _nfo(directory, files, "movie.nfo")
     title = info.get("title") or title
     year = info.get("year") or year or 0
     poster = _image(directory, files, [stem + "-poster", stem])
@@ -110,7 +117,7 @@ def _movie(root, directory, files, stem, siblings):
     return {"id": entry_id("movie", title, year), "kind": "movie", "title": title,
             "year": year, "plot": info.get("plot", ""), "runtime": info.get("runtime", 0),
             "tmdb": info.get("tmdb", ""), "imdb": info.get("imdb", ""),
-            "poster": poster, "backdrop": backdrop}
+            "nfo": info_path, "poster": poster, "backdrop": backdrop}
 
 
 def scan_folder(root, cancelled=lambda: False):

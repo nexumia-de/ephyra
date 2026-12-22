@@ -127,14 +127,33 @@ class Jellyfin:
 
     def provider_items(self, types):
         """Every item of `types` (Movie, Series) with its TMDb and IMDb
-        ids, year and user data, without images: what the video folders
-        are matched against (docs/local-videos.md)."""
+        ids, year, path and user data, without images: what the video
+        folders are matched against (docs/local-videos.md)."""
         return self.get("/Items", userId=self.user_id, recursive=True,
-                        includeItemTypes=types, fields="ProviderIds,ProductionYear",
+                        includeItemTypes=types, fields="ProviderIds,ProductionYear,Path",
                         enableImages=False, enableUserData=True)["Items"]
 
     def item(self, item_id):
         return self.get(f"/Items/{quote(item_id)}", userId=self.user_id)
+
+    def library_folders(self):
+        """{library id: [its folders on the server]}
+        (LibraryStructureController.GetVirtualFolders); administrators
+        only, others get 403."""
+        return {f["ItemId"]: f.get("Locations") or [] for f in
+                self.get("/Library/VirtualFolders") or [] if f.get("ItemId")}
+
+    def refresh_library(self):
+        """Start the scan of all libraries (LibraryController.RefreshLibrary:
+        it only queues the task). False when the account is no
+        administrator; the server then finds new files by itself."""
+        try:
+            self.post("/Library/Refresh")
+        except HttpError as e:
+            if e.status == 403:
+                return False
+            raise
+        return True
 
     def seasons(self, series_id):
         return self.get(f"/Shows/{quote(series_id)}/Seasons",

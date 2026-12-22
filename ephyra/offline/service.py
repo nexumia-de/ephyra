@@ -1,5 +1,5 @@
 """Everything offline of one signed-in server, as the window holds it:
-downloads, local pages, watching and smart downloads
+downloads, local pages, watching, smart downloads and uploads
 (docs/downloads.md)."""
 import logging
 
@@ -12,9 +12,11 @@ from ephyra.offline.smart_run import SmartRunner
 from ephyra.offline.watching import Watching
 from ephyra.videos import folders as video_folders
 from ephyra.videos import is_local_id
+from ephyra.videos.after_upload import AfterUpload
 from ephyra.videos.catalog import VideoCatalog
 from ephyra.videos.library import LocalVideos
 from ephyra.videos.server import look_up
+from ephyra.videos.uploads import Uploads
 
 log = logging.getLogger("ephyra.videos")
 
@@ -30,6 +32,8 @@ class Offline:
         # the video folders may be on the server too (search leaves them out).
         self.videos_matched = False
         self.video_catalog = VideoCatalog(self.videos)
+        self.uploads = Uploads(connection, self.videos)
+        self.after_upload = AfterUpload(connection, self.uploads, self.match_videos)
         self.watching = Watching(self.downloads, self.videos)
         self.smart = SmartRunner(self.downloads, self.watching)
         self._state = connection.state
@@ -38,6 +42,7 @@ class Offline:
 
     def start(self):
         self.downloads.start()
+        self.uploads.start()
         video_folders.rescan(self.videos, self.conn.account)
         if self.conn.state in (route.LOCAL, route.REMOTE):
             self._reconnected()
@@ -48,6 +53,8 @@ class Offline:
     def close(self):
         self.conn.disconnect(self._handler)
         self.smart.close()
+        self.after_upload.close()
+        self.uploads.close()
         self.downloads.close()
 
     def has_local(self):
@@ -103,9 +110,12 @@ class Offline:
                 log.info("matching the video folders: %s", error)
             elif self.conn.state in (route.LOCAL, route.REMOTE):
                 matches, handed = result
-                self.videos_matched = True
+                first, self.videos_matched = not self.videos_matched, True
                 # Watched again meanwhile: that state waits for next time.
                 videos.set_matches(matches, [i for i in handed
                                              if videos.state.get(i) == state[i]])
-        jellyfin = self.conn.jellyfin
-        self.conn.call(lambda: look_up(jellyfin, entries, state), done)
+                if first:
+                    # Upload buttons waited for the answer.
+                    self.uploads.emit("changed")
+        jellyfin, uploaded = self.conn.jellyfin, self.uploads.paths()
+        self.conn.call(lambda: look_up(jellyfin, entries, state, uploaded), done)

@@ -1,9 +1,10 @@
 """Preferences → Library: the video folders whose films and series are
-shown in the app next to the server's (docs/local-videos.md)."""
+shown in the app next to the server's (docs/local-videos.md), and where uploads of them
+go (docs/uploads.md)."""
 from gi.repository import Adw
 from phosh_toolkit.folder_group import FolderGroup
 
-from ephyra import download_actions
+from ephyra import download_actions, preferences_uploads
 from ephyra.videos import folders as video_folders
 
 
@@ -46,4 +47,5 @@ def build(window):
     found.add(row)
     download_actions.follow(videos, row, lambda: row.set_subtitle(summary(videos)))
     page.add(found)
+    page.add(preferences_uploads.library_group(window))
     return page

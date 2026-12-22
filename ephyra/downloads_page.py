@@ -1,11 +1,12 @@
 """The Downloads page: movies and series on the phone with their state,
 smart downloads marked, and what is waiting or wrong
-(docs/downloads.md#the-downloads-page)."""
+(docs/downloads.md#the-downloads-page); the uploads above them."""
 from gi.repository import Adw, GLib, Gtk
 from phosh_toolkit.downloads import FOLDER
 
 from ephyra import download_actions, images, text, widgets
 from ephyra.offline import download_folder, manager
+from ephyra.uploads_group import UploadsGroup
 
 
 class DownloadsPage(Gtk.Stack):
@@ -27,12 +28,22 @@ class DownloadsPage(Gtk.Stack):
         self.list_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=24,
                                 margin_top=18, margin_bottom=24, margin_start=12,
                                 margin_end=12)
+        # Uploads of videos only on the phone, above the downloads.
+        self.uploads = UploadsGroup(window, self._rebuild)
+        self.uploads.set_margin_top(18)
+        self.uploads.set_margin_start(12)
+        self.uploads.set_margin_end(12)
+        lists = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        lists.append(self.uploads)
+        lists.append(self.list_box)
         content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         content.append(self.banner)
+        content.append(self.uploads.banner)
         content.append(Gtk.ScrolledWindow(
-            child=Adw.Clamp(maximum_size=900, child=self.list_box),
+            child=Adw.Clamp(maximum_size=900, child=lists),
             hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True))
         self.add_named(content, "list")
+        self.uploads.follow(self)
         download_actions.follow(self.downloads, self, self._on_changed)
 
     def load(self):
@@ -107,7 +118,7 @@ class DownloadsPage(Gtk.Stack):
             child = following
         self._rows = {}
         if not len(index):
-            self.set_visible_child_name("empty")
+            self.set_visible_child_name("empty" if self.uploads.empty else "list")
             self.banner.set_revealed(False)
             return
         jobs = self._jobs()

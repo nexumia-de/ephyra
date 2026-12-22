@@ -66,6 +66,13 @@ class Account:
     # file chooser portal and whether ~/Videos is scanned too.
     video_folders: list = field(default_factory=list)
     video_default_on: bool = True
+    # Uploads of those videos (docs/uploads.md): the WebDAV folder on the
+    # server ("": off; its login is in the keyring), the network condition
+    # and per kind of library ("movies", "tvshows") the one the user chose:
+    # {"id", "name", "folder"}, the folder below the upload folder.
+    upload_url: str = ""
+    upload_network: str = "wifi"
+    upload_libraries: dict = field(default_factory=dict)
 
     @property
     def signed_in(self):

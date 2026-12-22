@@ -1,10 +1,15 @@
 """Preferences: connection (the setup form and the proxy login's extra
-certificate hosts), playback quality per route,
+certificate hosts, the upload folder), playback quality per route,
 playback behaviour and the account."""
 from gi.repository import Adw, GLib, Gtk
 from phosh_toolkit.style import style_row
 
-from ephyra import preferences_downloads, preferences_library, settings
+from ephyra import (
+    preferences_downloads,
+    preferences_library,
+    preferences_uploads,
+    settings,
+)
 from ephyra.setup import connection_form
 
 
@@ -20,6 +25,10 @@ class PreferencesDialog(Adw.PreferencesDialog):
         self.form = connection_form(window, account)
         for group in self.form.groups:
             connection_page.add(group)
+        self.upload_folder = preferences_uploads.UploadFolder(window)
+        for group in self.upload_folder.groups:
+            connection_page.add(group)
+        self.connection_page = connection_page
         actions = Adw.PreferencesGroup()
         self.save = Gtk.Button(label="Save and Reconnect",
                                halign=Gtk.Align.CENTER)
@@ -99,6 +108,10 @@ class PreferencesDialog(Adw.PreferencesDialog):
             position = focus.get_position()
             focus.select_region(position, position)
 
+    def show_uploads(self):
+        """Open at the page with the upload folder."""
+        self.set_visible_page(self.connection_page)
+
     def toast(self, message):
         self.add_toast(Adw.Toast(title=GLib.markup_escape_text(message)))
 
@@ -128,20 +141,21 @@ class PreferencesDialog(Adw.PreferencesDialog):
                     self.form.remote)
                 return
             self.form.apply(conn.account)
+            self.upload_folder.apply()
             conn.save()
             conn.load_certificate()
             conn.jellyfin.base_url = ""
             conn.resolve()
             self.toast("Saved")
 
-        if self.form.check(done):
+        if self.upload_folder.valid() and self.form.check(done):
             self.save.set_sensitive(False)
 
     def _on_sign_out(self, *_):
         dialog = Adw.AlertDialog(
             heading="Sign Out?",
-            body="Home Cinema forgets your access token. The server address and "
-                 "certificate stay.")
+            body="Home Cinema forgets your access token. The server address, "
+                 "certificate and upload folder stay.")
         dialog.add_response("cancel", "Cancel")
         offline = self.window.offline
         if offline is not None and offline.downloads.has_downloads():

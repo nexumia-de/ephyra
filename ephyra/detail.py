@@ -9,6 +9,7 @@ from ephyra import (
     album_header,
     detail_downloads,
     detail_marks,
+    detail_uploads,
     images,
     series_header,
     text,
@@ -171,15 +172,15 @@ class DetailPage(Adw.NavigationPage):
 
         local = self.window.offline.watching.local_only(item["Id"])
         if kind == "Series":
-            if not local:
-                box.append(detail_downloads.smart_group(self.window, item))
+            box.append(detail_uploads.button(self.window, item) if local
+                       else detail_downloads.smart_group(self.window, item))
             if next_up:
                 box.append(self._section("Next Up", self._rows(next_up, episode=True)))
             if children:
                 box.append(self._section("Seasons", self._rows(children)))
         elif kind == "Season" and children:
-            if not local:
-                box.append(detail_downloads.season_button(self.window, children))
+            box.append(detail_uploads.button(self.window, item) if local
+                       else detail_downloads.season_button(self.window, children))
             box.append(self._section("Episodes", self._rows(children, episode=True)))
         elif kind == "MusicAlbum" and children:
             box.append(self._section("Tracks", self._rows(children, track=True)))
@@ -218,7 +219,8 @@ class DetailPage(Adw.NavigationPage):
         if item.get("MediaType") == "Video" and not only:
             box.append(detail_downloads.item_button(self.window, item))
         elif only and item.get("MediaType") == "Video":
-            box.append(_dimmed(_label(("caption",), label="Only on this phone")))
+            box.append(detail_uploads.button(self.window, item))
+            box.append(detail_uploads.phone_mark(self.window, item))
         if resume:
             bar = Gtk.ProgressBar(fraction=text.played_fraction(item))
             box.append(bar)

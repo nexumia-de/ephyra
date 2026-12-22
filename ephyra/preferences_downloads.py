@@ -17,7 +17,7 @@ LIMITS = ((0, "No Limit"), (5 * GB, "5 GB"), (10 * GB, "10 GB"),
 SCOPES = (("own", "Only Series I Turn On"), ("next-up", "All Series in Next Up"))
 
 
-def _combo(title, choices, current, on_change, subtitle=""):
+def combo(title, choices, current, on_change, subtitle=""):
     """A row choosing among (value, label) pairs."""
     row = Adw.ComboRow(title=title, subtitle=subtitle,
                        model=Gtk.StringList.new([label for _, label in choices]))
@@ -51,9 +51,9 @@ def build(window, dialog):
                     + "; ".join(f"{quality.label(k)}: {quality.size_per_hour(k)}"
                                 for k in quality.PRESETS) + ". A download never "
                     "starts when it would leave less than 500 MB free on the disk.")
-    group.add(_combo("Quality", [(k, quality.label(k)) for k in quality.keys()],
+    group.add(combo("Quality", [(k, quality.label(k)) for k in quality.keys()],
                      account.download_quality, set_account("download_quality")))
-    group.add(_combo("Download On", NETWORKS, account.download_network,
+    group.add(combo("Download On", NETWORKS, account.download_network,
                      set_account("download_network")))
     page.add(group)
     page.add(preferences_folder.build(window, dialog))
@@ -67,7 +67,7 @@ def build(window, dialog):
 
     download_actions.follow(offline.downloads, used, show_used)
     storage.add(used)
-    storage.add(_combo("Space Limit", LIMITS, account.download_limit,
+    storage.add(combo("Space Limit", LIMITS, account.download_limit,
                        set_account("download_limit")))
     remove = Gtk.Button(label="Remove All Downloads", halign=Gtk.Align.CENTER)
     remove.add_css_class("pill")
@@ -88,10 +88,10 @@ def build(window, dialog):
     count.set_value(account.smart_count)
     count.connect("notify::value", lambda r, _p: set_account("smart_count")(int(r.get_value())))
     smart_group.add(count)
-    smart_group.add(_combo("Delete Watched Episodes",
+    smart_group.add(combo("Delete Watched Episodes",
                            list(smart.LABELS.items()), account.smart_delete,
                            set_account("smart_delete")))
-    smart_group.add(_combo("Series", SCOPES, account.smart_scope,
+    smart_group.add(combo("Series", SCOPES, account.smart_scope,
                            set_account("smart_scope")))
     page.add(smart_group)
     return page

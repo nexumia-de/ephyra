@@ -108,6 +108,24 @@ Covered in the cloud by `tests/test_local_videos*.py` on a made-up tree
   card, and the server shows the watched state afterwards; how long the
   matching takes with the full library.
 
+## Uploads on the phone (issue 74)
+
+Covered in the cloud by `tests/test_uploads*.py` against the toolkit's
+WebDAV test server and the demo server ([uploads](uploads.md)). The
+server side first: phosh-toolkit's
+[server setup](../../phosh-toolkit/docs/uploads.md#server-setup-for-the-owner)
+on the folder that holds the film and series folders.
+
+- [ ] (owner's server) Preferences → Connection: Test Upload Folder says
+  "The upload folder is ready", at home and away.
+- [ ] Upload a film: it shows up in Jellyfin's web client, and its
+  watched state, position and favourite from the phone with it; how long
+  that takes with and without an administrator account.
+- [ ] Upload an episode of a series the server has: it joins that series,
+  no second one appears.
+- [ ] Wi-Fi lost half way in a large film: "Waiting for a network that is
+  allowed", and it goes on by itself at the next Wi-Fi.
+
 ## Download folder on the phone (issue 72)
 
 Covered in the cloud by `tests/test_download_folder.py` with a folder in a

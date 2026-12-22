@@ -2,7 +2,7 @@ from gi.repository import Adw, GLib, Gtk
 from phosh_toolkit import proxy_login
 from phosh_toolkit.proxy import MediaProxy
 
-from ephyra import NAME, text
+from ephyra import NAME, text, upload_actions
 from ephyra import connection as connection_module
 from ephyra.browse import MainPage
 from ephyra.detail import DetailPage
@@ -74,6 +74,8 @@ class Window(Adw.ApplicationWindow):
             self.images.local = self.offline.local_image
             self.offline.downloads.connect(
                 "message", lambda _d, text: self.toast(text))
+            self.offline.uploads.connect("finished", lambda _u, names: self.toast(
+                upload_actions.finished_text(names)))
             self.offline.start()
 
     def _stop_offline(self):

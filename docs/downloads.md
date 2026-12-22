@@ -181,6 +181,8 @@ engine part is the toolkit's `external` download root
 
 # The Downloads page
 
+Uploads in the queue are listed above the downloads ([uploads](uploads.md)).
+
 Home, Downloads and the libraries are in the sidebar (Ctrl+D opens
 Downloads). Movies and series with their episodes, each with size or
 progress ("Downloading · 35 %", "Waiting for a network that is allowed",

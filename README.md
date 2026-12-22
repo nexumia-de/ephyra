@@ -20,6 +20,8 @@ stopped.
   converted, on Wi-Fi by default) and watch them without a connection;
   Smart Downloads keep the next episodes of a series on the phone
   ([docs/downloads.md](docs/downloads.md)).
+- **Uploads**: films and series that are only on the phone go to a
+  library of the server over WebDAV ([docs/uploads.md](docs/uploads.md)).
 
 Status: first version (milestone M0), not yet tested on a phone. See
 the [milestones](https://github.com/nexumia-de/ephyra/milestones) and

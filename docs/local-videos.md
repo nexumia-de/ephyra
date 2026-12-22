@@ -70,7 +70,7 @@ add), `preferences_library.py`.
 
 Whenever the server can be reached (at start, back online, after each
 scan) `Offline.match_videos` asks it in a worker (`server.py`): every
-film and series with `fields=ProviderIds,ProductionYear`, no images,
+film and series with `fields=ProviderIds,ProductionYear,Path`, no images,
 with user data (`Jellyfin.provider_items`, ItemsController.GetItems[^items-controller]),
 and the episodes of the series that matched (`episodes_from`).
 `matching.py` (pure) decides:
@@ -81,6 +81,8 @@ and the episodes of the series that matched (`episodes_from`).
 - A series: the ids of `tvshow.nfo`, else its name, and the year where
   both know it; an ambiguous name matches none. An episode: season and
   number in the matched series.
+- What Ephyra [uploaded](uploads.md#on-the-server) and none of these
+  finds: by the end of the server's path.
 
 A matched video (`LocalVideos.matches`, {entry id: server id}, kept in
 memory only) is the server's: it leaves the On This Phone row (a series
@@ -99,8 +101,8 @@ date, else the resume position; a favourite is added. Then the phone
 forgets that state; a state changed during the hand-over, or one the
 server refused, stays for the next time. After a reconnect the
 hand-over waits until the outbox is sent, so it compares with the
-server's newest dates. An upload of a file to the
-server (#74) is handed over the same way once the server lists it.
+server's newest dates. An [uploaded](uploads.md) file is
+handed over the same way once the server lists it.
 
 **Home**: videos only on the phone are added to Continue Watching (by
 when they were watched, among the server's) and Next Up (the next episode

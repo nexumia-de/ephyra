@@ -11,18 +11,28 @@ from ephyra.videos import handover, matching
 log = logging.getLogger("ephyra.videos")
 
 
-def look_up(jellyfin, entries, state):
+def series_folder(jellyfin, entry, uploaded):
+    """The name of the folder the server has the series of an episode
+    entry in, or "" (a film, a series it does not have)."""
+    if entry.get("kind") != "episode":
+        return ""
+    shows = matching.series([entry], jellyfin.provider_items("Series"), uploaded)
+    return "".join(matching.folder_name(show) for show in shows.values())
+
+
+def look_up(jellyfin, entries, state, uploaded=None):
     """Match `entries` (the scanned entries) to the server's films and
     episodes and hand over `state` ({entry id: user data}) of the matched
     ones. Returns ({entry id: server id}, [entry ids whose state the
     server has now]). A failed hand-over keeps that state for the next
-    time."""
+    time. `uploaded`: {entry id: path} of what Ephyra uploaded."""
     entries = list(entries)
     found = {}
     if any(e.get("kind") == "movie" for e in entries):
-        found.update(matching.movies(entries, jellyfin.provider_items("Movie")))
+        found.update(matching.movies(entries, jellyfin.provider_items("Movie"),
+                                     uploaded))
     if any(e.get("kind") == "episode" for e in entries):
-        shows = matching.series(entries, jellyfin.provider_items("Series"))
+        shows = matching.series(entries, jellyfin.provider_items("Series"), uploaded)
         episodes = {show["Id"]: jellyfin.episodes_from(show["Id"])
                     for show in {s["Id"]: s for s in shows.values()}.values()}
         found.update(matching.episodes(entries, shows, episodes))
