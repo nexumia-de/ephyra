@@ -65,11 +65,15 @@ widgets. Decision and trade-offs: [Jellyfin look](decisions/jellyfin-style.md).
    `pill` button **Show All Items** that turns the filters off
    (`library.show-all`). While a filter is on, the sort button has the
    `accent` class and its tooltip and label say "Sort and Filter
-   (Filtered)". The search field's placeholder is "Search Library".
+   (Filtered)". The search field's placeholder is "Search Library"
+   ("Search This Phone" offline).
 5. **Indicators like Jellyfin's.** A played item gets a round accent
    badge with a check in the poster's top right corner; a series gets
    its unplayed episode count there; a started item shows its position
-   as a bar along the poster's bottom edge[^jf-card].
+   as a bar along the poster's bottom edge[^jf-card]. A video only on
+   this phone (a video folder the server does not have) gets the same
+   badge with `phone-symbolic` in the top left corner, tooltip "Only on
+   this phone" ([local videos](local-videos.md)).
 6. **Detail pages.** Backdrop at the top (16:9, at most 360 px high),
    fading into the page (`.ephyra-backdrop-fade`), then the title in
    `title-1`, a facts line (`2021 · 1 h 52 min · 12 · ★ 7.1`), the

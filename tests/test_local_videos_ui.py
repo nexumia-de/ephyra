@@ -170,3 +170,109 @@ def test_a_server_episode_with_a_file_on_the_phone_plays_it_and_tells_the_server
                           for path, body in demo.reports), 10)
     assert not demo.playback_requests
     window.destroy()
+
+
+def cards(page):
+    """(title, card) of the cards on screen."""
+    from ephyra.widgets import Card
+    return [(w.title.get_label(), w) for w in walk(page)
+            if isinstance(w, Card) and w.get_mapped()]
+
+
+def search(window, term):
+    window.show_search()
+    page = window.nav.get_visible_page()
+    page.store.remove_all()
+    page.entry.set_text(term)
+    page._on_changed()
+    run_until(lambda: page.stack.get_visible_child_name() in ("results", "empty"), 10)
+    run_until(lambda: len(cards(page)) == page.store.get_n_items(), 5)
+    return page
+
+
+def test_search_shows_the_videos_only_on_the_phone_after_the_servers(app, demo, monkeypatch, tree):
+    use_folder(tree)
+    window, conn = window_for(app, demo, monkeypatch)
+    run_until(lambda: window.main is not None and conn.state == REMOTE)
+    run_until(lambda: window.offline.videos_matched, 10)
+    page = search(window, "al")
+    names = [page.store.get_item(i).data["Name"] for i in range(page.store.get_n_items())]
+    # The server's Harbour Tales once, the phone's Alien last, with its mark.
+    assert names[-1] == "Alien" and "Salt and Iron" in names
+    assert names.count("Harbour Tales") == 1
+    shown = dict(cards(page))
+    assert shown["Alien"].phone.get_visible()
+    assert shown["Alien"].phone.get_tooltip_text() == "Only on this phone"
+    assert not shown["Salt and Iron"].phone.get_visible()
+    # Before the server said which videos it has, the folder's copy of
+    # Harbour Tales would come again: the folders are left out until then.
+    window.offline.videos_matched = False
+    page = search(window, "al")
+    items = [page.store.get_item(i).data for i in range(page.store.get_n_items())]
+    assert items and not any(i.get("LocalOnly") for i in items)
+    window.destroy()
+
+
+def test_search_without_an_answer_from_the_server_shows_all_on_the_phone(
+        app, demo, monkeypatch, tree):
+    from phosh_toolkit.http import NETWORK, HttpError
+    from test_offline_ui import MOVIE
+    use_folder(tree)
+    window, conn = window_for(app, demo, monkeypatch, seed=True)
+    run_until(lambda: window.main is not None and conn.state == REMOTE)
+    run_until(lambda: window.offline.videos_matched, 10)
+    downloaded = window.offline.index.item(MOVIE)["Name"]
+
+    def fails(**_):
+        raise HttpError(NETWORK, "No route to the server")
+    monkeypatch.setattr(conn.jellyfin, "items", fails)
+    page = search(window, downloaded)
+    assert downloaded in dict(cards(page))
+    page = search(window, "alien")
+    assert [t for t, _ in cards(page)] == ["Alien"]
+    window.destroy()
+
+
+def test_offline_search_turns_on_when_a_scan_finds_videos(app, demo, monkeypatch, tree):
+    from ephyra.videos import folders
+    demo.stop()
+    window, conn = window_for(app, demo, monkeypatch)
+    run_until(lambda: conn.state == OFFLINE and window.main is not None)
+    main = window.main
+    assert not main.search.get_sensitive()
+    assert main.search.get_tooltip_text() == "Not available offline"
+    conn.account.video_folders = [str(tree)]
+    conn.account.video_default_on = False
+    folders.rescan(window.offline.videos, conn.account)
+    run_until(lambda: main.search.get_sensitive(), 10)
+    assert main.search.get_tooltip_text() == "Search"
+    window.destroy()
+
+
+def test_offline_search_finds_the_downloads_and_the_videos(app, demo, monkeypatch, tree):
+    from test_offline_ui import MOVIE
+    use_folder(tree)
+    demo.stop()
+    window, conn = window_for(app, demo, monkeypatch, seed=True)
+    run_until(lambda: conn.state == OFFLINE)
+    run_until(lambda: window.offline.videos.has_videos())
+    main = window.main
+    run_until(lambda: main.search.get_sensitive())
+    assert main.search.get_tooltip_text() == "Search"
+    downloaded = window.offline.index.item(MOVIE)["Name"]
+    before = len(demo.requests)
+    page = search(window, downloaded)
+    assert page.entry.get_placeholder_text() == "Search This Phone"
+    shown = dict(cards(page))
+    assert downloaded in shown and not shown[downloaded].phone.get_visible()
+    # Offline nothing is matched: the downloaded series and the folder's
+    # copy, told apart by the mark.
+    page = search(window, "harbour")
+    shown = cards(page)
+    assert [t for t, _ in shown] == ["Harbour Tales", "Harbour Tales"]
+    assert sorted(c.phone.get_visible() for _, c in shown) == [False, True]
+    page.entry.set_text("nothing like it")
+    page._on_changed()
+    assert page.stack.get_visible_child_name() == "empty"
+    assert len(demo.requests) == before
+    window.destroy()

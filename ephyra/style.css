@@ -26,7 +26,8 @@ gridview.ephyra-grid {
   background: none;
 }
 
-/* Played check and unplayed count in the poster's corner. */
+/* Played check, unplayed count and the phone mark of a video only on
+   this phone in the poster's corners. */
 .ephyra-badge {
   margin: 6px;
   min-width: 24px;

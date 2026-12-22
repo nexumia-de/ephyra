@@ -67,9 +67,13 @@ class Artwork(Gtk.Overlay):
         images_.load(ref[0], ref[1], ref[2], width, done)
 
 
+ONLY_ON_PHONE = "Only on this phone"
+
+
 class Card(Gtk.Box):
     """Poster (2:3), square (albums) or landscape (16:9) card with title,
-    subtitle, played badge and resume progress, as on Jellyfin's home."""
+    subtitle, played badge, the mark of a video only on this phone and
+    resume progress, as on Jellyfin's home."""
 
     def __init__(self, images_, shape="poster"):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=6)
@@ -86,10 +90,15 @@ class Card(Gtk.Box):
         self.check = Gtk.Image(icon_name="object-select-symbolic",
                                halign=Gtk.Align.END, valign=Gtk.Align.START)
         self.check.add_css_class("ephyra-badge")
+        # A video only in a video folder, not on the server (issue #73).
+        self.phone = Gtk.Image(icon_name="phone-symbolic", halign=Gtk.Align.START,
+                               valign=Gtk.Align.START, tooltip_text=ONLY_ON_PHONE)
+        self.phone.update_property([Gtk.AccessibleProperty.LABEL], [ONLY_ON_PHONE])
+        self.phone.add_css_class("ephyra-badge")
         self.progress = Gtk.ProgressBar(valign=Gtk.Align.END)
         self.progress.add_css_class("osd")
         self.progress.add_css_class("ephyra-poster-progress")
-        for widget in (self.badge, self.check, self.progress):
+        for widget in (self.badge, self.check, self.phone, self.progress):
             self.art.add_overlay(widget)
         self.append(self.art)
         self.title = Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END,
@@ -124,11 +133,14 @@ class Card(Gtk.Box):
         self.badge.set_label(str(unplayed))
         self.badge.set_visible(item.get("Type") == "Series" and unplayed > 0)
         self.check.set_visible(bool(data.get("Played")) and not self.badge.get_visible())
+        self.phone.set_visible(bool(item.get("LocalOnly")))
         fraction = text.played_fraction(item)
         self.progress.set_fraction(fraction)
         self.progress.set_visible(0 < fraction < 1 and not data.get("Played"))
-        self.update_property([Gtk.AccessibleProperty.LABEL],
-                             [f"{text.title(item)} {self.subtitle.get_label()}".strip()])
+        label = f"{text.title(item)} {self.subtitle.get_label()}".strip()
+        if item.get("LocalOnly"):
+            label = f"{label}, {ONLY_ON_PHONE.lower()}"
+        self.update_property([Gtk.AccessibleProperty.LABEL], [label])
 
 
 def card_box(images_, items, on_activate, shape="poster"):

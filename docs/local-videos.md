@@ -1,10 +1,10 @@
 ---
 type: Concept
 title: Videos from folders on the phone
-description: How Ephyra finds films and series that are files in a video folder (names, .nfo files, posters, subtitles), matches them to the server's items, shows the rest on Home under On This Phone, plays them and keeps their watched state on the phone until the server has them.
+description: How Ephyra finds films and series that are files in a video folder (names, .nfo files, posters, subtitles), matches them to the server's items, shows the rest on Home under On This Phone and in search, plays them and keeps their watched state on the phone until the server has them.
 tags: [local-videos, folders, scanner, nfo, offline, matching]
 resource: ../ephyra/videos/
-generated: { by: claude-code/5.5, at: 2026-12-17T21:00:00Z }
+generated: { by: claude-code/5.5, at: 2026-12-22T18:00:00Z }
 sources:
   - id: issue-73
     resource: https://github.com/nexumia-de/ephyra/issues/73
@@ -106,10 +106,31 @@ server (#74) is handed over the same way once the server lists it.
 when they were watched, among the server's) and Next Up (the next episode
 of a started series), `VideoCatalog.with_home`.
 
-# Not yet
+# Search
 
-- Searching local videos.
-- Scan time on a microSD card is on the [owner checks](owner-checks.md).
+`ephyra/offline/search.py` (pure), `search_page.py`. Online the
+server's results come first and the films, series and episodes only on
+the phone follow them (matched ones are already among the server's).
+Until the server has answered which videos it has
+(`Offline.videos_matched`, set by `match_videos`), the video folders are
+left out online, so a video the server also has is never listed twice
+with the phone mark. When the server's search fails, everything on the
+phone is listed (downloads and videos). Offline the Search button stays
+on when there is something on the phone ("Search This Phone"), and it
+follows the downloads and the scans (`MainPage._update_search`): the
+downloads and the videos are searched without a request; offline
+nothing is matched, so a downloaded series
+and its copy in a folder are both listed. Names are compared like
+matched titles (`matching.key`: letters and digits, case folded, the
+term anywhere in the name); films first, then series, then episodes.
+Cards of videos only on the phone carry a `phone-symbolic` badge in the
+top left corner, "Only on this phone" ([design](design.md) rule 5), in
+search, on Home and in the rows.
+
+# On the phone
+
+Scan time on a microSD card, the Flatpak permission and matching with
+the real library are on the [owner checks](owner-checks.md#local-videos-on-the-phone-issue-73).
 
 # Tests
 
@@ -118,7 +139,11 @@ stream), `tests/test_video_matching.py` (matching, hand-over against the
 demo server, the row without matched videos, Home rows),
 `tests/test_local_videos_ui.py` (Home row, pages, offline start,
 preferences, playing a clip without server requests, a server episode
-playing its file on the phone and reporting to the server). The demo
+playing its file on the phone and reporting to the server, search
+online and offline); `test_search_finds_the_videos_only_on_the_phone_and_offline_the_downloads`
+for the search rules; `test_search_without_an_answer_from_the_server_shows_all_on_the_phone`
+and `test_offline_search_turns_on_when_a_scan_finds_videos` for the
+failed search and the Search button. The demo
 library has TMDb ids for *Northern Lights* and *Harbour Tales*.
 
 [^issue-73]: https://github.com/nexumia-de/ephyra/issues/73
