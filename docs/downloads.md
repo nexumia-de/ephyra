@@ -184,12 +184,13 @@ engine part is the toolkit's `external` download root
 Uploads in the queue are listed above the downloads ([uploads](uploads.md)).
 
 Home, Downloads and the libraries are in the sidebar (Ctrl+D opens
-Downloads). Movies and series with their episodes, each with size or
-progress ("Downloading · 35 %", "Waiting for a network that is allowed",
-"Failed: … · tap to try again"); smart downloads are marked "Smart" and a
-series with Smart Downloads shows "3 of 3 kept". A banner says when the
-queue waits for a sign-in or when smart downloads paused because the
-space limit was reached.
+Downloads). Movies are listed under "Movies", series with their episodes
+under "Shows", both sorted by name; a heading without downloads is left
+out. Each has size or progress ("Downloading · 35 %", "Waiting for a
+network that is allowed", "Failed: … · tap to try again"); smart
+downloads are marked "Smart" and a series with Smart Downloads shows "3
+of 3 kept". A banner says when the queue waits for a sign-in or when
+smart downloads paused because the space limit was reached.
 
 With a download folder (toolkit `v0.13.1`) a finished file is never put
 over another one: if a file with that name turns up while the download
