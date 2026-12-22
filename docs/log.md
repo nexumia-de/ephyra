@@ -1,6 +1,9 @@
 # Directory Update Log
 
 ## 2026-12-22
+* **Update**: [Design](design.md) rule 6 and checklist, issue #48: the detail page's favourite button used `emblem-favorite-symbolic`, which is in neither the GNOME 51 runtime nor the host's Adwaita, and showed the "missing image" box. Favourite is now `non-starred-symbolic`/`starred-symbolic`, Play from Start `media-skip-backward-symbolic`, and the on state of played and favourite is filled with the accent (`.ephyra-toggle:checked`). New `tests/test_icons.py` resolves every `*-symbolic` name in `ephyra/` in the Adwaita theme; CI installs `adwaita-icon-theme` for it.
+* **Update**: [Design](design.md) rule 6, review of #60: the accent fill of `.ephyra-toggle:checked` is set at application priority and so also replaced Adwaita's hover and press shading; `:checked:hover` and `:checked:active` now lay `alpha(currentColor, …)` over the accent, as Adwaita does for `suggested-action`.
+* **Update**: PR 60 review, merged with main: the played and favourite toggles moved to `detail_marks.py` (#52), so the icon pair and `.ephyra-toggle` are applied there and reach series, season and episode pages too; the album's Play from Start (`album_header.py`) also uses `media-skip-backward-symbolic`; `adwaita-icon-theme` is added to the toolkit's `apt-install` packages.
 * **Update**: PR 98, the toolkit pin is `v0.15.0` (`8ce45ad`; manifest, reusable workflows, `apt-install` action, [dependencies](dependencies.md)): the image cache writes atomically and fetches an image again when the cached file does not decode (toolkit #135), download workers share the space limit (#136), `connection_form` is split by job (#137; `ConnectionForm` and `describe_error` import as before). No call changed; the full suite (216 tests) passes and the app starts with the demo library.
 
 ## 2026-12-17

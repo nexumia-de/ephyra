@@ -33,7 +33,7 @@ def play_buttons(window, tracks):
     box.append(row)
     if point is None:
         return box
-    restart = Gtk.Button(icon_name="view-refresh-symbolic",
+    restart = Gtk.Button(icon_name="media-skip-backward-symbolic",
                          valign=Gtk.Align.CENTER, tooltip_text="Play from Start")
     restart.update_property([Gtk.AccessibleProperty.LABEL], ["Play from Start"])
     restart.add_css_class("circular")

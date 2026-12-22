@@ -203,7 +203,7 @@ class DetailPage(Adw.NavigationPage):
         play.connect("clicked", lambda *_: self.window.play(self.item, resume))
         row.append(play)
         if resume:
-            restart = Gtk.Button(icon_name="view-refresh-symbolic",
+            restart = Gtk.Button(icon_name="media-skip-backward-symbolic",
                                  valign=Gtk.Align.CENTER,
                                  tooltip_text="Play from Start")
             restart.update_property([Gtk.AccessibleProperty.LABEL],
