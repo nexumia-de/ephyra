@@ -52,9 +52,9 @@ def build(window, dialog):
                                 for k in quality.PRESETS) + ". A download never "
                     "starts when it would leave less than 500 MB free on the disk.")
     group.add(combo("Quality", [(k, quality.label(k)) for k in quality.keys()],
-                     account.download_quality, set_account("download_quality")))
+                    account.download_quality, set_account("download_quality")))
     group.add(combo("Download On", NETWORKS, account.download_network,
-                     set_account("download_network")))
+                    set_account("download_network")))
     page.add(group)
     page.add(preferences_folder.build(window, dialog))
 
@@ -68,7 +68,7 @@ def build(window, dialog):
     download_actions.follow(offline.downloads, used, show_used)
     storage.add(used)
     storage.add(combo("Space Limit", LIMITS, account.download_limit,
-                       set_account("download_limit")))
+                      set_account("download_limit")))
     remove = Gtk.Button(label="Remove All Downloads", halign=Gtk.Align.CENTER)
     remove.add_css_class("pill")
     remove.add_css_class("destructive-action")
@@ -89,9 +89,9 @@ def build(window, dialog):
     count.connect("notify::value", lambda r, _p: set_account("smart_count")(int(r.get_value())))
     smart_group.add(count)
     smart_group.add(combo("Delete Watched Episodes",
-                           list(smart.LABELS.items()), account.smart_delete,
-                           set_account("smart_delete")))
+                          list(smart.LABELS.items()), account.smart_delete,
+                          set_account("smart_delete")))
     smart_group.add(combo("Series", SCOPES, account.smart_scope,
-                           set_account("smart_scope")))
+                          set_account("smart_scope")))
     page.add(smart_group)
     return page

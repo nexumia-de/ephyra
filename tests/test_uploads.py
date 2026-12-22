@@ -70,6 +70,13 @@ def test_a_film_is_named_as_jellyfin_expects_with_its_nfo_and_subtitles(tree):  
         "video": "Alien (1979)/Alien (1979).mkv"}
 
 
+def test_a_subtitle_without_a_language_keeps_the_name_of_the_video(tree):  # noqa: F811
+    (tree / "Movies/Alien.1979.1080p.BluRay.x264.srt").write_bytes(b"1")
+    assert targets(entries(tree)["Alien", None], "m") == {
+        "sub0": "m/Alien (1979)/Alien (1979).srt",
+        "video": "m/Alien (1979)/Alien (1979).mkv"}
+
+
 def test_an_episode_goes_into_its_season_and_the_folder_the_server_has(tree):  # noqa: F811
     tide = entries(tree)["The Tide", 2]
     stem = "Season 01/Harbour Tales S01E02 The Tide"
@@ -189,7 +196,7 @@ def test_a_missing_library_folder_uploads_nothing(offline, webdav):
         "id": "m", "name": "Movies", "folder": "filme"}
     error = add(offline, [film(offline, "Heat")])
     assert isinstance(error, uploads.FolderMissing) and "“filme”" in str(error)
-    assert not offline.uploads.listed() and not (webdav.root / "filme").exists()
+    assert not offline.uploads.jobs() and not (webdav.root / "filme").exists()
     assert offline.uploads.state(film(offline, "Heat")) == (uploads.NONE, 0)
 
 
@@ -252,9 +259,9 @@ def test_only_allowed_networks_and_cancel(offline, webdav, monkeypatch):
     assert not offline.uploads.uploader.allowed
     assert add(offline, [heat]) is None
     assert offline.uploads.state(heat)[0] == uploads.WAITING
-    assert offline.uploads.listed() == [heat]
+    assert list(offline.uploads.jobs()) == [heat]
     offline.uploads.cancel([heat])
-    assert offline.uploads.state(heat)[0] == uploads.NONE and not offline.uploads.listed()
+    assert offline.uploads.state(heat)[0] == uploads.NONE and not offline.uploads.jobs()
     offline.conn.account.upload_network = "any"
     offline.uploads.update_allowed()
     assert offline.uploads.uploader.allowed
@@ -262,6 +269,67 @@ def test_only_allowed_networks_and_cancel(offline, webdav, monkeypatch):
     offline.conn.account.upload_url = ""
     offline.uploads.configure()
     assert not offline.uploads.uploader.allowed
+
+
+def test_looking_for_the_route_again_does_not_restart_an_upload(offline, webdav):
+    """A film would start from the first byte with every change of the
+    network and every request to the server that timed out."""
+    heat = film(offline, "Heat")
+    offline.videos.path(heat).write_bytes(b"x" * 300_000)
+    webdav.rate = 200_000
+    assert add(offline, [heat]) is None
+
+    def sent():
+        return [p for method, p, _h in webdav.requests if method == "PUT" and ".mkv" in p]
+    run_until(sent)     # the server reads it for more than a second
+    answers = []
+    offline.conn.resolve(answers.append)
+    assert offline.conn.state == "connecting" and offline.uploads.uploader.allowed
+    run_until(lambda: answers)
+    run_until(lambda: offline.uploads.state(heat)[0] == uploads.UPLOADED)
+    assert len(sent()) == 1
+    # Without a route in the end, nothing is sent.
+    offline.conn._set_state("offline")
+    assert not offline.uploads.uploader.allowed
+
+
+def test_cancel_counts_while_the_server_is_still_asked(offline, webdav):
+    heat = film(offline, "Heat")
+    offline.uploads.uploader.set_allowed(False)
+    answers = []
+    offline.uploads.add([heat], answers.append)
+    assert offline.uploads.state(heat)[0] == uploads.WAITING
+    offline.uploads.cancel([heat])
+    assert offline.uploads.state(heat)[0] == uploads.NONE
+    run_until(lambda: answers)
+    assert answers == [None] and not offline.uploads.jobs()
+    assert add(offline, [heat]) is None and list(offline.uploads.jobs()) == [heat]
+
+
+def test_the_state_of_a_long_series_reads_the_queue_once(offline, monkeypatch):
+    """Every read copies the whole queue, and a page asks four times a
+    second."""
+    reads, jobs = [], offline.uploads.uploader.jobs
+    monkeypatch.setattr(offline.uploads.uploader, "jobs", lambda: reads.append(1) or jobs())
+    offline.uploads.summary([f"local-{n}" for n in range(100)])
+    assert len(reads) == 1
+
+
+def test_another_server_does_not_get_the_upload_folder_of_the_last(offline, webdav):
+    conn = offline.conn
+    login = upload_channel.Credentials(keyring.KEYRING)
+    login.set("me", "secret")
+    answer = {"AccessToken": conn.jellyfin.token,
+              "User": {"Id": conn.account.user_id, "Name": "robin"}}
+    same = {"Id": conn.account.server_id}
+    conn.sign_out(tell_server=False)
+    conn.signed_in_as(answer, same)
+    assert conn.account.upload_url == webdav.url and login.get() == ("me", "secret")
+    assert conn.account.upload_libraries == LIBRARIES
+    conn.sign_out(tell_server=False)
+    conn.signed_in_as(answer, {"Id": "another"})
+    assert conn.account.upload_url == "" and conn.account.upload_libraries == {}
+    assert login.get() == ("", "")
 
 
 def test_no_administrator_and_what_a_restart_remembers(offline, demo):

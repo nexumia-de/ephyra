@@ -1,6 +1,6 @@
 """Preferences → Library: the video folders whose films and series are
-shown in the app next to the server's (docs/local-videos.md), and where uploads of them
-go (docs/uploads.md)."""
+shown in the app next to the server's (docs/local-videos.md), and where
+uploads of them go (docs/uploads.md)."""
 from gi.repository import Adw
 from phosh_toolkit.folder_group import FolderGroup
 

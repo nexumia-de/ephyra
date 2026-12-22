@@ -4,7 +4,7 @@ itself is phosh_toolkit.router.Router."""
 import logging
 
 from gi.repository import GObject
-from phosh_toolkit import tasks, tls
+from phosh_toolkit import tasks, tls, upload_channel
 from phosh_toolkit.proxy_login import CookieJar
 from phosh_toolkit.http import NETWORK, HttpError
 from phosh_toolkit.router import CONNECTING, OFFLINE, Router  # noqa: F401
@@ -58,6 +58,11 @@ class Connection(Router):
 
     def signed_in_as(self, result, info):
         """Store the answer of AuthenticateByName."""
+        if self.account.server_id not in ("", info["Id"]):
+            # The upload folder belongs to the server before: videos meant
+            # for this one, and its login, must not go there.
+            self.account.upload_url, self.account.upload_libraries = "", {}
+            upload_channel.Credentials(keyring.KEYRING).set("", "")
         self.account.server_id = info["Id"]
         self.account.server_name = info.get("ServerName", "")
         self.account.user_id = result["User"]["Id"]

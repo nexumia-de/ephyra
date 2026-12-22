@@ -27,7 +27,8 @@ class UploadsGroup(Adw.PreferencesGroup):
         return not self._rows
 
     def update(self):
-        ids = self.uploads.listed()
+        jobs = self.uploads.jobs()
+        ids = list(jobs)
         if ids != list(self._rows):
             was = self.empty
             for row in self._rows.values():
@@ -40,7 +41,7 @@ class UploadsGroup(Adw.PreferencesGroup):
                 self.changed()
         for entry_id, row in self._rows.items():
             row.set_subtitle(GLib.markup_escape_text(
-                upload_actions.status(self.window, entry_id)))
+                upload_actions.status(self.window, entry_id, jobs)))
         problem = self.uploads.blocked()
         self.banner.set_title(GLib.markup_escape_text(f"Uploads are waiting: {problem}"))
         self.banner.set_button_label("Continue" if self.uploads.configured else "")

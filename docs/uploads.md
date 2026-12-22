@@ -55,7 +55,9 @@ library's name. Saved as `upload_libraries` in the account file.
 
 The folder must be there: a `PROPFIND` checks it when it is chosen and
 before each upload. The engine makes missing folders, and a mistyped name
-would become a folder no library reads. These requests do not go through
+would become a folder no library reads. Signing in to another server
+forgets the address, the login and the libraries: they belong to the
+server before. These requests do not go through
 `Connection.call`, where a 401 signs the user out of Jellyfin.
 
 # What is sent
@@ -107,7 +109,12 @@ video can be sent again (a file that is there is skipped).
 # Limits
 
 - Uploads run while the app runs, and start again from the first byte
-  after a break[^toolkit-uploads].
+  after a break[^toolkit-uploads]. So a running one goes on while the
+  route to the server is looked for again, which happens with every
+  change of the network and every request that timed out; it stops when
+  the network is no longer allowed or no route is found.
+- A series the server has in another library than the chosen one gets a
+  second folder of the same name in the chosen library.
 - If the app is closed between the last file and the request for the
   scan, the server finds the file by its own monitoring or scan.
 

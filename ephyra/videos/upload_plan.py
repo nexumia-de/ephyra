@@ -51,8 +51,8 @@ def files(entry, folder, series_folder=""):
         found.append(File(NFO, entry["nfo"], beside + stem + ".nfo"))
     own, suffix = os.path.splitext(os.path.basename(entry["path"]))
     for n, subtitle in enumerate(entry.get("subtitles") or ()):
-        # ".eng.forced" of "<video>.eng.forced.srt"
-        tail = os.path.splitext(os.path.basename(subtitle["path"])[len(own):])[0]
+        # ".eng.forced" of "<video>.eng.forced.srt", "" of "<video>.srt"
+        tail = os.path.basename(subtitle["path"])[len(own):-len(".srt")]
         found.append(File(f"{SUBTITLE}{n}", subtitle["path"],
                           beside + safe_name(stem + tail, "srt")))
     found.append(File(VIDEO, entry["path"], beside + safe_name(stem, suffix.lower())))

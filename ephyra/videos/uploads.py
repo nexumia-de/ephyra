@@ -19,6 +19,7 @@ from phosh_toolkit import (
 )
 from phosh_toolkit.download_queue import DONE, FAILED, QUEUED, RUNNING
 from phosh_toolkit.http import AUTH
+from phosh_toolkit.router import CONNECTING
 from phosh_toolkit.uploads import Uploader, UploadJob
 from phosh_toolkit.webdav import EXISTS
 
@@ -82,6 +83,7 @@ class Uploads(GObject.Object):
         self.uploaded = self._load()    # {entry id: {"path", "at"}}
         self._fresh = []                # names since the last "finished"
         self._preparing = set()         # entry ids being looked up
+        self._route = None              # the last route to the server
         self._handlers = []
         self.uploader = Uploader(self.root, self._folder(), self._from_worker)
 
@@ -123,10 +125,15 @@ class Uploads(GObject.Object):
 
     def update_allowed(self):
         account, watcher = self.conn.account, self.conn.watcher
-        kind = self.conn.state if self.conn.state in (route.LOCAL, route.REMOTE) else None
+        # While the route is looked for again (any change of the network, a
+        # request that timed out) the last one counts: stopping a running
+        # upload would send it again from the first byte.
+        if self.conn.state != CONNECTING:
+            self._route = self.conn.state if self.conn.state in (
+                route.LOCAL, route.REMOTE) else None
         self.uploader.set_allowed(self.configured and download_network.allowed(
             account.upload_network, True if watcher is None else watcher.available,
-            download_network.metered(), kind))
+            download_network.metered(), self._route))
         self.emit("changed")
 
     # --- the library an upload goes to --------------------------------------
@@ -162,8 +169,9 @@ class Uploads(GObject.Object):
     def add(self, ids, done):
         """Queue the videos the server does not have; done(error). Their
         library must be chosen (library())."""
+        jobs = self.jobs()
         entries = [self.videos.entries[i] for i in ids
-                   if self.state(i)[0] == NONE and i in self.videos.entries]
+                   if self.state(i, jobs)[0] == NONE and i in self.videos.entries]
         if not entries:
             done(None)
             return
@@ -185,9 +193,12 @@ class Uploads(GObject.Object):
                     for entry in entries]
 
         def prepared(plans, error):
-            self._preparing -= {e["id"] for e in entries}
+            # Without those cancelled meanwhile.
+            wanted = self._preparing & {e["id"] for e in entries}
+            self._preparing -= wanted
             for entry, files in plans or ():
-                self._queue(entry, files, folders[entry["kind"]])
+                if entry["id"] in wanted:
+                    self._queue(entry, files, folders[entry["kind"]])
             self.emit("changed")
             done(error)
         tasks.run(prepare, prepared)
@@ -203,19 +214,28 @@ class Uploads(GObject.Object):
                 self._save()
             self.uploader.add(UploadJob(f"{entry['id']}|{file.role}", file.source, file.target))
 
-    def _jobs(self, entry_id):
-        return [j for j in self.uploader.jobs() if _entry_id(j.id) == entry_id]
+    def jobs(self):
+        """{entry id: [its jobs]} in the queue's order. A caller that asks
+        for the state of many videos gets it once: each call copies the
+        whole queue."""
+        found = {}
+        for job in self.uploader.jobs():
+            found.setdefault(_entry_id(job.id), []).append(job)
+        return found
 
     def cancel(self, ids):
+        self._preparing -= set(ids)
+        jobs = self.jobs()
         for entry_id in ids:
-            for job in self._jobs(entry_id):
+            for job in jobs.get(entry_id, ()):
                 self.uploader.cancel(job.id)
         self._ended()
         self.emit("changed")
 
     def retry(self, ids):
+        jobs = self.jobs()
         for entry_id in ids:
-            for job in self._jobs(entry_id):
+            for job in jobs.get(entry_id, ()):
                 if job.state == FAILED:
                     self.uploader.resume(job.id)
 
@@ -257,17 +277,13 @@ class Uploads(GObject.Object):
             return "Video"
         return entry.get("title") or f"Episode {entry.get('number', '')}".strip()
 
-    def listed(self):
-        """The entry ids with something in the queue, in its order."""
-        return list(dict.fromkeys(_entry_id(j.id) for j in self.uploader.jobs()))
-
-    def state(self, entry_id):
-        """(state, fraction 0…1 of the video file)."""
+    def state(self, entry_id, jobs=None):
+        """(state, fraction 0…1 of the video file); `jobs`: jobs()."""
         if self.videos.matched(entry_id):
             return ON_SERVER, 1
         if entry_id in self._preparing:
             return WAITING, 0
-        jobs = self._jobs(entry_id)
+        jobs = (self.jobs() if jobs is None else jobs).get(entry_id, ())
         if any(j.state == FAILED for j in jobs):
             return STOPPED, 0
         video = next((j for j in jobs if _is_video(j.id)), None)
@@ -283,7 +299,8 @@ class Uploads(GObject.Object):
     def summary(self, ids):
         """(state, fraction) of several videos together: a season or
         series counts by its videos."""
-        states = [s for s in (self.state(i) for i in ids) if s[0] != ON_SERVER]
+        jobs = self.jobs()
+        states = [s for s in (self.state(i, jobs) for i in ids) if s[0] != ON_SERVER]
         if not states:
             return ON_SERVER, 1
         kinds = [s[0] for s in states]
@@ -293,9 +310,10 @@ class Uploads(GObject.Object):
                 return state, done
         return UPLOADED, 1
 
-    def problem(self, entry_id):
-        """Why the upload of a video stopped."""
-        return next((j.message for j in self._jobs(entry_id) if j.state == FAILED), "")
+    def problem(self, entry_id, jobs=None):
+        """Why the upload of a video stopped; `jobs`: jobs()."""
+        jobs = self.jobs() if jobs is None else jobs
+        return next((j.message for j in jobs.get(entry_id, ()) if j.state == FAILED), "")
 
     def blocked(self):
         """What keeps the whole queue waiting until the user acts, or ""."""

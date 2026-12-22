@@ -2,6 +2,7 @@
 film that is only on the phone, choosing the library, the Downloads page
 and the preferences. Needs a display."""
 import os
+import time
 
 import pytest
 
@@ -49,6 +50,15 @@ def page_of(window, name):
     return item, page
 
 
+def library_dialog(window):
+    """The open LibraryDialog, half a second after it came: libadwaita
+    ignores close() until the opening has begun on screen."""
+    run_until(lambda: isinstance(window.get_visible_dialog(), LibraryDialog))
+    ready = time.monotonic() + 0.5
+    run_until(lambda: time.monotonic() > ready)
+    return window.get_visible_dialog()
+
+
 def press(page, label):
     run_until(lambda: by_label(page, label) is not None)
     button = by_label(page, label).get_parent()
@@ -81,6 +91,19 @@ def test_the_first_upload_asks_for_the_library(window, webdav, demo):
     window.offline.videos.set_matches({heat["Id"]: "a", alien["Id"]: "b"})
     assert by_label(page, "On Your Server") is not None
     assert "On this phone and your server" in labels(page)
+
+
+def test_a_dialog_closed_during_the_check_uploads_nothing(window, monkeypatch):
+    heat, page = page_of(window, "Heat")
+    press(page, "Upload to Server")
+    dialog, waiting = library_dialog(window), []
+    uploads_ = window.offline.uploads
+    monkeypatch.setattr(uploads_, "set_library", lambda *args: waiting.append(args[3]))
+    dialog.button.emit("clicked")
+    dialog.close()
+    run_until(lambda: window.get_visible_dialog() is None)
+    waiting[0](None)    # the slow server's answer: the folder is there
+    assert uploads_.state(heat["Id"])[0] == uploads.NONE
 
 
 def test_the_queue_is_on_the_downloads_page(window, webdav):
@@ -134,6 +157,15 @@ def test_the_upload_folder_is_saved_with_the_connection(window, webdav):
     assert settings.Store().load().upload_url == webdav.url + "/movies"
     assert upload_channel.Credentials(keyring.KEYRING).get() == ("me", "secret")
     assert window.offline.uploads.uploader.send.url == webdav.url + "/movies/"
+    # The library's dialog above the preferences saves too.
+    row = next(w for w in walk(dialog) if isinstance(w, Adw.ActionRow)
+               and w.get_title() == "Film Library")
+    row.emit("activated")
+    library = library_dialog(window)
+    library.folder.set_text("")
+    library.button.emit("clicked")
+    run_until(lambda: window.get_visible_dialog() is dialog)
+    assert window.offline.uploads.library("movies")["folder"] == ""
     # The libraries on the Library page, and the network.
     text = labels(dialog)
     assert "Film Library" in text and "Series Library" in text and "Not chosen" in text

@@ -48,17 +48,18 @@ def _ask_address(window):
     dialog.present(window)
 
 
-def status(window, entry_id):
-    """The line under an upload: progress or what is wrong."""
+def status(window, entry_id, jobs=None):
+    """The line under an upload: progress or what is wrong; `jobs`:
+    Uploads.jobs()."""
     uploads_ = window.offline.uploads
-    state, fraction = uploads_.state(entry_id)
+    state, fraction = uploads_.state(entry_id, jobs)
     if state == uploads.UPLOADING:
         size = (uploads_.videos.entries.get(entry_id) or {}).get("size")
         parts = ["Uploading", f"{int(fraction * 100)} %" if fraction else "",
                  text.size(size) if size else ""]
         return " · ".join(p for p in parts if p)
     if state == uploads.STOPPED:
-        problem = uploads_.problem(entry_id)
+        problem = uploads_.problem(entry_id, jobs)
         return f"Failed{': ' + problem if problem else ''} · tap to try again"
     if not uploads_.uploader.allowed:
         return "Waiting for a network that is allowed"

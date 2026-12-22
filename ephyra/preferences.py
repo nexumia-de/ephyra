@@ -140,6 +140,8 @@ class PreferencesDialog(Adw.PreferencesDialog):
                     "That is a different server. Sign out first to use it.",
                     self.form.remote)
                 return
+            if not self.upload_folder.valid():
+                return      # edited while the server was asked
             self.form.apply(conn.account)
             self.upload_folder.apply()
             conn.save()

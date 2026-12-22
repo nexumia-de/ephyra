@@ -51,7 +51,8 @@ class AfterUpload:
 
     def _on_timer(self):
         self._timer = 0
-        if any(self.uploads.state(i)[0] == UPLOADED for i in self.uploads.uploaded):
+        jobs = self.uploads.jobs()
+        if any(self.uploads.state(i, jobs)[0] == UPLOADED for i in self.uploads.uploaded):
             self.match()
             self._later()
         return GLib.SOURCE_REMOVE
