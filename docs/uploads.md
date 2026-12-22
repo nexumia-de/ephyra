@@ -78,7 +78,8 @@ server before. These requests do not go through
   read are sent. Posters are not: the server finds its own.
 - The video is queued last, so a scan that sees it sees its `.nfo`.
 - An `.nfo` or subtitle the server has in another version stays the
-  server's, silently. A video of that name with another length stops the
+  server's, silently: its job counts neither as stopped nor as waiting
+  until it is dropped from the queue, also after a restart. A video of that name with another length stops the
   upload: "… is on the server already".
 
 Queue and `uploaded.json` ({entry id: path, time}) are in
