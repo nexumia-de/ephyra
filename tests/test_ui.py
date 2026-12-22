@@ -70,12 +70,9 @@ def test_setup_sign_in_browse_and_play(app, mtls_demo, pki, trust, monkeypatch,
     page.form.remote.set_text(mtls_demo.url)
     page.form.local.set_text("http://127.0.0.1:9")
     page.form._add("Home")
-    toasts = []
-    monkeypatch.setattr(window, "toast", toasts.append)
-    page.form.toast = window.toast
     page.button.emit("clicked")
     run_until(lambda: page.button.get_sensitive())
-    assert "client certificate" in toasts[-1]
+    assert "client certificate" in page.form.server_message.text
     assert page.form.cert_row.has_css_class("error")
 
     page.form.certificate_data = (pki / "client.p12").read_bytes()
@@ -85,7 +82,14 @@ def test_setup_sign_in_browse_and_play(app, mtls_demo, pki, trust, monkeypatch,
 
     sign_in = visible(window)
     sign_in.user.set_text("robin")
+    # A wrong password is explained under the group, not in a toast, and
+    # goes when the person types.
+    sign_in.password.set_text("wrong")
+    sign_in.button.emit("clicked")
+    run_until(lambda: sign_in.message.text)
+    assert sign_in.password.has_css_class("error")
     sign_in.password.set_text(PASSWORD)
+    assert not sign_in.message.text
     sign_in.button.emit("clicked")
     run_until(lambda: isinstance(visible(window), MainPage))
 
@@ -325,11 +329,22 @@ def test_library_sort_and_filters_are_kept_per_library(app, demo, monkeypatch):
     run_until(lambda: names(movies)[:1] == ["The Lighthouse Keeper"]
               and movies.store.get_n_items() == 8)
 
-    # No favourites in the demo library: an explanation, not "empty".
+    # No favourites in the demo library: an explanation, not "empty", and
+    # a button that clears the filters; the sort button shows the filter.
+    assert not main.sort_button.has_css_class("accent")
     actions.activate_action("IsFavorite", None)
     run_until(lambda: movies.get_visible_child_name() == "empty")
-    assert movies.get_child_by_name("empty").get_title() == "No Matching Items"
-    actions.activate_action("IsFavorite", None)
+    empty = movies.get_child_by_name("empty")
+    assert empty.get_title() == "No Matching Items"
+    assert main.sort_button.has_css_class("accent")
+    assert main.sort_button.get_tooltip_text() == "Sort and Filter (Filtered)"
+    show_all = empty.get_child()
+    assert show_all.get_label() == "Show All Items"
+    show_all.activate()
+    run_until(lambda: movies.get_visible_child_name() == "content"
+              and movies.store.get_n_items() == 8)
+    assert not actions.get_action_state("IsFavorite").get_boolean()
+    assert not main.sort_button.has_css_class("accent")
     actions.activate_action("IsUnplayed", None)
     run_until(lambda: movies.get_visible_child_name() == "content"
               and movies.store.get_n_items() == 7)
@@ -386,6 +401,29 @@ def test_proxy_login_opens_the_login_page(app, demo, monkeypatch):
     account = settings.Store().load()
     dialog.form.apply(account)
     assert account.certificate_hosts == ["login.example.org", "auth.example.org"]
+    window.destroy()
+
+
+def test_connection_tab_opens_without_a_focused_text_field(app, demo,
+                                                           monkeypatch):
+    """On the phone the dialog opens with the focus on a row of General.
+    The view stack then moves it into the next page; on Connection it
+    must not land in Server Address, which would open the on-screen
+    keyboard over the page (#51)."""
+    from ephyra.preferences import PreferencesDialog
+    window, _ = _episode_window(app, demo, monkeypatch)
+    dialog = PreferencesDialog(window)
+    dialog.present(window)
+    general_page = dialog.style_row.get_ancestor(Adw.PreferencesPage)
+    run_until(lambda: dialog.get_focus() is not None
+              and dialog.get_focus().is_ancestor(general_page))
+    connection_page = dialog.save.get_ancestor(Adw.PreferencesPage)
+    dialog.set_visible_page(connection_page)
+    run_until(lambda: connection_page.get_mapped())
+    assert not isinstance(dialog.get_focus(), Gtk.Editable)
+    assert not dialog.form.remote.has_focus()
+    assert not dialog.form.remote.get_selection_bounds()
+    dialog.close()
     window.destroy()
 
 
@@ -498,6 +536,17 @@ def test_player_never_leaves_a_transcode_running(app, demo, monkeypatch):
         window.play(movie, 0)
         player = visible(window)
         run_until(lambda: player.stack.get_visible_child_name() == "error", 20)
+        # The technical line waits behind a closed Details button (#53),
+        # which stays centred when the line opens.
+        details = player.stack.get_child_by_name("error").get_child() \
+            .get_last_child()
+        toggle, revealer = details.get_first_child(), details.get_last_child()
+        assert isinstance(toggle, Gtk.ToggleButton)
+        assert toggle.get_halign() == Gtk.Align.CENTER
+        assert not revealer.get_reveal_child()
+        assert "direct play" in revealer.get_child().get_label()
+        toggle.set_active(True)
+        assert revealer.get_reveal_child()
         run_until(lambda: len(stopped()) == 1)
         direct = stopped()[0]
         assert direct[1] is True and player.stream is None
@@ -682,3 +731,14 @@ def test_report_a_problem_action_and_about_issue_url(app):
     url = main.about_dialog().get_issue_url()
     assert url.startswith("https://github.com/nexumia-de/ephyra/issues/new")
     assert "template=bug.yml" in url and f"version={VERSION}" in url
+
+
+def test_landscape_cards_grow_wider_than_posters():
+    """#91: 16:9 cards keep the poster's minimum (two per row at 360 px)
+    but ask for more width, so a wide section gives them more."""
+    from ephyra import widgets
+    landscape = widgets.Card(None, "landscape").measure(
+        Gtk.Orientation.HORIZONTAL, -1)
+    poster = widgets.Card(None).measure(Gtk.Orientation.HORIZONTAL, -1)
+    assert landscape[0] == poster[0] == widgets.POSTER_WIDTH
+    assert landscape[1] >= 1.3 * poster[1]

@@ -125,6 +125,14 @@ class Jellyfin:
                         fields=FIELDS, imageTypeLimit=1,
                         enableImageTypes="Primary,Backdrop,Thumb")
 
+    def provider_items(self, types):
+        """Every item of `types` (Movie, Series) with its TMDb and IMDb
+        ids, year and user data, without images: what the video folders
+        are matched against (docs/local-videos.md)."""
+        return self.get("/Items", userId=self.user_id, recursive=True,
+                        includeItemTypes=types, fields="ProviderIds,ProductionYear",
+                        enableImages=False, enableUserData=True)["Items"]
+
     def item(self, item_id):
         return self.get(f"/Items/{quote(item_id)}", userId=self.user_id)
 
@@ -201,13 +209,15 @@ class Jellyfin:
             return self.post(path, userId=self.user_id)
         return self.delete(path, userId=self.user_id)
 
-    def open_download(self, path, headers=None):
+    def open_download(self, path, headers=None, cancellable=None):
         """(status, headers, input stream) of a GET of `path`, before the
         body is read: the download engine's request, with the token as
-        header like every call (phosh_toolkit.downloads)."""
+        header like every call (phosh_toolkit.downloads). Cancelling
+        `cancellable` ends a request that still waits for its headers."""
         return self.http.open("GET", self.url(path),
                               {**(headers or {}),
-                               "Authorization": self.authorization()})
+                               "Authorization": self.authorization()},
+                              cancellable=cancellable)
 
     def image(self, item_id, kind="Primary", tag=None, width=None):
         """JPEG bytes of an item image, scaled by the server."""

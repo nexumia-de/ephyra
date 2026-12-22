@@ -34,6 +34,19 @@ def test_movie_facts():
     assert text.facts(movie) == "2021 · 1 h 52 min · 12 · ★ 7.1"
 
 
+def test_album_facts_start_with_the_artist():
+    album = {"Type": "MusicAlbum", "AlbumArtist": "The Low Tides",
+             "ProductionYear": 2020}
+    assert text.facts(album) == "The Low Tides · 2020"
+
+
+def test_season_facts_start_with_the_season():
+    season = {"Type": "Season", "Name": "Season 1", "SeriesName": "Harbour Tales",
+              "ChildCount": 6}
+    assert text.facts(season) == "Season 1 · 6 episodes"
+    assert text.facts({**season, "ChildCount": 1}) == "Season 1 · 1 episode"
+
+
 def test_resume_and_ends_at():
     item = {"RunTimeTicks": 3600 * 10_000_000,
             "UserData": {"PlaybackPositionTicks": 1200 * 10_000_000}}

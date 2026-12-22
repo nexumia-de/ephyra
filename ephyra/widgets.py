@@ -1,6 +1,6 @@
 """Shared widgets: poster cards and card grids; spinner, loading and error
 pages come from phosh_toolkit."""
-from gi.repository import GObject, Gtk, Pango
+from gi.repository import Adw, GObject, Gtk, Pango
 from phosh_toolkit.widgets import (Ratio, error_page, loading_page,  # noqa: F401
                                    spinner)
 
@@ -8,6 +8,11 @@ from ephyra import images, text
 
 POSTER_WIDTH = 150      # two columns at 360 px
 LANDSCAPE_WIDTH = 150   # two per row at 360 px: 2 × (150 + 6 padding) + 12 + 24
+# A FlowBox fills its lines by natural width: with room, 16:9 cards are
+# wider than posters, as in Jellyfin's clients (#91): three above four
+# posters at 1000 px (1.4 times a poster's width), four above five in
+# Home's clamp on wider windows (1.3 times); still two per row at 360 px.
+LANDSCAPE_NATURAL_WIDTH = 210
 
 
 class Item(GObject.Object):
@@ -38,7 +43,7 @@ class Artwork(Gtk.Overlay):
         super().__init__()
         self.picture = Gtk.Picture(content_fit=Gtk.ContentFit.COVER,
                                    can_shrink=True)
-        self.placeholder = Gtk.Image(pixel_size=48, opacity=0.4)
+        self.placeholder = Gtk.Image(pixel_size=48, css_classes=["dimmed"])
         box = Gtk.Overlay(overflow=Gtk.Overflow.HIDDEN)
         box.add_css_class(css)
         box.set_child(self.picture)
@@ -73,7 +78,8 @@ class Card(Gtk.Box):
         width = LANDSCAPE_WIDTH if shape == "landscape" else POSTER_WIDTH
         self.set_size_request(width, -1)
         ratio = 16 / 9 if shape == "landscape" else 2 / 3
-        self.art = Artwork(ratio, natural_width=width)
+        natural = LANDSCAPE_NATURAL_WIDTH if shape == "landscape" else width
+        self.art = Artwork(ratio, natural_width=natural)
         self.badge = Gtk.Label(halign=Gtk.Align.END, valign=Gtk.Align.START)
         self.badge.add_css_class("ephyra-badge")
         self.badge.add_css_class("caption-heading")
@@ -93,7 +99,6 @@ class Card(Gtk.Box):
                                   max_width_chars=1)
         self.subtitle.add_css_class("caption")
         self.subtitle.add_css_class("dimmed")
-        self.subtitle.add_css_class("dim-label")   # libadwaita < 1.7
         self.append(self.title)
         self.append(self.subtitle)
 
@@ -104,7 +109,7 @@ class Card(Gtk.Box):
                                  else 1 if square else 2 / 3)
         if self.shape == "landscape":
             ref = images.landscape(item)
-            width = LANDSCAPE_WIDTH
+            width = LANDSCAPE_NATURAL_WIDTH
         else:
             ref = images.primary(item)
             width = POSTER_WIDTH
@@ -154,6 +159,7 @@ class CardGrid(Gtk.GridView):
         super().__init__(model=Gtk.NoSelection(model=store), factory=factory,
                          min_columns=2, max_columns=12,
                          single_click_activate=True)
+        self.add_css_class("ephyra-grid")
         self.connect("activate", lambda grid, pos: on_activate(
             store.get_item(pos).data))
 
@@ -173,4 +179,36 @@ def section(title, child, action=None):
         header.append(button)
     box.append(header)
     box.append(child)
+    return box
+
+
+def details_toggle(details):
+    """A "Details" button that shows a selectable caption line, for
+    technical details under an error page (they can be copied into an
+    issue). The button stays centred when the line opens, unlike a
+    GtkExpander, whose title moves to the start once its child is wider.
+    The button is 44 px high for a finger."""
+    label = Gtk.Label(label=details, wrap=True, selectable=True,
+                      justify=Gtk.Justification.CENTER)
+    label.add_css_class("caption")
+    label.add_css_class("dimmed")
+    revealer = Gtk.Revealer(child=label,
+                            transition_type=Gtk.RevealerTransitionType.SLIDE_DOWN)
+    content = Adw.ButtonContent(label="Details", icon_name="pan-end-symbolic")
+    button = Gtk.ToggleButton(child=content, halign=Gtk.Align.CENTER,
+                              height_request=44)
+    button.add_css_class("flat")
+    # EXPANDED may also be "undefined", so GTK reads it as an int: a
+    # Python bool would be read as 0 (with a warning) and stay "collapsed".
+    button.update_state([Gtk.AccessibleState.EXPANDED], [0])
+
+    def toggled(button):
+        shown = button.get_active()
+        revealer.set_reveal_child(shown)
+        content.set_icon_name("pan-down-symbolic" if shown else "pan-end-symbolic")
+        button.update_state([Gtk.AccessibleState.EXPANDED], [int(shown)])
+    button.connect("toggled", toggled)
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+    box.append(button)
+    box.append(revealer)
     return box

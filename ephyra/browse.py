@@ -6,12 +6,13 @@ from gi.repository import Adw, Gio, Gtk, Pango
 
 from phosh_toolkit import route
 
-from ephyra import NAME, widgets
+from ephyra import NAME, download_actions, widgets
 from ephyra.connection import CONNECTING, OFFLINE
 from ephyra.downloads_page import DownloadsPage
-from ephyra.library import LibraryView, SortActions, sort_menu
+from ephyra.library import LibraryView, SortActions, filtered, sort_menu
 
 NOT_OFFLINE = "Not available offline"
+SORT_AND_FILTER = "Sort and Filter"
 
 log = logging.getLogger("ephyra.browse")
 
@@ -45,9 +46,11 @@ class MainPage(Adw.NavigationPage):
         menu.append("_Preferences", "app.preferences")
         menu.append("_Report a Problem…", "app.report-problem")
         menu.append(f"_About {NAME}", "app.about")
-        header.pack_end(Gtk.MenuButton(icon_name="open-menu-symbolic",
-                                       menu_model=menu, primary=True,
-                                       tooltip_text="Main Menu"))
+        menu_button = Gtk.MenuButton(icon_name="open-menu-symbolic",
+                                     menu_model=menu, primary=True,
+                                     tooltip_text="Main Menu")
+        menu_button.update_property([Gtk.AccessibleProperty.LABEL], ["Main Menu"])
+        header.pack_end(menu_button)
         sidebar_view = Adw.ToolbarView()
         sidebar_view.add_top_bar(header)
         sidebar_view.set_content(Gtk.ScrolledWindow(
@@ -69,9 +72,9 @@ class MainPage(Adw.NavigationPage):
         self.insert_action_group("library", self.sort_actions)
         self.sort_button = Gtk.MenuButton(
             icon_name="view-sort-descending-symbolic", menu_model=sort_menu(),
-            tooltip_text="Sort and Filter", visible=False)
+            tooltip_text=SORT_AND_FILTER, visible=False)
         self.sort_button.update_property([Gtk.AccessibleProperty.LABEL],
-                                         ["Sort and Filter"])
+                                         [SORT_AND_FILTER])
         self.content_header = Adw.HeaderBar()
         self.content_header.pack_end(search)
         self.content_header.pack_end(self.sort_button)
@@ -79,6 +82,9 @@ class MainPage(Adw.NavigationPage):
         content_view.add_top_bar(self.content_header)
         content_view.add_top_bar(self.banner)
         content_view.set_content(self.stack)
+        # One Try Again per error: the banner hides while an error page
+        # with its own button is shown.
+        self.stack.connect("notify::visible-child", self._update_banner)
         self.content = Adw.NavigationPage(title="Home", child=content_view,
                                           tag="content")
 
@@ -111,7 +117,7 @@ class MainPage(Adw.NavigationPage):
         self._views_pending = False
         offline = self.window.offline
         if error is not None:
-            if offline.offline and offline.downloads.has_downloads():
+            if offline.offline and offline.has_local():
                 self._enter_offline()
                 return
             self._show_error(error, self.reload)
@@ -130,7 +136,7 @@ class MainPage(Adw.NavigationPage):
         self.offline_mode = True
         self.views = self.window.offline.index.views
         self._build_sidebar()
-        self.show("downloads")
+        self.show("downloads" if self.window.offline.downloads.has_downloads() else "home")
         self._on_state()
 
     def _build_sidebar(self):
@@ -176,16 +182,31 @@ class MainPage(Adw.NavigationPage):
                 page = LibraryView(self.window, view)
             self.content_pages[key] = page
             self.stack.add_named(page, key)
+            if isinstance(page, Gtk.Stack):
+                page.connect("notify::visible-child", self._update_banner)
         self.stack.set_visible_child_name(key)
         library = key not in ("home", "downloads")
         self.sort_button.set_visible(library)
         if library:
             self.sort_actions.show(key)
+            self._update_sort_button(key)
         names = {"home": "Home", "downloads": "Downloads"}
         self.content.set_title(names.get(key) or next(
             v["Name"] for v in self.views if v["Id"] == key))
 
+    def _update_sort_button(self, key):
+        """The sort button stands out while a Show Only filter is on."""
+        on = filtered(self.conn.account, key)
+        if on:
+            self.sort_button.add_css_class("accent")
+        else:
+            self.sort_button.remove_css_class("accent")
+        tip = f"{SORT_AND_FILTER} (Filtered)" if on else SORT_AND_FILTER
+        self.sort_button.set_tooltip_text(tip)
+        self.sort_button.update_property([Gtk.AccessibleProperty.LABEL], [tip])
+
     def _on_sort_changed(self, key):
+        self._update_sort_button(key)
         page = self.content_pages.get(key)
         if page is not None:
             page.reload()
@@ -197,12 +218,23 @@ class MainPage(Adw.NavigationPage):
             page.load()
 
     def _show_error(self, error, retry):
-        page = widgets.error_page("Can't Reach the Server", str(error), retry)
+        page = widgets.error_page("Can\u2019t Reach the Server", str(error), retry)
         old = self.stack.get_child_by_name("error")
         if old:
             self.stack.remove(old)
         self.stack.add_named(page, "error")
         self.stack.set_visible_child_name("error")
+
+    def _showing_error(self):
+        """Whether the content is an error page with its own Retry."""
+        if self.stack.get_visible_child_name() == "error":
+            return True
+        page = self.stack.get_visible_child()
+        return isinstance(page, Gtk.Stack) and page.get_visible_child_name() == "error"
+
+    def _update_banner(self, *_):
+        self.banner.set_revealed(self.conn.state == OFFLINE
+                                 and not self._showing_error())
 
     def _on_state(self, *_):
         server = self.conn.account.server_name or "Jellyfin"
@@ -213,13 +245,14 @@ class MainPage(Adw.NavigationPage):
         if offline:
             if self.window.offline.downloads.has_downloads():
                 self.banner.set_title("Offline · Showing downloads")
+            elif self.window.offline.has_local():
+                self.banner.set_title("Offline · Showing videos on this phone")
             else:
-                self.banner.set_title("Can't reach the server")
-            self.banner.set_revealed(True)
-            if self.window.offline.downloads.has_downloads() and not self.offline_mode:
+                self.banner.set_title("Can\u2019t reach the server")
+            if self.window.offline.has_local() and not self.offline_mode:
                 self._enter_offline()
-        else:
-            self.banner.set_revealed(False)
+        self._update_banner()
+        if not offline:
             if self.conn.state != CONNECTING and (not self.views or self.offline_mode):
                 self.reload()
 
@@ -232,7 +265,15 @@ class HomeView(Gtk.Stack):
         self.window, self.main = window, main
         self.add_named(widgets.loading_page(), "loading")
         self._requests = 0
+        self._phone = []
         self.load()
+        # A scan of the video folders that ends later adds its row.
+        download_actions.follow(window.offline.videos, self, self._on_videos)
+
+    def _on_videos(self):
+        catalog = self.window.offline.video_catalog
+        if [i["Id"] for i in catalog.row()] != self._phone and self.get_mapped():
+            self.load()
 
     def load(self):
         jellyfin = self.window.connection.jellyfin
@@ -241,7 +282,7 @@ class HomeView(Gtk.Stack):
         request = self._requests
         log.debug("home: request %d for %d libraries", request, len(views))
         offline = self.window.offline
-        if offline.offline and offline.downloads.has_downloads():
+        if offline.offline and offline.has_local():
             # Nothing to ask: what is on the phone. Without downloads the
             # request fails and the error page offers to try again.
             self._on_loaded([], None, request)
@@ -268,18 +309,22 @@ class HomeView(Gtk.Stack):
             return
         offline = self.window.offline
         local = offline.catalog.row() if offline.downloads.has_downloads() else []
-        if error is not None and local and offline.offline:
+        phone = offline.video_catalog.row() if offline.videos.has_videos() else []
+        if error is not None and (local or phone) and offline.offline:
             sections, error = [], None
         elif error is None:
             offline.watching.learn([i for _t, items, *_ in sections for i in items])
-        if local and error is None:
-            sections = [("Downloaded", local, "landscape", None)] + list(sections)
+            sections = offline.video_catalog.with_home(sections)
+        if (local or phone) and error is None:
+            sections = ([("Downloaded", local, "landscape", None)] if local else []) + (
+                [("On This Phone", phone, "poster", None)] if phone else []) + list(sections)
+        self._phone = [i["Id"] for i in phone]
         for name in ("content", "error"):
             old = self.get_child_by_name(name)
             if old:
                 self.remove(old)
         if error is not None:
-            self.add_named(widgets.error_page("Can't Load Home", str(error),
+            self.add_named(widgets.error_page("Can\u2019t Load Home", str(error),
                                               self.load), "error")
             self.set_visible_child_name("error")
             return
@@ -313,7 +358,7 @@ class SearchPage(Adw.NavigationPage):
         super().__init__(title="Search", tag="search")
         self.window = window
         self.entry = Gtk.SearchEntry(hexpand=True,
-                                     placeholder_text="Movies, shows, music…")
+                                     placeholder_text="Search Library")
         self.entry.connect("search-changed", self._on_changed)
         self.entry.connect("activate", self._on_changed)
         header = Adw.HeaderBar(title_widget=Adw.Clamp(maximum_size=400,

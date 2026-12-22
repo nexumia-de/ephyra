@@ -12,6 +12,10 @@ finish-args:
   - --socket=pulseaudio
   # The Jellyfin server, local and remote.
   - --share=network
+  # The user's Videos folder, read only: films and series there are shown
+  # and played (docs/local-videos.md). Other folders come through the file
+  # chooser portal and need no permission.
+  - --filesystem=xdg-videos:ro
   # The Wi-Fi name, to use the local address at home (docs/connection.md).
   - --system-talk-name=org.freedesktop.NetworkManager
 cleanup:
@@ -33,8 +37,8 @@ modules:
     sources:
       - type: git
         url: https://github.com/nexumia-de/phosh-toolkit.git
-        tag: v0.9.0
-        commit: 77da66022e78c51c563d06d8a0f37097019a7954
+        tag: v0.15.0
+        commit: 8ce45addcb6f717e48f46230443a6bb15eadc98a
         x-checker-data:
           type: git
           tag-pattern: ^v([\d.]+)$

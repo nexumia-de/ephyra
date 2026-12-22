@@ -15,7 +15,7 @@
       <li>Resume where you stopped; progress is kept on the server</li>
       <li>At home it talks to the server directly, elsewhere through its public address</li>
       <li>Works with servers that require a client certificate</li>
-      <li>The server converts videos the phone can't play</li>
+      <li>The server converts videos the phone can’t play</li>
     </ul>
     <p>
       Home Cinema is an independent project and not affiliated with the
@@ -50,23 +50,68 @@
   </supports>
   <screenshots>
     <screenshot type="default">
-      <caption>Continue watching, next episodes and the newest movies</caption>
-      <image>https://github.com/nexumia-de/ephyra/releases/download/v0.4.0/home-phone-light.png</image>
+      <caption>Downloads, continue watching, next episodes and the newest movies</caption>
+      <image>https://github.com/nexumia-de/ephyra/releases/download/v0.6.0/home-phone-light.png</image>
     </screenshot>
     <screenshot>
-      <caption>Continue watching, next episodes and the newest movies</caption>
-      <image>https://github.com/nexumia-de/ephyra/releases/download/v0.4.0/home-desktop-light.png</image>
-    </screenshot>
-    <screenshot>
-      <caption>A movie library</caption>
-      <image>https://github.com/nexumia-de/ephyra/releases/download/v0.4.0/movies-phone-light.png</image>
+      <caption>Downloads, continue watching, next episodes and the newest movies</caption>
+      <image>https://github.com/nexumia-de/ephyra/releases/download/v0.6.0/home-desktop-light.png</image>
     </screenshot>
     <screenshot>
       <caption>A movie library</caption>
-      <image>https://github.com/nexumia-de/ephyra/releases/download/v0.4.0/movies-desktop-light.png</image>
+      <image>https://github.com/nexumia-de/ephyra/releases/download/v0.6.0/movies-phone-light.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>A movie library</caption>
+      <image>https://github.com/nexumia-de/ephyra/releases/download/v0.6.0/movies-desktop-light.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Movies and episodes on the phone, to watch without a connection</caption>
+      <image>https://github.com/nexumia-de/ephyra/releases/download/v0.6.0/downloads-phone-light.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Movies and episodes on the phone, to watch without a connection</caption>
+      <image>https://github.com/nexumia-de/ephyra/releases/download/v0.6.0/downloads-desktop-light.png</image>
     </screenshot>
   </screenshots>
   <releases>
+    <release version="0.6.0" date="2026-12-17">
+      <description>
+        <ul>
+          <li>Downloads and Smart Downloads can go to a folder you choose, for example on the memory card, under names other players understand, with Move Downloads when you change it.</li>
+          <li>Films and series from your video folders, for example on the memory card, show up on Home under On This Phone and play without a server.</li>
+          <li>Library pages now sit on the same background as Home.</li>
+          <li>Series pages have a Play or Resume button for the next episode, season pages show the show's name and artwork with a button to mark the season watched, and episode pages show the episode's picture.</li>
+          <li>Stopping, pausing or cancelling a download now ends at once, even while the server is slow to answer.</li>
+          <li>When a file with the same name appears in your download folder, Home Cinema keeps it and offers to save the download under a new name.</li>
+          <li>Move Downloads never overwrites a file already in the new folder, and the banner of a missing download folder always offers Try Again.</li>
+          <li>A local videos folder scan no longer stops at a .nfo file in an unusual encoding such as Shift_JIS, Big5 or UTF-16.</li>
+          <li>Fixed a possible crash when switching between light and dark style while the player had been open.</li>
+          <li>Connection and sign-in errors now show their whole reason under the form instead of in a short message that was cut off, and stay until you change the field.</li>
+          <li>Downloads set to Wi-Fi only now wait when a VPN or the phone's hotspot runs over mobile data.</li>
+        </ul>
+      </description>
+    </release>
+    <release version="0.5.1" date="2026-12-07">
+      <description>
+        <ul>
+          <li>Library grids have a margin, an empty filtered library offers Show All Items, the sort button shows when a filter is on, errors show one Retry, and the player's technical details are behind a Details button.</li>
+        </ul>
+      </description>
+    </release>
+    <release version="0.5.0" date="2026-12-07">
+      <description>
+        <ul>
+          <li>Albums play from start to end: the album page shows the cover, the artist and a Play button, and the music player has Previous and Next Track and larger buttons.</li>
+          <li>Download movies, episodes and whole seasons to watch them without a connection, with the next episodes of a series kept on the phone automatically if you like.</li>
+          <li>Download progress, a downloaded video and turning the phone no longer hang while the phone is too busy to draw smoothly.</li>
+          <li>Opening Preferences → Connection on the phone no longer selects the server address and opens the on-screen keyboard.</li>
+          <li>"Wi-Fi only" downloads no longer start on mobile data on phones that report it as not metered.</li>
+          <li>Poster cards no longer risk a crash when switching between light and dark.</li>
+          <li>A certificate file that cannot be read now says to export it again, and the certificate row shows the whole message.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.4.0" date="2026-11-23">
       <description>
         <ul>

@@ -19,6 +19,13 @@
   background-color: alpha(currentColor, 0.08);
 }
 
+/* Library grids on the window background like Home, not on GtkGridView's
+   own view sheet (#90). Their 12 px side margins stay: GTK 4.14 shrinks a
+   grid view by its CSS padding but does not move the cards. */
+gridview.ephyra-grid {
+  background: none;
+}
+
 /* Played check and unplayed count in the poster's corner. */
 .ephyra-badge {
   margin: 6px;
@@ -64,6 +71,20 @@
                                     var(--window-bg-color));
 }
 
+/* The show's name above an episode's title: a link in line with the
+   title, still a full touch target. */
+button.ephyra-series-link {
+  min-height: 44px;
+  padding: 0;
+  background: none;
+  color: @accent_color;
+  color: var(--accent-color);
+}
+
+button.ephyra-series-link:hover > label {
+  text-decoration: underline;
+}
+
 /* Letterbox around the video: part of the content, not chrome. */
 .ephyra-video {
   background-color: black;
@@ -80,6 +101,19 @@
   min-width: 72px;
   min-height: 72px;
   -gtk-icon-size: 32px;
+}
+
+/* Music: the transport buttons in the bottom bar, touch-sized
+   (toolkit adaptive rules 10/11 ask for at least 44 px). */
+.ephyra-audio-transport > button {
+  min-width: 48px;
+  min-height: 48px;
+}
+
+.ephyra-audio-transport > button.suggested-action {
+  min-width: 56px;
+  min-height: 56px;
+  -gtk-icon-size: 24px;
 }
 
 /* Double-tap seeking: the seconds skipped, on the tapped side. */

@@ -3,7 +3,7 @@ Smart Downloads (docs/downloads.md#preferences)."""
 from gi.repository import Adw, Gtk
 from phosh_toolkit import download_network
 
-from ephyra import download_actions, text
+from ephyra import download_actions, preferences_folder, text
 from ephyra.offline import quality, smart
 
 NETWORKS = (
@@ -56,6 +56,7 @@ def build(window, dialog):
     group.add(_combo("Download On", NETWORKS, account.download_network,
                      set_account("download_network")))
     page.add(group)
+    page.add(preferences_folder.build(window, dialog))
 
     storage = Adw.PreferencesGroup(title="Storage")
     used = Adw.ActionRow(title="Used by Downloads")

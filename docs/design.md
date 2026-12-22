@@ -44,9 +44,16 @@ widgets. Decision and trade-offs: [Jellyfin look](decisions/jellyfin-style.md).
    of cards: 2:3 posters (1:1 for albums, 16:9 for "Continue Watching"
    and "Next Up"), rounded (`.ephyra-poster`, 8 px), title in `heading`,
    year or `S1:E4 · Episode` in `caption` + `dimmed` below. Two columns
-   at 360 px, more as the window grows. No horizontal carousels:
+   at 360 px, more as the window grows. 16:9 cards have the poster's
+   minimum width (two per row at 360 px) but a natural width of 210 px
+   (`LANDSCAPE_NATURAL_WIDTH`), so with room they are wider than posters,
+   as in Jellyfin's clients: at 1000×700 three per row of about 215 px
+   above four posters of about 157 px (#91). No horizontal carousels:
    Jellyfin's scrolling rows become wrapping grids, and sections with
-   more items have "Show All".
+   more items have "Show All". Library grids keep Home's 12 px side
+   margin (15 px with the cards' own padding) and its window background:
+   `gridview.ephyra-grid { background: none; }` replaces the grid view's
+   own sheet, which looked like a darker panel in dark style (#90).
    **Libraries** sort and filter from a menu button in the content
    header (`view-sort-descending-symbolic`, "Sort and Filter", only on a
    library, not on Home): Sort By Name, Date Added, Release Date or
@@ -54,7 +61,11 @@ widgets. Decision and trade-offs: [Jellyfin look](decisions/jellyfin-style.md).
    new sort key starts in its natural order (names A to Z, the newest
    and best rated first). The choice is kept per library in the account
    file (`library_options`, `ephyra/library.py`); a filter that leaves
-   nothing says "No Matching Items" instead of "Empty Library".
+   nothing says "No Matching Items" instead of "Empty Library", with a
+   `pill` button **Show All Items** that turns the filters off
+   (`library.show-all`). While a filter is on, the sort button has the
+   `accent` class and its tooltip and label say "Sort and Filter
+   (Filtered)". The search field's placeholder is "Search Library".
 5. **Indicators like Jellyfin's.** A played item gets a round accent
    badge with a check in the poster's top right corner; a series gets
    its unplayed episode count there; a started item shows its position
@@ -70,10 +81,25 @@ widgets. Decision and trade-offs: [Jellyfin look](decisions/jellyfin-style.md).
    played badge (`.ephyra-toggle:checked`, with Adwaita's hover and
    press shading on top), so their state reads at a glance without a
    tooltip. Seasons, episodes and tracks are `boxed-list` rows with
-   thumbnails.
+   thumbnails. An album's page has its square cover (240 px, centred)
+   instead of a backdrop, the artist first in the facts line and Play or
+   Resume for the whole album ([albums](player-controls.md#albums)).
+   Series, season and episode pages look like a movie's (#52): a
+   series has the pill "Play S1:E4" or "Resume S1:E4 · 12:00" for its
+   Next Up episode, played and favourite (the Next Up row stays); a
+   season shows the series' backdrop, the show's name in `title-1`,
+   "Season 1 · 6 episodes" as facts and a played button for the whole
+   season, with "Season 1" in the header; an episode shows its own still
+   (else the series' backdrop) and the show's name as an accent link in
+   line with the title, still 44 px high (`.ephyra-series-link`); a
+   long name wraps. Marking a series or a season played loads every
+   open page and Home again, as after watching, so the episodes and
+   Next Up show the change, and smart downloads look again.
 7. **Player.** Black letterbox (`.ephyra-video`, content colour), `osd`
    header and controls that hide after 3 s while a video plays and come
    back on a tap; seek bar, back 10 s, play/pause, forward 30 s,
+   fullscreen. Music: cover, track and artist between bars that stay,
+   round buttons of at least 48 px with Previous / Next Track, no
    fullscreen.
 8. **Everything else from the toolkit**: style classes before CSS,
    colours only through variables (data colours excepted), symbolic
@@ -82,6 +108,22 @@ widgets. Decision and trade-offs: [Jellyfin look](decisions/jellyfin-style.md).
    titles and buttons. See the toolkit's
    [visual design](../../phosh-toolkit/docs/design.md) and
    [adaptive UI](../../phosh-toolkit/docs/adaptive-libadwaita.md).
+   No text field takes the focus when a page opens (toolkit rule 11):
+   when the focus is inside the preferences page left behind (on the
+   phone the dialog opens with it on a General row), the view stack
+   moves it into the next page, on Connection into Server Address with
+   its text selected and the on-screen keyboard over the page.
+   `PreferencesDialog` clears such a focus and the text selection on
+   `notify::visible-page` (#51).
+   One Retry per error: while the content shows an error page with its
+   own Retry, the "Can’t reach the server" banner hides (`MainPage.
+   _update_banner`); the page's Retry also looks for the server again.
+   Texts use typographic quotes and apostrophes (’, “ ”), toolkit rule 7;
+   a name in a text is quoted (the Undo toast "Removed “Title”", #92).
+   Icon-only buttons set an accessible label besides the tooltip, which
+   GTK 4 reads only as the description (the main menu, #92). Dimmed
+   icons (the artwork placeholder) use the `dimmed` class, not a
+   hand-set opacity, so high contrast can override it.
 9. **Not Jellyfin's brand.** No Jellyfin logo, wordmark or icon
    anywhere; the app icon is Ephyra's own (an eight-armed young
    jellyfish). The About dialog and the metainfo say Ephyra is not

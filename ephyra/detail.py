@@ -5,7 +5,16 @@ from datetime import datetime
 from gi.repository import Adw, GLib, Gtk, Pango
 from phosh_toolkit.http import HttpError
 
-from ephyra import detail_downloads, images, text, widgets
+from ephyra import (
+    album_header,
+    detail_downloads,
+    detail_marks,
+    images,
+    series_header,
+    text,
+    widgets,
+)
+from ephyra.track_queue import album_tracks, queue_from
 
 CONTAINERS = ("BoxSet", "Folder", "CollectionFolder", "Playlist")
 
@@ -20,7 +29,6 @@ def _label(css=(), **props):
 
 def _dimmed(label):
     label.add_css_class("dimmed")
-    label.add_css_class("dim-label")
     return label
 
 
@@ -30,6 +38,7 @@ class DetailPage(Adw.NavigationPage):
         self.window = window
         self.item = item
         self._tried_local = set()
+        self.tracks = []
         self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE)
         self.stack.add_named(widgets.loading_page(), "loading")
         view = Adw.ToolbarView(content=self.stack)
@@ -40,8 +49,9 @@ class DetailPage(Adw.NavigationPage):
     def load(self):
         conn = self.window.connection
         offline = self.window.offline
-        if offline.offline:
-            # No server: the pages are made from what is on the phone.
+        if offline.offline or offline.watching.local_only(self.item["Id"]):
+            # No server, or an item the server does not know: the pages
+            # are made from what is on the phone.
             self._load_local()
             return
         conn.call(self._fetch, self._on_loaded, conn.jellyfin)
@@ -60,14 +70,21 @@ class DetailPage(Adw.NavigationPage):
             children = source.episodes(item["SeriesId"], item_id)
         elif local:
             children = []
-        elif kind == "MusicAlbum" or kind in CONTAINERS or item.get("IsFolder"):
+        elif kind == "MusicAlbum":
+            # Disc by disc, track by track (ItemSortBy).
+            children = source.items(item_id, limit=200,
+                                    sort="ParentIndexNumber,IndexNumber,SortName")["Items"]
+        elif kind in CONTAINERS or item.get("IsFolder"):
             children = source.items(item_id, limit=200)["Items"]
         next_up = source.next_up(1, item_id) if kind == "Series" else []
+        if kind == "Season" and children:
+            # "6 episodes" as the list below shows them.
+            item = {**item, "ChildCount": len(children)}
         return item, children, next_up
 
     def _load_local(self):
         try:
-            result = self._fetch(self.window.offline.catalog)
+            result = self._fetch(self.window.offline.catalog_for(self.item["Id"]))
         except HttpError as e:
             self._on_loaded(None, e)
         else:
@@ -80,13 +97,13 @@ class DetailPage(Adw.NavigationPage):
                 self.stack.remove(old)
         if error is not None:
             offline = self.window.offline
-            if offline.offline and offline.downloads.has_downloads() \
+            if offline.offline and offline.has_local() \
                     and self.item["Id"] not in self._tried_local:
                 self._tried_local.add(self.item["Id"])
                 self._load_local()
                 return
             self.stack.add_named(widgets.error_page(
-                "Can't Load This", str(error), self.load), "error")
+                "Can\u2019t Load This", str(error), self.load), "error")
             self.stack.set_visible_child_name("error")
             return
         self.item, children, next_up = result
@@ -101,9 +118,12 @@ class DetailPage(Adw.NavigationPage):
 
     def _build(self, children, next_up):
         item = self.item
+        kind = item.get("Type")
+        album = kind == "MusicAlbum"
+        self.tracks = album_tracks(item, children) if album else []
         outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        ref = images.backdrop(item)
-        if ref and item.get("Type") != "Season":
+        ref = images.detail_backdrop(item)
+        if ref and not album:
             art = widgets.Artwork(16 / 9, max_height=360)
             fade = Gtk.Box()
             fade.add_css_class("ephyra-backdrop-fade")
@@ -116,19 +136,32 @@ class DetailPage(Adw.NavigationPage):
                       margin_bottom=24)
         outer.append(Adw.Clamp(maximum_size=900, child=box))
 
-        if item.get("Type") == "Episode" and item.get("SeriesName"):
-            series = Gtk.Button(label=item["SeriesName"], halign=Gtk.Align.START)
-            series.add_css_class("flat")
-            series.connect("clicked", lambda *_: self.window.show_item(
-                {"Id": item["SeriesId"], "Type": "Series",
-                 "Name": item["SeriesName"]}))
-            box.append(series)
-        box.append(_label(("title-1",), label=item.get("Name", "")))
+        if album:
+            # The square cover albums have, where a movie has its backdrop.
+            box.append(album_header.cover(self.window, item))
+        title = _label(("title-1",), label=series_header.title(item))
+        if kind == "Episode" and item.get("SeriesName"):
+            # The link's 44 px already space it from the title.
+            title = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+            title.append(series_header.series_link(self.window, item))
+            title.append(_label(("title-1",), label=item.get("Name", "")))
+        box.append(title)
         facts = text.facts(item)
         if facts:
             box.append(_dimmed(_label(label=facts)))
         if item.get("MediaType") in ("Video", "Audio"):
             box.append(self._play_buttons(item))
+        elif self.tracks:
+            box.append(album_header.play_buttons(self.window, self.tracks))
+        elif kind in ("Series", "Season"):
+            # A series plays its Next Up episode; a season is only marked.
+            row = Gtk.Box(spacing=12)
+            if next_up:
+                row.append(series_header.next_up_button(self.window, next_up[0]))
+            for button in detail_marks.buttons(self.window, item,
+                                               favorite=kind == "Series"):
+                row.append(button)
+            box.append(row)
         if item.get("Taglines"):
             box.append(_label(("heading",), label=item["Taglines"][0]))
         if item.get("Overview"):
@@ -136,15 +169,17 @@ class DetailPage(Adw.NavigationPage):
         if item.get("Genres"):
             box.append(_dimmed(_label(("caption",), label=", ".join(item["Genres"]))))
 
-        kind = item.get("Type")
+        local = self.window.offline.watching.local_only(item["Id"])
         if kind == "Series":
-            box.append(detail_downloads.smart_group(self.window, item))
+            if not local:
+                box.append(detail_downloads.smart_group(self.window, item))
             if next_up:
                 box.append(self._section("Next Up", self._rows(next_up, episode=True)))
             if children:
                 box.append(self._section("Seasons", self._rows(children)))
         elif kind == "Season" and children:
-            box.append(detail_downloads.season_button(self.window, children))
+            if not local:
+                box.append(detail_downloads.season_button(self.window, children))
             box.append(self._section("Episodes", self._rows(children, episode=True)))
         elif kind == "MusicAlbum" and children:
             box.append(self._section("Tracks", self._rows(children, track=True)))
@@ -176,31 +211,14 @@ class DetailPage(Adw.NavigationPage):
             restart.add_css_class("circular")
             restart.connect("clicked", lambda *_: self.window.play(self.item, 0))
             row.append(restart)
-        data = item.get("UserData") or {}
-        offline = self.window.offline
-        # Without the server a downloaded video can still be marked; the
-        # server hears of it later (docs/downloads.md#watching-offline).
-        played = self._toggle(("object-select-symbolic",) * 2, "Mark as Played",
-                              "Mark as Unplayed", data.get("Played", False),
-                              self.window.connection.jellyfin.set_played,
-                              local=offline.watching.mark
-                              if item["Id"] in offline.index else None)
-        row.append(played)
-        favorite = self._toggle(("non-starred-symbolic", "starred-symbolic"),
-                                "Add to Favorites",
-                                "Remove from Favorites",
-                                data.get("IsFavorite", False),
-                                self.window.connection.jellyfin.set_favorite)
-        row.append(favorite)
-        if offline.offline:
-            favorite.set_sensitive(False)
-            favorite.set_tooltip_text(detail_downloads.NOT_OFFLINE)
-            if item["Id"] not in offline.index:
-                played.set_sensitive(False)
-                played.set_tooltip_text(detail_downloads.NOT_OFFLINE)
+        only = self.window.offline.watching.local_only(item["Id"])
+        for button in detail_marks.buttons(self.window, item):
+            row.append(button)
         box.append(row)
-        if item.get("MediaType") == "Video":
+        if item.get("MediaType") == "Video" and not only:
             box.append(detail_downloads.item_button(self.window, item))
+        elif only and item.get("MediaType") == "Video":
+            box.append(_dimmed(_label(("caption",), label="Only on this phone")))
         if resume:
             bar = Gtk.ProgressBar(fraction=text.played_fraction(item))
             box.append(bar)
@@ -208,41 +226,6 @@ class DetailPage(Adw.NavigationPage):
         if ends and item.get("MediaType") == "Video":
             box.append(_dimmed(_label(("caption",), label=ends)))
         return box
-
-    def _toggle(self, icons, on_label, off_label, active, call, local=None):
-        """A round toggle; `icons` is (off, on). The on state is drawn in
-        the accent (.ephyra-toggle), like the played badge on posters."""
-        button = Gtk.ToggleButton(active=active, valign=Gtk.Align.CENTER)
-        button.add_css_class("circular")
-        button.add_css_class("ephyra-toggle")
-
-        def label():
-            button.set_icon_name(icons[button.get_active()])
-            tip = off_label if button.get_active() else on_label
-            button.set_tooltip_text(tip)
-            button.update_property([Gtk.AccessibleProperty.LABEL], [tip])
-
-        def toggled(*_):
-            label()
-            state = button.get_active()
-            if local is not None and self.window.offline.offline:
-                local(self.item["Id"], state)
-                return
-
-            def done(result, error):
-                if error is not None:
-                    self.window.toast(str(error))
-                    button.handler_block(handler)
-                    button.set_active(not state)
-                    button.handler_unblock(handler)
-                    label()
-                elif isinstance(result, dict):
-                    self.window.offline.watching.note(self.item["Id"], result)
-            self.window.connection.call(call, done, self.item["Id"], state)
-
-        label()
-        handler = button.connect("toggled", toggled)
-        return button
 
     def _section(self, title, child):
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12,
@@ -296,14 +279,22 @@ class DetailPage(Adw.NavigationPage):
             play.update_property([Gtk.AccessibleProperty.LABEL], [f"Play {name}"])
             play.add_css_class("flat")
             play.add_css_class("circular")
-            play.connect("clicked", lambda *_: self.window.play(
+            play.connect("clicked", lambda *_: self._play(
                 child, text.resume_seconds(child)))
             row.add_suffix(play)
         if track:
-            row.connect("activated", lambda *_: self.window.play(child, 0))
+            row.connect("activated", lambda *_: self._play(child, 0))
         else:
             row.connect("activated", lambda *_: self.window.show_item(child))
         return row
+
+    def _play(self, child, start):
+        """A track plays the rest of the album after it."""
+        if self.tracks:
+            queue = queue_from(self.tracks, child)
+            self.window.play(queue.current, start, queue=queue)
+        else:
+            self.window.play(child, start)
 
     def refresh(self):
         self.load()

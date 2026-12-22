@@ -2,9 +2,10 @@
 smart downloads marked, and what is waiting or wrong
 (docs/downloads.md#the-downloads-page)."""
 from gi.repository import Adw, GLib, Gtk
+from phosh_toolkit.downloads import FOLDER
 
 from ephyra import download_actions, images, text, widgets
-from ephyra.offline import manager
+from ephyra.offline import download_folder, manager
 
 
 class DownloadsPage(Gtk.Stack):
@@ -20,7 +21,7 @@ class DownloadsPage(Gtk.Stack):
         self.add_named(Adw.StatusPage(
             icon_name="folder-download-symbolic", title="No Downloads",
             description="Download movies and episodes from their pages to "
-                        "watch them without a connection."), "empty")
+                        "watch them without a connection"), "empty")
         self.banner = Adw.Banner(button_label="Continue")
         self.banner.connect("button-clicked", self._on_banner)
         self.list_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=24,
@@ -64,10 +65,20 @@ class DownloadsPage(Gtk.Stack):
 
     def _update_banner(self):
         blocked = self.downloads.downloader.blocked
+        problem = self.downloads.folder_problem()
         if blocked is not None:
-            self.banner.set_title(f"Downloads are waiting: {blocked}")
-            self.banner.set_button_label("Continue")
+            folder = getattr(blocked, "kind", "") == FOLDER
+            self.banner.set_title(GLib.markup_escape_text(
+                f"{blocked} · downloads wait until it is back" if folder
+                else f"Downloads are waiting: {blocked}"))
+            self.banner.set_button_label("Try Again" if folder else "Continue")
             self._banner_action = "resume"
+            self.banner.set_revealed(True)
+        elif problem and self.downloads.unavailable():
+            self.banner.set_title(GLib.markup_escape_text(
+                f"{problem} · its downloads are not available until it is back"))
+            self.banner.set_button_label("Try Again")
+            self._banner_action = "recheck"
             self.banner.set_revealed(True)
         elif self.offline.smart.paused() and self.offline.smart.own_series():
             self.banner.set_title("Smart downloads paused: space limit reached")
@@ -80,6 +91,9 @@ class DownloadsPage(Gtk.Stack):
     def _on_banner(self, *_):
         if self._banner_action == "resume":
             self.downloads.downloader.resume()
+        elif self._banner_action == "recheck":
+            # A folder can come back without a mount (renamed back, made again).
+            download_folder.may_be_back(self.downloads)
 
     # --- building ---------------------------------------------------------
 
@@ -161,7 +175,7 @@ class DownloadsPage(Gtk.Stack):
             tag = Gtk.Label(label="Smart", valign=Gtk.Align.CENTER,
                             tooltip_text="Downloaded by Smart Downloads")
             tag.add_css_class("caption")
-            tag.add_css_class("dim-label")
+            tag.add_css_class("dimmed")
             row.add_suffix(tag)
         remove = Gtk.Button(icon_name="user-trash-symbolic", valign=Gtk.Align.CENTER,
                             tooltip_text="Remove Download")
@@ -170,7 +184,7 @@ class DownloadsPage(Gtk.Stack):
         remove.add_css_class("flat")
         remove.add_css_class("circular")
         remove.connect("clicked", lambda *_: download_actions.remove(
-            self.window, [record.id], f"Removed {item.get('Name', 'download')}"))
+            self.window, [record.id], f"Removed “{item.get('Name', 'download')}”"))
         row.add_suffix(remove)
         row.connect("activated", self._on_activated, record.id, item)
         self._rows[record.id] = row

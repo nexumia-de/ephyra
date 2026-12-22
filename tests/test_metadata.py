@@ -17,8 +17,10 @@ def test_version_matches_meson_and_metainfo():
 
 def test_every_module_is_installed():
     meson = (ROOT / "meson.build").read_text()
-    for path in (ROOT / "ephyra").glob("*.py"):
-        assert f"'ephyra/{path.name}'" in meson, path.name
+    for path in (ROOT / "ephyra").rglob("*.py"):
+        name = path.relative_to(ROOT).as_posix()
+        if name != "ephyra/config.py":
+            assert f"'{name}'" in meson, name
 
 
 def test_desktop_file_is_shown_in_phosh_mobile_mode():

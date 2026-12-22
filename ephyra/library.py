@@ -62,9 +62,15 @@ def sort_menu():
     return menu
 
 
+def filtered(account, view_id):
+    """Whether a Show Only filter is on in the library `view_id`."""
+    return bool(options(account, view_id)["filters"])
+
+
 class SortActions(Gio.SimpleActionGroup):
-    """library.sort, library.order and one toggle per filter, for the
-    library on screen (`view_id`). Changes are saved and reload it."""
+    """library.sort, library.order, one toggle per filter and
+    library.show-all (all filters off), for the library on screen
+    (`view_id`). Changes are saved and reload it."""
 
     def __init__(self, conn, on_changed):
         super().__init__()
@@ -82,6 +88,9 @@ class SortActions(Gio.SimpleActionGroup):
                                                    GLib.Variant("b", False))
             action.connect("change-state", self._on_change)
             self.add_action(action)
+        show_all = Gio.SimpleAction.new("show-all", None)
+        show_all.connect("activate", lambda *_: self._show_all())
+        self.add_action(show_all)
 
     def show(self, view_id):
         """Show the options of `view_id` in the menu."""
@@ -110,6 +119,16 @@ class SortActions(Gio.SimpleActionGroup):
             if value.get_boolean():
                 filters.append(name)
             opts["filters"] = [f for f, _ in FILTERS if f in filters]
+        self._save(opts)
+
+    def _show_all(self):
+        if self.view_id is None:
+            return
+        opts = options(self.conn.account, self.view_id)
+        opts["filters"] = []
+        self._save(opts)
+
+    def _save(self, opts):
         self.conn.account.library_options[self.view_id] = opts
         self.conn.save()
         self.show(self.view_id)
@@ -127,7 +146,10 @@ class LibraryView(Gtk.Stack):
         self.loading = False
         # Answers to an earlier sort order are dropped.
         self._generation = 0
+        # The cards' own 3 px padding makes the 15 px of Home's sections.
         grid = widgets.CardGrid(window.images, self.store, window.show_item)
+        grid.set_margin_start(12)
+        grid.set_margin_end(12)
         self.scrolled = Gtk.ScrolledWindow(
             child=grid, hscrollbar_policy=Gtk.PolicyType.NEVER)
         self.scrolled.connect("edge-reached", self._on_edge)
@@ -176,7 +198,7 @@ class LibraryView(Gtk.Stack):
             old = self.get_child_by_name("error")
             if old:
                 self.remove(old)
-            self.add_named(widgets.error_page("Can't Load the Library",
+            self.add_named(widgets.error_page("Can\u2019t Load the Library",
                                               str(error), self.load_more), "error")
             self.set_visible_child_name("error")
             return
@@ -189,12 +211,14 @@ class LibraryView(Gtk.Stack):
         old = self.get_child_by_name("empty")
         if old:
             self.remove(old)
-        filtered = options(self.window.connection.account,
-                           self.view["Id"])["filters"]
-        page = Adw.StatusPage(
-            icon_name=widgets.icon_for(self.view),
-            title="No Matching Items" if filtered else "Empty Library",
-            description="Change the filters in the sort menu" if filtered
-            else None)
+        page = Adw.StatusPage(icon_name=widgets.icon_for(self.view),
+                              title="Empty Library")
+        if filtered(self.window.connection.account, self.view["Id"]):
+            page.set_title("No Matching Items")
+            page.set_description("No item matches the Show Only filters")
+            button = Gtk.Button(label="Show All Items", halign=Gtk.Align.CENTER,
+                                action_name="library.show-all")
+            button.add_css_class("pill")
+            page.set_child(button)
         self.add_named(page, "empty")
         self.set_visible_child_name("empty")

@@ -70,7 +70,7 @@ class Window(Adw.ApplicationWindow):
     def _start_offline(self):
         if self.offline is None:
             self.offline = Offline(self.connection)
-            self.images.local = self.offline.index.local_image
+            self.images.local = self.offline.local_image
             self.offline.downloads.connect(
                 "message", lambda _d, text: self.toast(text))
             self.offline.start()
@@ -123,25 +123,35 @@ class Window(Adw.ApplicationWindow):
             return
         self.nav.push(DetailPage(self, item))
 
-    def play(self, item, start=0):
+    def play(self, item, start=0, queue=None):
+        """`queue`: the album's tracks (TrackQueue), played on after it."""
         if item.get("MediaType") not in ("Video", "Audio"):
             self.show_item(item)
             return
-        self.nav.push(PlayerPage(self, item, start))
+        self.nav.push(PlayerPage(self, item, start, queue=queue))
 
-    def play_instead(self, page, item, **carry):
-        """The next episode in place of the player `page`, without an
-        animation: back from it still leads to the page before. `carry`:
-        the rotation of the player before (PlayerPage)."""
+    def play_instead(self, page, item, start=None, **carry):
+        """The next episode or track in place of the player `page`,
+        without an animation: back from it still leads to the page before.
+        `start`: the episode's resume position if None. `carry`: the
+        rotation of the player before, the album's queue (PlayerPage)."""
         stack = self.nav.get_navigation_stack()
         pages = [stack.get_item(i) for i in range(stack.get_n_items())]
         pages = [p for p in pages if p is not page]
-        pages.append(PlayerPage(self, item, text.resume_seconds(item), **carry))
+        if start is None:
+            start = text.resume_seconds(item)
+        pages.append(PlayerPage(self, item, start, **carry))
         self.nav.replace(pages)
 
     def after_playback(self, item):
         """Positions and played marks changed: reload the pages that show
         them, once the player is gone."""
+        self.marks_changed(500)
+
+    def marks_changed(self, delay=0):
+        """Played marks changed (after watching, or a series or season
+        marked at once): reload every page and Home that show them, and
+        let smart downloads see them."""
         def refresh():
             stack = self.nav.get_navigation_stack()
             for i in range(stack.get_n_items()):
@@ -151,7 +161,7 @@ class Window(Adw.ApplicationWindow):
             if self.main:
                 self.main.refresh()
             return GLib.SOURCE_REMOVE
-        GLib.timeout_add(500, refresh)
+        GLib.timeout_add(delay, refresh)
         if self.offline is not None:
             self.offline.smart.later()
 

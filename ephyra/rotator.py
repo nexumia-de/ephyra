@@ -8,6 +8,7 @@ the player inside the window needs neither. GTK applies the allocation
 transform to drawing and to input, so taps land on the turned widgets.
 """
 from gi.repository import GLib, GObject, Graphene, Gsk, Gtk
+from phosh_toolkit.widgets import unparent_children_on_destroy
 
 
 class Rotator(Gtk.Widget):
@@ -20,6 +21,7 @@ class Rotator(Gtk.Widget):
         self.child = child
         child.set_parent(self)
         self.set_overflow(Gtk.Overflow.HIDDEN)
+        unparent_children_on_destroy(self)
 
     @GObject.Property(type=bool, default=False)
     def rotated(self):
@@ -58,10 +60,8 @@ class Rotator(Gtk.Widget):
         portrait = height > width
         if portrait != self._portrait:
             self._portrait = portrait
-            # Not during allocation: listeners may change widgets.
-            GLib.idle_add(self.notify, "portrait")
-
-    def do_dispose(self):
-        if self.child is not None:
-            self.child.unparent()
-            self.child = None
+            # Not during allocation: listeners may change widgets. Default
+            # priority: a video redraws all the time, and an idle source
+            # waits behind every redraw (#21).
+            GLib.idle_add(self.notify, "portrait",
+                          priority=GLib.PRIORITY_DEFAULT)

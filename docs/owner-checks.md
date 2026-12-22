@@ -18,29 +18,23 @@ by deleting it and record the result where the item says.
 
 ## UI test that sometimes hangs while Home loads (issue 21)
 
-Seen once in the cloud: a run of `tests/test_ui.py` under load failed in
-the sign-in test and then hung in the teardown of the mutual-TLS demo
-server, its accept thread waiting in `do_handshake()` for a client that
-never finished the handshake (py-spy; that run's log was lost). Fixed:
-the demo server shakes hands in each connection's own thread with a 10 s
-limit, so one stalled client no longer holds up every other request.
-Also fixed: the library page asked for the libraries twice during
-sign-in, and a replaced page loaded them again on every route change, so
-a late 401 signed out a connection of an earlier test and cleared the
-next test's token (the "next test fails too" of the issue). The
-sign-in test now records every request and answer with times
-(`ephyra.connection`, `ephyra.browse`). 20 runs of the two UI tests on
-`main` before the fixes passed, so the fix is not proven by a failing
-run.
+Cause found on 2026-12-07 from a failed CI run (run 47820983547): the
+Home request's `call` was logged without its `answer` while all six
+workers of `phosh_toolkit.tasks` were idle. The answer was posted to the
+main loop as an idle source (priority 200) and never ran: Home's loading
+spinner redraws on every frame, GTK's redraw runs at priority 120, and
+when a frame takes longer than the refresh interval (a busy runner with
+software rendering, a busy phone) a redraw is always ready. Reproduced
+under xvfb with 20–50 ms frames, also with a plain `GLib.MainLoop` as
+in the app. Ephyra's own hand-offs (download progress, starting a
+downloaded stream, the rotation notice) now use
+`GLib.PRIORITY_DEFAULT`; `tasks.run` got the same fix in
+nexumia-de/phosh-toolkit#100 (toolkit `v0.11.0`, which Ephyra pins).
 
-Since the pin moved to toolkit `v0.7.0`, `testing.run_until()` also
-prints all thread stacks before a timeout.
-
-- [ ] If the test times out again, read "Captured log call" and the
-  thread stacks of that run: a `call` without its `answer` names the
-  request that was lost. Open a new issue with both. (phone
-  2026-12-01: nothing to test on the phone – this waits for a CI run
-  that times out)
+Earlier fixes from this issue stay: the mutual-TLS demo server shakes
+hands in each connection's own thread with a 10 s limit, the library
+page asks for the libraries once, and the sign-in test records every
+request and answer with times (`ephyra.connection`, `ephyra.browse`).
 
 ## Server certificate from a private CA (issue 6)
 
@@ -100,6 +94,37 @@ cloud on x86_64 only; nothing below has run on the phone.
 - [ ] Set `quality_home` and `quality_away` in `ephyra/settings.py`
   from the results and record the numbers in [playback](playback.md).
 
+## Local videos on the phone (issue 73)
+
+Covered in the cloud by `tests/test_local_videos*.py` on a made-up tree
+([local videos](local-videos.md)).
+
+- [ ] Scan time with a real film collection on the microSD card; the
+  Found row and Home stay usable while it scans.
+- [ ] `~/Videos` is found with the Flatpak permission, and a card folder
+  added through the chooser keeps working after a restart.
+- [ ] With the real server: a film and an episode on the card that the
+  server has too are matched (gone from On This Phone), play from the
+  card, and the server shows the watched state afterwards; how long the
+  matching takes with the full library.
+
+## Download folder on the phone (issue 72)
+
+Covered in the cloud by `tests/test_download_folder.py` with a folder in a
+temporary directory ([downloads](downloads.md#a-folder-of-your-own)). Not
+checked on a card or with a portal path.
+
+- [ ] Choose a folder on the microSD card (file chooser): a film and an
+  episode download into `Movies/…` and `Shows/…`, play, and another
+  player or a local Jellyfin recognises the names and the subtitles.
+- [ ] Take the card out during a download: the Downloads page shows the
+  folder banner, nothing is written to the phone's storage; with the card
+  back Try Again (or mounting it) continues.
+- [ ] Finished downloads with the card out read "Not available"; they play
+  again with the card in.
+- [ ] Change from the app to the card and use Move Downloads: the files are
+  copied, the old ones go, playing still works after a restart.
+
 ## Downloads and offline mode on the phone (issues 41–45)
 
 Covered in the cloud by `tests/test_downloads.py`,
@@ -109,14 +134,27 @@ against a real server.
 
 - [ ] (owner's server) Download a movie as *Original*: it completes, the
   file plays offline, and breaking the connection half way (flight mode)
-  continues with `Range` instead of starting again.
-- [ ] Download a movie as 720p: the converted `stream.mp4` plays and can
-  be seeked; if it cannot, note it here and in [downloads](downloads.md).
+  continues with `Range` instead of starting again. (phone 2026-12-01,
+  reported on issue 42: a 990 MB *Original* download completed and
+  `Range` resume worked against the real server)
+- [ ] (issue 42) Download a movie as 720p: the conversion completes, the
+  converted `stream.mp4` plays offline and can be seeked forward and back;
+  if it cannot, note it here and in [downloads](downloads.md).
 - [ ] With the account's *Allow media downloading* off: Ephyra says so
   once and downloads 720p.
-- [ ] *Any Wi-Fi*: no download on mobile data; *Mobile Data Too* downloads
-  there. (The metered flag comes through the network portal in the
-  Flatpak.)
+- [ ] (issue 42) *Any Wi-Fi* (the default): no download on mobile data, a
+  download on an unmetered Wi-Fi; a Wi-Fi set to metered counts as mobile
+  data; *Mobile Data Too* downloads on mobile data. (The metered flag
+  comes through the network portal in the Flatpak and, since
+  phosh-toolkit `v0.10.0`, from NetworkManager's active devices.)
+- [ ] (issue 42) *Any Wi-Fi* on mobile data with a VPN (WireGuard,
+  Tailscale) up, and with the phone's own hotspot on: no download.
+  `v0.10.0`, the tag Ephyra pins, still counts these as free; the fix is
+  nexumia-de/phosh-toolkit#80, open on 2026-12-16 and in no tag yet. Run
+  this check only after Ephyra pins a toolkit tag with it (the weekly
+  update check opens that pull request).
+- [ ] (owner only) Tag phosh-toolkit once nexumia-de/phosh-toolkit#80 is
+  merged.
 - [ ] Flight mode, start the app: it opens on Downloads with the banner;
   watch a downloaded episode to the end, then leave flight mode: the
   banner goes and Continue Watching and the played badge on the server

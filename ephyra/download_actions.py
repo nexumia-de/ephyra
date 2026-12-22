@@ -72,8 +72,33 @@ def retry(window, item_id):
     """Run a paused or failed download again, with its subtitles and
     images."""
     downloads = window.offline.downloads
+    if downloads.name_taken(item_id):
+        _ask_new_name(window, item_id)
+        return
     for job_id in downloads.job_ids(item_id):
         downloads.downloader.resume(job_id)
+
+
+def _ask_new_name(window, item_id):
+    """A file with the download's name is in the folder; it is never
+    replaced. Offer a free name (the old file stays)."""
+    dialog = Adw.AlertDialog(
+        heading="File Already There",
+        body="The download folder already has a file with this name. "
+             "Home Cinema did not replace it.")
+    dialog.add_response("cancel", "Cancel")
+    dialog.add_response("rename", "Save Under a New Name")
+    dialog.set_response_appearance("rename", Adw.ResponseAppearance.SUGGESTED)
+    dialog.set_default_response("rename")
+    dialog.set_close_response("cancel")
+
+    def answered(_dialog, response):
+        if response == "rename":
+            window.offline.downloads.save_under_new_name(
+                item_id, lambda error: error is not None
+                and window.toast(f"Can\u2019t download: {error}"))
+    dialog.connect("response", answered)
+    dialog.present(window)
 
 
 def status(window, item_id, jobs=None):
@@ -85,11 +110,16 @@ def status(window, item_id, jobs=None):
     percent = f"{int(fraction * 100)} %" if fraction else ""
     if state == manager.READY:
         return text.size(record.size) if record and record.size else "On this phone"
+    if state == manager.UNAVAILABLE:
+        return ("Not available · the download folder is not there"
+                if downloads.index.folder_problem(record) else "Not available · file is missing")
     if state == manager.DOWNLOADING:
         return f"Downloading · {percent}".rstrip(" ·")
     if state == manager.PAUSED_STATE:
         return "Paused · tap to continue"
     if state == manager.FAILED_STATE:
+        if downloads.name_taken(item_id):
+            return "Failed: a file with this name is already there · tap to choose"
         problem = downloads.problem(item_id, jobs)
         return f"Failed{': ' + problem if problem else ''} · tap to try again"
     if not downloads.downloader.allowed:

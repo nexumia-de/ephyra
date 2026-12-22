@@ -36,6 +36,9 @@ def item_button(window, item):
             show("Downloaded", "checkbox-checked-symbolic", "Remove Download")
         elif state in (manager.FAILED_STATE, manager.PAUSED_STATE):
             show("Download Stopped · Try Again", "view-refresh-symbolic")
+        elif state == manager.UNAVAILABLE:
+            show("Not on This Phone Now", "dialog-warning-symbolic",
+                 "The download folder is not there. Tap to remove the download.")
         else:
             show(f"Downloading{percent}", "process-stop-symbolic", "Cancel Download")
 
@@ -43,11 +46,11 @@ def item_button(window, item):
         state, _fraction = offline.downloads.state(item_id)
         if state == manager.NONE:
             offline.downloads.add(item, done=lambda error: error is not None
-                                  and window.toast(f"Can't download: {error}"))
+                                  and window.toast(f"Can\u2019t download: {error}"))
         elif state in (manager.FAILED_STATE, manager.PAUSED_STATE):
             download_actions.retry(window, item_id)
-        elif state == manager.READY:
-            download_actions.remove(window, [item_id], f"Removed {item.get('Name', 'download')}")
+        elif state in (manager.READY, manager.UNAVAILABLE):
+            download_actions.remove(window, [item_id], f"Removed “{item.get('Name', 'download')}”")
         else:
             offline.downloads.cancel(item_id)
 

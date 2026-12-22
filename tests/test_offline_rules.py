@@ -3,8 +3,10 @@ for a download, the quality presets, the smart downloads rule, the
 outbox and its conflict rule, the index on disk and the local
 catalog (docs/downloads.md)."""
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 import pytest
+from phosh_toolkit import download_fetch
 from phosh_toolkit.http import NETWORK, SERVER, HttpError
 
 from ephyra.offline import outbox, plan, quality, smart
@@ -353,11 +355,19 @@ def test_orphans_are_removed_at_start(tmp_path):
     stray = index.path(plan.media_target("f" * 32, "mkv"))
     stray.parent.mkdir(parents=True)
     stray.write_bytes(b"x")
-    part = index.path(keep.media).with_name(index.path(keep.media).name + ".part")
-    part.write_bytes(b"y")
+    media = index.path(keep.media)
+    part = download_fetch.part_path(media)
+    state = Path(f"{part}.json")
+    old = media.with_name(media.name + ".part")
+    for path in (part, state, old):
+        path.write_bytes(b"y")
     index.forget_orphans()
     assert not stray.exists() and not stray.parent.exists()
-    assert index.path(keep.media).exists() and part.exists()
+    assert media.exists() and part.exists() and state.exists()
+    # The visible part of toolkit v0.10.0 is leftover.
+    assert not old.exists()
+    index.delete_files([keep.media])
+    assert not part.exists() and not state.exists()
 
 
 def test_the_catalog_answers_like_the_server_from_what_is_downloaded(tmp_path):

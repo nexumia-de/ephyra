@@ -4,7 +4,7 @@ playback behaviour and the account."""
 from gi.repository import Adw, GLib, Gtk
 from phosh_toolkit.style import style_row
 
-from ephyra import preferences_downloads, settings
+from ephyra import preferences_downloads, preferences_library, settings
 from ephyra.setup import connection_form
 
 
@@ -17,7 +17,7 @@ class PreferencesDialog(Adw.PreferencesDialog):
 
         connection_page = Adw.PreferencesPage(
             title="Connection", icon_name="network-server-symbolic")
-        self.form = connection_form(window, account, toast=self.toast)
+        self.form = connection_form(window, account)
         for group in self.form.groups:
             connection_page.add(group)
         actions = Adw.PreferencesGroup()
@@ -71,6 +71,7 @@ class PreferencesDialog(Adw.PreferencesDialog):
         self.remove(connection_page)
         self.add(general_page)
         self.add(preferences_downloads.build(window, self))
+        self.add(preferences_library.build(window))
         self.add(connection_page)
 
         account_group = Adw.PreferencesGroup(title="Account")
@@ -84,6 +85,19 @@ class PreferencesDialog(Adw.PreferencesDialog):
         user.add_suffix(sign_out)
         account_group.add(user)
         connection_page.add(account_group)
+        self.connect("notify::visible-page", self._on_page_changed)
+
+    def _on_page_changed(self, *_):
+        # When the focus was inside the page left behind, the view stack
+        # moves it to the first widget of the new page: on Connection the
+        # Server Address, with its text selected and the on-screen
+        # keyboard over the page (#51, adaptive rule 11). The move also
+        # selects the whole text, which stays highlighted without focus.
+        focus = self.get_focus()
+        if isinstance(focus, Gtk.Editable):
+            self.set_focus(None)
+            position = focus.get_position()
+            focus.select_region(position, position)
 
     def toast(self, message):
         self.add_toast(Adw.Toast(title=GLib.markup_escape_text(message)))
@@ -109,8 +123,9 @@ class PreferencesDialog(Adw.PreferencesDialog):
                 return
             ids = {a["Id"] for a in answers.values() if isinstance(a, dict)}
             if conn.account.server_id and conn.account.server_id not in ids:
-                self.toast("That is a different server. Sign out first to "
-                           "use it.")
+                self.form.server_message.show(
+                    "That is a different server. Sign out first to use it.",
+                    self.form.remote)
                 return
             self.form.apply(conn.account)
             conn.save()

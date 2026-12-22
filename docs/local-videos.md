@@ -1,0 +1,125 @@
+---
+type: Concept
+title: Videos from folders on the phone
+description: How Ephyra finds films and series that are files in a video folder (names, .nfo files, posters, subtitles), matches them to the server's items, shows the rest on Home under On This Phone, plays them and keeps their watched state on the phone until the server has them.
+tags: [local-videos, folders, scanner, nfo, offline, matching]
+resource: ../ephyra/videos/
+generated: { by: claude-code/5.5, at: 2026-12-17T21:00:00Z }
+sources:
+  - id: issue-73
+    resource: https://github.com/nexumia-de/ephyra/issues/73
+    title: Local videos from folders on the phone (owner's decision of 2026-12-17)
+  - id: folders
+    resource: ../../phosh-toolkit/docs/folders.md
+    title: The shared folder list and chooser (toolkit v0.11.0)
+  - id: items-controller
+    resource: https://github.com/jellyfin/jellyfin/blob/master/Jellyfin.Api/Controllers/ItemsController.cs
+    title: GetItems with includeItemTypes, recursive, fields=ProviderIds, enableImages, enableUserData
+---
+
+# Overview
+
+Issue #73[^issue-73]. Films and series the user has as files
+(`~/Videos`, a memory card, any folder) are found, shown and played
+without a server. Code: `ephyra/videos/` (no GTK except what the pages
+add), `preferences_library.py`.
+
+# What is there
+
+- **Preferences → Library → Video Folders**: `phosh_toolkit.folder_group`
+  with `~/Videos` (switchable) and folders added through the file chooser
+  portal; saved as `video_folders` and `video_default_on` in the account
+  file. The manifest has `--filesystem=xdg-videos:ro` for `~/Videos`
+  only; chosen folders are portal paths and need no permission
+  ([downloads](downloads.md#a-folder-of-your-own)). A "Found" row says
+  "3 films · 2 series".
+- **Scan** (`scanner.py`, `names.py`, `nfo.py`): a plain `os.walk` in a
+  worker, no links followed, hidden and extras folders (`extras`,
+  `trailers`, `featurettes`, `sample`, `subs`, …) skipped. Names as
+  Jellyfin and Kodi: `Title (Year)`, scene style `Title.2019.1080p.mkv`,
+  `S01E02`, `S01E01-E02`, `1x02`; the series comes from the file name,
+  else from the folder above `Season 01`/`Specials`. `<name>.nfo`,
+  `movie.nfo`, `tvshow.nfo`: title, year, plot, runtime, TMDb and IMDb ids
+  (files over 1 MB, with a DOCTYPE or in an encoding Python cannot decode are ignored; the declared encoding or a BOM is decoded first, so Shift_JIS, Big5 and UTF-16 are read). Images beside
+  the files: `poster`/`folder`/`cover`, `fanart`/`backdrop`,
+  `<name>-poster`, `<name>-thumb`; subtitles `<name>.<language>[.forced].srt`
+  (the naming of #72, so downloads in such a folder are found too). No
+  online lookup, nothing is read from inside the videos.
+- **Index** (`library.py`): `local-videos.json` in the data directory,
+  shown at once at start and replaced by each scan; an entry's id is a
+  hash of title and year (series, season, number), so the same film in
+  two folders counts once and state survives a rescan. Entries of a
+  folder that is listed but missing (card out) are kept and listed
+  again when it is back; entries of removed folders go.
+- **Pages**: `items.py` makes the server's item dicts (`LocalOnly`,
+  ids start with `local-`), `catalog.py` answers like the downloads'
+  catalog; Home gets **On This Phone** (started films and next
+  episodes first, then films and series), series, season and film pages
+  are the normal detail pages, marked "Only on this phone", without
+  Download and Smart Downloads. Offline, with only videos, the app opens
+  on Home ("Offline · Showing videos on this phone").
+- **Playing** (`stream.py`): a `LocalStream` (`file://` into `playbin3`)
+  with the `.srt` files as subtitles; nothing is asked of the server
+  (`Player.local_only`). The next episode comes from the catalog.
+- **State** (`local-state.json`): watched, resume position (played from
+  90 %, none in the first 5 %), favourite, kept on the phone only;
+  `Watching` routes local ids to `LocalVideos`. A file without runtime in
+  its `.nfo` learns it from the player.
+
+# Matched to the server
+
+Whenever the server can be reached (at start, back online, after each
+scan) `Offline.match_videos` asks it in a worker (`server.py`): every
+film and series with `fields=ProviderIds,ProductionYear`, no images,
+with user data (`Jellyfin.provider_items`, ItemsController.GetItems[^items-controller]),
+and the episodes of the series that matched (`episodes_from`).
+`matching.py` (pure) decides:
+
+- A film: the TMDb or IMDb id of its `.nfo` file, else title and year
+  (titles compared by letters and digits only, case folded; both years
+  needed; two server films of that title and year match none).
+- A series: the ids of `tvshow.nfo`, else its name, and the year where
+  both know it; an ambiguous name matches none. An episode: season and
+  number in the matched series.
+
+A matched video (`LocalVideos.matches`, {entry id: server id}, kept in
+memory only) is the server's: it leaves the On This Phone row (a series
+once all its episodes are matched), and the server's own film or episode
+plays the file (`stream.stream_for` resolves the server id; the player
+sees a `file://` stream that is not `local_only`), so watched state,
+position, segments and the next episode go through the server as for
+downloads, and into the outbox offline. Without a route the matches are
+dropped, so offline every video plays and counts on the phone again.
+
+**Hand-over** (`handover.py`): the phone's state of a matched video goes
+to the server if the server's `LastPlayedDate` is older or missing and
+the server does not have it watched ("newer wins", as
+[offline progress](downloads.md#watching-offline)): watched with its
+date, else the resume position; a favourite is added. Then the phone
+forgets that state; a state changed during the hand-over, or one the
+server refused, stays for the next time. After a reconnect the
+hand-over waits until the outbox is sent, so it compares with the
+server's newest dates. An upload of a file to the
+server (#74) is handed over the same way once the server lists it.
+
+**Home**: videos only on the phone are added to Continue Watching (by
+when they were watched, among the server's) and Next Up (the next episode
+of a started series), `VideoCatalog.with_home`.
+
+# Not yet
+
+- Searching local videos.
+- Scan time on a microSD card is on the [owner checks](owner-checks.md).
+
+# Tests
+
+`tests/test_local_videos.py` (names, nfo, scan, library, catalog, state,
+stream), `tests/test_video_matching.py` (matching, hand-over against the
+demo server, the row without matched videos, Home rows),
+`tests/test_local_videos_ui.py` (Home row, pages, offline start,
+preferences, playing a clip without server requests, a server episode
+playing its file on the phone and reporting to the server). The demo
+library has TMDb ids for *Northern Lights* and *Harbour Tales*.
+
+[^issue-73]: https://github.com/nexumia-de/ephyra/issues/73
+[^items-controller]: https://github.com/jellyfin/jellyfin/blob/master/Jellyfin.Api/Controllers/ItemsController.cs

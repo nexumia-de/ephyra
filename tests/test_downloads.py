@@ -60,6 +60,17 @@ def test_a_movie_downloads_with_the_token_as_header_and_plays_from_disk(offline,
     assert json.loads((downloads.root / "index.json").read_text())["records"][0]["id"] == MOVIE
 
 
+def test_download_changes_arrive_while_frames_are_slow(offline, slow_frames,
+                                                       monkeypatch):
+    # The engine's worker threads hand over at default priority; as an idle
+    # source the change never arrived while a spinner kept redrawing (#21).
+    jobs = []
+    monkeypatch.setattr(offline.downloads, "_on_job",
+                        lambda job: jobs.append(job) or GLib.SOURCE_REMOVE)
+    offline.downloads._from_worker("job")
+    run_until(lambda: jobs, timeout=3)
+
+
 def test_nothing_is_fetched_while_the_network_condition_is_not_met(signed_in, demo):
     service = Offline(signed_in)
     downloads = service.downloads
@@ -290,3 +301,17 @@ def test_the_local_files_are_those_the_player_gets(offline, demo):
     assert stream.uri.startswith("file://") and stream.local
     assert stream.method == "DirectPlay" and stream.subtitle_path is None
     assert stream_for(offline.downloads, item(demo, EPISODE)) is None
+
+
+def test_a_download_request_gets_the_cancellable_of_the_engine(offline, demo):
+    from types import SimpleNamespace
+    from gi.repository import Gio
+    from ephyra.offline import plan
+    seen = []
+    jellyfin = offline.downloads.conn.jellyfin
+    real = jellyfin.http.open
+    jellyfin.http.open = lambda *a, **kw: seen.append(kw.get("cancellable")) or real(*a, **kw)
+    cancellable = Gio.Cancellable()
+    job = SimpleNamespace(id=plan.job_id(plan.MEDIA, MOVIE))
+    offline.downloads._open_request(job, {}, cancellable)[2].close()
+    assert seen == [cancellable]
