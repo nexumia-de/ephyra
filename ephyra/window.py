@@ -4,11 +4,12 @@ from phosh_toolkit.proxy import MediaProxy
 
 from ephyra import NAME, text
 from ephyra import connection as connection_module
-from ephyra.browse import MainPage, SearchPage
+from ephyra.browse import MainPage
 from ephyra.detail import DetailPage
 from ephyra.images import Images
 from ephyra.offline.service import Offline
 from ephyra.player import PlayerPage
+from ephyra.search_page import SearchPage
 from ephyra.setup import SetupPage
 
 

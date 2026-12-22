@@ -115,11 +115,12 @@ def test_without_the_server_the_app_opens_on_the_downloads_and_goes_on_when_it_i
     assert main.banner.get_revealed()
     assert main.banner.get_title() == "Offline · Showing downloads"
     assert main.banner.get_button_label() == "Try Again"
-    # The libraries stay in the sidebar, not available; search too.
+    # The libraries stay in the sidebar, not available; search finds the
+    # downloads (test_local_videos_ui.py).
     rows = [main.sidebar_list.get_row_at_index(i) for i in range(5)]
     assert [r.key for r in rows if r][:2] == ["home", "downloads"]
     assert not rows[2].get_sensitive() and rows[2].get_tooltip_text() == "Not available offline"
-    assert not main.search.get_sensitive()
+    assert main.search.get_sensitive()
     # Home: only what is on the phone.
     main.show("home")
     home = main.content_pages["home"]

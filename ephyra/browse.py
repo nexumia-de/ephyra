@@ -1,5 +1,5 @@
 """The library: a sidebar with Home and the user's libraries, the home
-sections, library grids and search."""
+sections and library grids."""
 import logging
 
 from gi.repository import Adw, Gio, Gtk, Pango
@@ -240,8 +240,10 @@ class MainPage(Adw.NavigationPage):
         server = self.conn.account.server_name or "Jellyfin"
         self.sidebar_title.set_subtitle(f"{server} · {state_text(self.conn)}")
         offline = self.conn.state == OFFLINE
-        self.search.set_sensitive(not offline)
-        self.search.set_tooltip_text(NOT_OFFLINE if offline else "Search")
+        # Offline, search finds what is on the phone (offline/search.py).
+        searchable = not offline or self.window.offline.has_local()
+        self.search.set_sensitive(searchable)
+        self.search.set_tooltip_text("Search" if searchable else NOT_OFFLINE)
         if offline:
             if self.window.offline.downloads.has_downloads():
                 self.banner.set_title("Offline · Showing downloads")
@@ -351,62 +353,3 @@ class HomeView(Gtk.Stack):
             self.add_named(Gtk.ScrolledWindow(
                 child=clamp, hscrollbar_policy=Gtk.PolicyType.NEVER), "content")
         self.set_visible_child_name("content")
-
-
-class SearchPage(Adw.NavigationPage):
-    def __init__(self, window):
-        super().__init__(title="Search", tag="search")
-        self.window = window
-        self.entry = Gtk.SearchEntry(hexpand=True,
-                                     placeholder_text="Search Library")
-        self.entry.connect("search-changed", self._on_changed)
-        self.entry.connect("activate", self._on_changed)
-        header = Adw.HeaderBar(title_widget=Adw.Clamp(maximum_size=400,
-                                                      child=self.entry))
-        self.store = Gio.ListStore.new(widgets.Item)
-        self.stack = Gtk.Stack()
-        self.stack.add_named(Adw.StatusPage(
-            icon_name="system-search-symbolic", title="Search Your Library"),
-            "start")
-        self.stack.add_named(Adw.StatusPage(
-            icon_name="system-search-symbolic", title="No Results",
-            description="Try a different search"), "empty")
-        self.stack.add_named(widgets.loading_page(), "loading")
-        grid = widgets.CardGrid(window.images, self.store, window.show_item)
-        self.stack.add_named(Gtk.ScrolledWindow(
-            child=grid, hscrollbar_policy=Gtk.PolicyType.NEVER), "results")
-        view = Adw.ToolbarView(content=self.stack)
-        view.add_top_bar(header)
-        self.set_child(view)
-        self.connect("shown", lambda *_: self.entry.grab_focus())
-        self._generation = 0
-
-    def _on_changed(self, *_):
-        term = self.entry.get_text().strip()
-        self._generation += 1
-        if len(term) < 2:
-            self.stack.set_visible_child_name("start")
-            return
-        self.stack.set_visible_child_name("loading")
-        generation = self._generation
-        jellyfin = self.window.connection.jellyfin
-
-        def search():
-            return jellyfin.items(
-                search=term, recursive=True, limit=60,
-                types="Movie,Series,Episode,MusicAlbum,Audio,BoxSet")
-
-        def done(result, error):
-            if generation != self._generation:
-                return
-            if error is not None:
-                self.window.toast(str(error))
-                self.stack.set_visible_child_name("start")
-                return
-            self.store.remove_all()
-            for data in result.get("Items", []):
-                self.store.append(widgets.Item(data))
-            self.stack.set_visible_child_name(
-                "results" if self.store.get_n_items() else "empty")
-
-        self.window.connection.call(search, done)

@@ -1,12 +1,17 @@
 """Videos of the video folders that the server has too
 (docs/local-videos.md#matched-to-the-server): matching by ids, title and
 year, series and number; handing the phone's state over; the Home rows
-and playing the file of a server item."""
+playing the file of a server item, and searching what is on the
+phone."""
+from types import SimpleNamespace
+
 import pytest
+from phosh_toolkit.http import NETWORK, HttpError
 
 from conftest import run_until
 from ephyra.api import Jellyfin
 from ephyra.demo import PASSWORD
+from ephyra.offline.search import on_phone
 from ephyra.videos import handover, matching
 from ephyra.videos.catalog import VideoCatalog
 from ephyra.videos.library import LocalVideos
@@ -169,3 +174,52 @@ def test_home_gets_the_phones_started_videos(videos):
     videos.set_matches({heat: "x"})
     assert heat not in [i["Id"] for i in catalog.with_home(
         [("Continue Watching", [], "landscape", None)])[0][1]]
+
+
+class Downloads:
+    """The downloads' catalog and index as `search.on_phone` reads them."""
+
+    def __init__(self, movies=(), series=None):
+        self._movies, self._series = list(movies), dict(series or {})
+
+    def movies(self):
+        return self._movies
+
+    def series_ids(self):
+        return sorted(self._series)
+
+    def item(self, series_id):
+        series = self._series[series_id][0]
+        if series is None:
+            raise HttpError(NETWORK, "not kept")
+        return series
+
+    def episodes(self, series_id):
+        return self._series[series_id][1]
+
+
+def test_search_finds_the_videos_only_on_the_phone_and_offline_the_downloads(videos):
+    downloads = Downloads(
+        movies=[{"Id": "d1", "Type": "Movie", "Name": "The Heat Wave"}],
+        series={"s1": ({"Id": "s1", "Type": "Series", "Name": "Tidewater"},
+                       [{"Id": "e1", "Type": "Episode", "Name": "High Tide"}]),
+                "s2": (None, [{"Id": "e2", "Type": "Episode", "Name": "Tide Pools"}])})
+    offline = SimpleNamespace(videos=videos, catalog=downloads, index=downloads)
+
+    def names(term, **kw):
+        return [i["Name"] for i in on_phone(offline, term, **kw)]
+
+    # Letters and digits, case folded; films, then series, then episodes.
+    assert names("HEAT") == ["Heat"]
+    assert names("harbour.tales") == ["Harbour Tales"]
+    assert names("tide") == ["The Tide"]
+    assert names("tide", downloads=True) == ["Tidewater", "High Tide", "The Tide", "Tide Pools"]
+    assert names("heat", downloads=True) == ["Heat", "The Heat Wave"]
+    assert names("  ") == [] and names("zzz", downloads=True) == []
+    assert all(i["LocalOnly"] for i in on_phone(offline, "a"))
+    assert len(on_phone(offline, "e", limit=2)) == 2
+    # What the server has comes with the server's results.
+    videos.set_matches({by_title(videos, "Heat"): "x",
+                        by_title(videos, "Harbour Tales 1x2"): "y"})
+    assert names("heat") == [] and names("tide") == []
+    assert names("harbour") == ["Harbour Tales"]      # not all its episodes
