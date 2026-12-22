@@ -33,16 +33,17 @@ def _downloads(offline):
     return found
 
 
-def on_phone(offline, term, downloads=False, limit=LIMIT):
+def on_phone(offline, term, downloads=False, videos=True, limit=LIMIT):
     """Items on the phone whose name contains `term` (letters and digits,
     case folded, as matching compares titles): films (and other videos)
     first, then series, then episodes, each by name. `downloads` adds
     the downloads, which the server's search finds itself when it can be
-    reached."""
+    reached; `videos=False` leaves out the video folders."""
     wanted = key(term)
     if not wanted:
         return []
-    found = _videos(offline) + (_downloads(offline) if downloads else [])
+    found = ((_videos(offline) if videos else [])
+             + (_downloads(offline) if downloads else []))
     seen, hits = set(), []
     for item in found:
         if item["Id"] not in seen and _hit(item, wanted):

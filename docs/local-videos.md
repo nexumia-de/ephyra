@@ -111,9 +111,15 @@ of a started series), `VideoCatalog.with_home`.
 `ephyra/offline/search.py` (pure), `search_page.py`. Online the
 server's results come first and the films, series and episodes only on
 the phone follow them (matched ones are already among the server's).
-Offline the Search button stays on when there is something on the
-phone ("Search This Phone"): the downloads and the videos are searched
-without a request; offline nothing is matched, so a downloaded series
+Until the server has answered which videos it has
+(`Offline.videos_matched`, set by `match_videos`), the video folders are
+left out online, so a video the server also has is never listed twice
+with the phone mark. When the server's search fails, everything on the
+phone is listed (downloads and videos). Offline the Search button stays
+on when there is something on the phone ("Search This Phone"), and it
+follows the downloads and the scans (`MainPage._update_search`): the
+downloads and the videos are searched without a request; offline
+nothing is matched, so a downloaded series
 and its copy in a folder are both listed. Names are compared like
 matched titles (`matching.key`: letters and digits, case folded, the
 term anywhere in the name); films first, then series, then episodes.
@@ -135,7 +141,9 @@ demo server, the row without matched videos, Home rows),
 preferences, playing a clip without server requests, a server episode
 playing its file on the phone and reporting to the server, search
 online and offline); `test_search_finds_the_videos_only_on_the_phone_and_offline_the_downloads`
-for the search rules. The demo
+for the search rules; `test_search_without_an_answer_from_the_server_shows_all_on_the_phone`
+and `test_offline_search_turns_on_when_a_scan_finds_videos` for the
+failed search and the Search button. The demo
 library has TMDb ids for *Northern Lights* and *Harbour Tales*.
 
 [^issue-73]: https://github.com/nexumia-de/ephyra/issues/73

@@ -94,6 +94,9 @@ class MainPage(Adw.NavigationPage):
         self.set_child(self.split)
         self._state_handler = self.conn.connect("state-changed", self._on_state)
         self._on_state()
+        # Offline, Search depends on what is on the phone.
+        self._local_handlers = [(source, source.connect("changed", self._update_search))
+                                for source in (window.offline.downloads, window.offline.videos)]
         self.reload()
 
     def close(self):
@@ -103,6 +106,9 @@ class MainPage(Adw.NavigationPage):
         if self._state_handler:
             self.conn.disconnect(self._state_handler)
             self._state_handler = 0
+        for source, handler in self._local_handlers:
+            source.disconnect(handler)
+        self._local_handlers = []
 
     # --- sidebar -------------------------------------------------------
 
@@ -236,14 +242,17 @@ class MainPage(Adw.NavigationPage):
         self.banner.set_revealed(self.conn.state == OFFLINE
                                  and not self._showing_error())
 
+    def _update_search(self, *_):
+        """Offline, search finds what is on the phone (offline/search.py)."""
+        searchable = self.conn.state != OFFLINE or self.window.offline.has_local()
+        self.search.set_sensitive(searchable)
+        self.search.set_tooltip_text("Search" if searchable else NOT_OFFLINE)
+
     def _on_state(self, *_):
         server = self.conn.account.server_name or "Jellyfin"
         self.sidebar_title.set_subtitle(f"{server} · {state_text(self.conn)}")
         offline = self.conn.state == OFFLINE
-        # Offline, search finds what is on the phone (offline/search.py).
-        searchable = not offline or self.window.offline.has_local()
-        self.search.set_sensitive(searchable)
-        self.search.set_tooltip_text("Search" if searchable else NOT_OFFLINE)
+        self._update_search()
         if offline:
             if self.window.offline.downloads.has_downloads():
                 self.banner.set_title("Offline · Showing downloads")

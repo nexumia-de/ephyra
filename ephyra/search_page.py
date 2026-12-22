@@ -19,12 +19,10 @@ class SearchPage(Adw.NavigationPage):
                                                       child=self.entry))
         self.store = Gio.ListStore.new(widgets.Item)
         self.stack = Gtk.Stack()
-        start = Adw.StatusPage(icon_name="system-search-symbolic",
-                               title="Search Your Library")
-        if window.offline.offline:
-            self.entry.set_placeholder_text("Search This Phone")
-            start.set_description("Offline · Finds downloads and videos on this phone")
-        self.stack.add_named(start, "start")
+        self.start = Adw.StatusPage(icon_name="system-search-symbolic",
+                                    title="Search Your Library")
+        self._show_mode()
+        self.stack.add_named(self.start, "start")
         self.stack.add_named(Adw.StatusPage(
             icon_name="system-search-symbolic", title="No Results",
             description="Try a different search"), "empty")
@@ -35,10 +33,22 @@ class SearchPage(Adw.NavigationPage):
         view = Adw.ToolbarView(content=self.stack)
         view.add_top_bar(header)
         self.set_child(view)
-        self.connect("shown", lambda *_: self.entry.grab_focus())
+        self.connect("shown", self._on_shown)
         self._generation = 0
 
+    def _show_mode(self):
+        """Offline the field says it searches the phone."""
+        offline = self.window.offline.offline
+        self.entry.set_placeholder_text("Search This Phone" if offline else "Search Library")
+        self.start.set_description("Offline · Finds downloads and videos on this phone"
+                                   if offline else None)
+
+    def _on_shown(self, *_):
+        self._show_mode()
+        self.entry.grab_focus()
+
     def _on_changed(self, *_):
+        self._show_mode()
         term = self.entry.get_text().strip()
         self._generation += 1
         if len(term) < 2:
@@ -60,8 +70,12 @@ class SearchPage(Adw.NavigationPage):
         def done(result, error):
             if generation != self._generation:
                 return
-            # Videos only on the phone follow the server's results.
-            mine = phone_search.on_phone(offline, term)
+            # Videos only on the phone follow the server's results; those
+            # it may have are left out until it said which it has. Without
+            # an answer, everything on the phone.
+            alone = error is not None
+            mine = phone_search.on_phone(offline, term, downloads=alone,
+                                         videos=alone or offline.videos_matched)
             if error is not None:
                 self.window.toast(str(error))
                 if not mine:

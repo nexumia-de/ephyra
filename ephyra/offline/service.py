@@ -26,6 +26,9 @@ class Offline:
         self.index = self.downloads.index
         self.catalog = Catalog(self.index)
         self.videos = LocalVideos()
+        # The server answered which videos it has: until then a video of
+        # the video folders may be on the server too (search leaves them out).
+        self.videos_matched = False
         self.video_catalog = VideoCatalog(self.videos)
         self.watching = Watching(self.downloads, self.videos)
         self.smart = SmartRunner(self.downloads, self.watching)
@@ -75,6 +78,7 @@ class Offline:
             self._reconnected()
         elif self.conn.state == OFFLINE:
             # Without the server every video plays and counts on the phone.
+            self.videos_matched = False
             self.videos.set_matches({})
         self._state = self.conn.state
 
@@ -99,6 +103,7 @@ class Offline:
                 log.info("matching the video folders: %s", error)
             elif self.conn.state in (route.LOCAL, route.REMOTE):
                 matches, handed = result
+                self.videos_matched = True
                 # Watched again meanwhile: that state waits for next time.
                 videos.set_matches(matches, [i for i in handed
                                              if videos.state.get(i) == state[i]])

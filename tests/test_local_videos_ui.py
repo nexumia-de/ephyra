@@ -194,7 +194,7 @@ def test_search_shows_the_videos_only_on_the_phone_after_the_servers(app, demo, 
     use_folder(tree)
     window, conn = window_for(app, demo, monkeypatch)
     run_until(lambda: window.main is not None and conn.state == REMOTE)
-    run_until(lambda: window.offline.videos.matches, 10)
+    run_until(lambda: window.offline.videos_matched, 10)
     page = search(window, "al")
     names = [page.store.get_item(i).data["Name"] for i in range(page.store.get_n_items())]
     # The server's Harbour Tales once, the phone's Alien last, with its mark.
@@ -204,6 +204,48 @@ def test_search_shows_the_videos_only_on_the_phone_after_the_servers(app, demo, 
     assert shown["Alien"].phone.get_visible()
     assert shown["Alien"].phone.get_tooltip_text() == "Only on this phone"
     assert not shown["Salt and Iron"].phone.get_visible()
+    # Before the server said which videos it has, the folder's copy of
+    # Harbour Tales would come again: the folders are left out until then.
+    window.offline.videos_matched = False
+    page = search(window, "al")
+    items = [page.store.get_item(i).data for i in range(page.store.get_n_items())]
+    assert items and not any(i.get("LocalOnly") for i in items)
+    window.destroy()
+
+
+def test_search_without_an_answer_from_the_server_shows_all_on_the_phone(
+        app, demo, monkeypatch, tree):
+    from phosh_toolkit.http import NETWORK, HttpError
+    from test_offline_ui import MOVIE
+    use_folder(tree)
+    window, conn = window_for(app, demo, monkeypatch, seed=True)
+    run_until(lambda: window.main is not None and conn.state == REMOTE)
+    run_until(lambda: window.offline.videos_matched, 10)
+    downloaded = window.offline.index.item(MOVIE)["Name"]
+
+    def fails(**_):
+        raise HttpError(NETWORK, "No route to the server")
+    monkeypatch.setattr(conn.jellyfin, "items", fails)
+    page = search(window, downloaded)
+    assert downloaded in dict(cards(page))
+    page = search(window, "alien")
+    assert [t for t, _ in cards(page)] == ["Alien"]
+    window.destroy()
+
+
+def test_offline_search_turns_on_when_a_scan_finds_videos(app, demo, monkeypatch, tree):
+    from ephyra.videos import folders
+    demo.stop()
+    window, conn = window_for(app, demo, monkeypatch)
+    run_until(lambda: conn.state == OFFLINE and window.main is not None)
+    main = window.main
+    assert not main.search.get_sensitive()
+    assert main.search.get_tooltip_text() == "Not available offline"
+    conn.account.video_folders = [str(tree)]
+    conn.account.video_default_on = False
+    folders.rescan(window.offline.videos, conn.account)
+    run_until(lambda: main.search.get_sensitive(), 10)
+    assert main.search.get_tooltip_text() == "Search"
     window.destroy()
 
 
