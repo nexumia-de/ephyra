@@ -2,6 +2,7 @@
 widgets: the names on the server, the queue against a WebDAV server, the
 scan and the hand-over of the phone's state against the demo server."""
 import json
+import threading
 
 import pytest
 from phosh_toolkit import upload_channel
@@ -220,9 +221,9 @@ def test_another_file_on_the_server_is_never_replaced(offline, webdav):
     (folder / "Heat (1995).mkv").write_bytes(b"another cut")
     (folder / "Heat (1995).nfo").write_bytes(b"the server's own")
     assert add(offline, [heat]) is None
+    # The server's own .nfo is no reason to complain: only the video is.
     run_until(lambda: offline.uploads.state(heat)[0] == uploads.STOPPED)
-    assert "on the server already" in offline.uploads.problem(heat)
-    # The server's own .nfo is no reason to complain.
+    assert offline.uploads.problem(heat) == "Heat (1995).mkv is on the server already"
     run_until(lambda: [j.id for j in offline.uploads.uploader.jobs()] == [f"{heat}|video"])
     assert (folder / "Heat (1995).mkv").read_bytes() == b"another cut"
     assert (folder / "Heat (1995).nfo").read_bytes() == b"the server's own"
@@ -230,6 +231,57 @@ def test_another_file_on_the_server_is_never_replaced(offline, webdav):
     (folder / "Heat (1995).mkv").unlink()
     offline.uploads.retry([heat])
     run_until(lambda: offline.uploads.state(heat)[0] == uploads.UPLOADED)
+
+
+def test_a_kept_nfo_never_shows_the_upload_as_stopped(offline, webdav):
+    """Between the worker's failure and the main loop dropping the job:
+    Try Again there found no failed video, and the upload then stopped."""
+    heat = film(offline, "Heat")
+    folder = webdav.root / "movies/Heat (1995)"
+    folder.mkdir()
+    (folder / "Heat (1995).nfo").write_bytes(b"the server's own")
+    failed, go_on = threading.Event(), threading.Event()
+    uploader = offline.uploads.uploader
+    tell = uploader.notify
+
+    def hold(job):
+        if job is not None and job.state == "failed":
+            failed.set()
+            go_on.wait(10)
+        tell(job)
+    uploader.notify = hold
+    try:
+        assert add(offline, [heat]) is None
+        assert failed.wait(10)
+        assert uploader.get(f"{heat}|nfo").state == "failed"
+        assert offline.uploads.state(heat) == (uploads.WAITING, 0)
+        assert offline.uploads.problem(heat) == ""
+    finally:
+        go_on.set()
+    run_until(lambda: offline.uploads.state(heat)[0] == uploads.UPLOADED)
+    assert (folder / "Heat (1995).nfo").read_bytes() == b"the server's own"
+
+
+def test_a_kept_nfo_is_dropped_after_a_restart(offline, webdav):
+    """The app was closed before the main loop dropped the job."""
+    heat = film(offline, "Heat")
+    folder = webdav.root / "movies/Heat (1995)"
+    folder.mkdir()
+    (folder / "Heat (1995).nfo").write_bytes(b"the server's own")
+    done = threading.Event()
+    # The main loop never hears of what the worker did.
+    offline.uploads.uploader.notify = lambda job: (
+        job is not None and job.id == f"{heat}|video" and job.state == "done" and done.set())
+    assert add(offline, [heat]) is None
+    assert done.wait(10)
+    offline.uploads.close()
+    again = uploads.Uploads(offline.conn, offline.videos)
+    assert [j.id for j in again.uploader.jobs()] == [f"{heat}|nfo"]
+    again.start()
+    try:
+        assert not again.uploader.jobs() and not again.jobs()
+    finally:
+        again.close()
 
 
 def test_a_refused_login_waits_and_does_not_sign_out(offline, webdav):

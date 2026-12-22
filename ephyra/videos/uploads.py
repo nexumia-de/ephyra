@@ -66,6 +66,12 @@ def _is_video(job_id):
     return job_id.endswith("|" + upload_plan.VIDEO)
 
 
+def _kept(job):
+    """The server has its own .nfo or subtitle: that one stays, and the
+    job counts for nothing until it is dropped (_on_job, start)."""
+    return job.state == FAILED and job.error == EXISTS and not _is_video(job.id)
+
+
 class Uploads(GObject.Object):
     """"changed": progress, a new or finished upload, what the server
     has. "finished"(names): nothing more to send for now and these videos
@@ -97,6 +103,9 @@ class Uploads(GObject.Object):
         if self.conn.watcher is not None:
             self._handlers.append((self.conn.watcher, self.conn.watcher.connect(
                 "changed", lambda *_: self.update_allowed())))
+        for job in self.uploader.jobs():
+            if _kept(job):      # the app was closed before _on_job
+                self.uploader.cancel(job.id)
         self.uploader.start()
         self.update_allowed()
 
@@ -220,6 +229,8 @@ class Uploads(GObject.Object):
         whole queue."""
         found = {}
         for job in self.uploader.jobs():
+            if _kept(job):
+                continue    # else "Stopped" while the video is still to come
             found.setdefault(_entry_id(job.id), []).append(job)
         return found
 
@@ -248,8 +259,7 @@ class Uploads(GObject.Object):
         if job is not None:
             if job.state == DONE and _is_video(job.id):
                 self._arrived(_entry_id(job.id))
-            elif job.state == FAILED and job.error == EXISTS and not _is_video(job.id):
-                # The server has its own .nfo or subtitle: that one stays.
+            elif _kept(job):
                 self.uploader.cancel(job.id)
             if job.state in (DONE, FAILED):
                 self._ended()
