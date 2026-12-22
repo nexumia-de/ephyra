@@ -59,6 +59,26 @@ def demo():
     server.stop()
 
 
+@pytest.fixture
+def webdav(tmp_path):
+    """An upload folder with the folders of a film and a series library:
+    the toolkit's own WebDAV test server, from the same checkout as
+    phosh_toolkit."""
+    import importlib.util
+
+    import phosh_toolkit
+    path = Path(phosh_toolkit.__file__).resolve().parents[2] / "tests/lib/webdav_server.py"
+    spec = importlib.util.spec_from_file_location("webdav_server", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    root = tmp_path / "server"
+    for name in ("movies", "shows"):
+        (root / name).mkdir(parents=True)
+    server = module.WebDavServer(root).start()
+    yield server
+    server.stop()
+
+
 @pytest.fixture(scope="session")
 def pki(tmp_path_factory):
     """CA, server certificate for 127.0.0.1, client certificate as PEM and

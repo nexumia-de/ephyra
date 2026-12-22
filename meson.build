@@ -24,6 +24,7 @@ python.install_sources(
   'ephyra/detail.py',
   'ephyra/detail_downloads.py',
   'ephyra/detail_marks.py',
+  'ephyra/detail_uploads.py',
   'ephyra/download_actions.py',
   'ephyra/downloads_page.py',
   'ephyra/images.py',
@@ -36,6 +37,7 @@ python.install_sources(
   'ephyra/preferences_downloads.py',
   'ephyra/preferences_folder.py',
   'ephyra/preferences_library.py',
+  'ephyra/preferences_uploads.py',
   'ephyra/rotator.py',
   'ephyra/screen_off.py',
   'ephyra/search_page.py',
@@ -52,6 +54,9 @@ python.install_sources(
   'ephyra/text.py',
   'ephyra/track_queue.py',
   'ephyra/upnext.py',
+  'ephyra/upload_actions.py',
+  'ephyra/upload_library.py',
+  'ephyra/uploads_group.py',
   'ephyra/widgets.py',
   'ephyra/window.py',
   subdir: 'ephyra',
@@ -79,6 +84,7 @@ python.install_sources(
 )
 python.install_sources(
   'ephyra/videos/__init__.py',
+  'ephyra/videos/after_upload.py',
   'ephyra/videos/catalog.py',
   'ephyra/videos/folders.py',
   'ephyra/videos/handover.py',
@@ -90,6 +96,8 @@ python.install_sources(
   'ephyra/videos/scanner.py',
   'ephyra/videos/server.py',
   'ephyra/videos/stream.py',
+  'ephyra/videos/upload_plan.py',
+  'ephyra/videos/uploads.py',
   subdir: 'ephyra/videos',
 )
 # Loaded next to the Python files, also from the source tree.

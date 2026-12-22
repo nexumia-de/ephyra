@@ -142,7 +142,8 @@ account's list as `certificate_hosts_extra` (#33; test
 `POST /Users/AuthenticateByName` with the `Authorization: MediaBrowser
 Client="Ephyra", Device=…, DeviceId=…, Version=…` header[^jf-auth]; the
 token comes back as `AccessToken` and is sent as `Token="…"` in the same
-header from then on, never in URLs. Token and certificate password are
+header from then on, never in URLs. Token, certificate password and the
+login of the upload folder ([uploads](uploads.md)) are
 stored with libsecret (schema `de.nexumia.Ephyra`, attribute `kind`); in
 the Flatpak libsecret uses the Secret portal. A `401` from the server
 signs out and shows the setup page.

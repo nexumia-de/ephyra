@@ -87,6 +87,10 @@ class DemoServer:
         # (method, item id, payload or query) of the calls that change an
         # item's user data, in order.
         self.user_data_calls = []
+        # An administrator may list the library folders and start a scan;
+        # `scans` counts the scans asked for (docs/uploads.md).
+        self.administrator = True
+        self.scans = 0
         # MediaSegments per item id, as Jellyfin 10.10 answers them.
         self.segments = dict(self.library.get("segments", {}))
         server = self
@@ -263,6 +267,23 @@ def next_up(h, q, p):
         after = episodes[(played[-1] + 1 if played else 0):]
         items = [e for e in after if not e.get("UserData", {}).get("Played")][:1]
     h._json({"Items": items, "TotalRecordCount": len(items)})
+
+
+@route("GET", r"/Library/VirtualFolders")
+def virtual_folders(h, q, p):
+    if not h.owner.administrator:
+        return h._json(None, 403)
+    h._json([{"Name": i["Name"], "ItemId": i["Id"],
+              "Locations": ["/srv/media/" + i["Name"].lower()]}
+             for i in h.owner.library["items"] if i["Type"] == "CollectionFolder"])
+
+
+@route("POST", r"/Library/Refresh")
+def refresh_library(h, q, p):
+    if not h.owner.administrator:
+        return h._json(None, 403)
+    h.owner.scans += 1
+    h._json(None, 204)
 
 
 @route("GET", r"/Items/Latest")
