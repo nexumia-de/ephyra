@@ -25,6 +25,7 @@ from ephyra import connection, keyring, settings  # noqa: E402
 from ephyra.connection import OFFLINE  # noqa: E402
 from ephyra.demo import DemoServer  # noqa: E402
 from ephyra.offline import demo_seed, manager, outbox  # noqa: E402
+from ephyra.offline.index import Record  # noqa: E402
 
 CLIP = Path(__file__).resolve().parent / "data" / "media" / "tracks.mkv"
 MOVIE = "97ad993bf16905897954eb9e2fcd41cb"
@@ -295,6 +296,24 @@ def test_movies_and_series_have_their_own_heading_on_the_downloads_page(
     # Only series left: no empty Movies group.
     window.offline.downloads.remove(MOVIE)
     run_until(lambda: list(groups()) == ["Shows"])
+    window.destroy()
+
+
+def test_series_on_the_downloads_page_are_sorted_by_name(app, demo, monkeypatch):
+    window, conn = window_for(app, demo, monkeypatch, seed=True)
+    run_until(lambda: window.main is not None and conn.state == REMOTE)
+    index = window.offline.index
+    # Its id comes after that of "Harbour Tales", its name before it.
+    other = "f" * 32
+    index.add(Record(id="e" * 32, type="Episode", series_id=other, season=1, number=1),
+              {"Id": "e" * 32, "Type": "Episode", "Name": "Pilot", "SeriesId": other,
+               "SeriesName": "Aurora", "ParentIndexNumber": 1, "IndexNumber": 1},
+              [{"Id": other, "Type": "Series", "Name": "Aurora"}])
+    window.main.show("downloads")
+    page = window.main.content_pages["downloads"]
+    page.load()
+    assert [r.get_title() for r in walk(page.list_box)
+            if isinstance(r, Adw.ExpanderRow)] == ["Aurora", "Harbour Tales"]
     window.destroy()
 
 

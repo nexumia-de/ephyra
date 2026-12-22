@@ -128,7 +128,7 @@ class DownloadsPage(Gtk.Stack):
             for record in sorted(movies, key=lambda r: (index.item(r.id) or {}).get("SortName", r.id)):
                 group.add(self._row(record, jobs))
             self.list_box.append(group)
-        series = index.series_ids()
+        series = sorted(index.series_ids(), key=self._series_sort_name)
         if series:
             group = Adw.PreferencesGroup(title="Shows")
             for series_id in series:
@@ -137,11 +137,21 @@ class DownloadsPage(Gtk.Stack):
         self.set_visible_child_name("list")
         self._update_banner()
 
+    def _series_name(self, series_id):
+        index = self.downloads.index
+        first = index.item(index.episodes(series_id)[0].id) or {}
+        return ((index.parents.get(series_id) or {}).get("Name")
+                or first.get("SeriesName") or "Series")
+
+    def _series_sort_name(self, series_id):
+        parent = self.downloads.index.parents.get(series_id) or {}
+        return (parent.get("SortName") or self._series_name(series_id)).casefold()
+
     def _series(self, series_id, jobs):
         index = self.downloads.index
         records = index.episodes(series_id)
         parent = index.parents.get(series_id) or {"Id": series_id}
-        name = parent.get("Name") or (index.item(records[0].id) or {}).get("SeriesName", "Series")
+        name = self._series_name(series_id)
         expander = Adw.ExpanderRow(title=GLib.markup_escape_text(name),
                                    expanded=series_id in self._expanded)
         expander.connect("notify::expanded", self._on_expanded, series_id)
