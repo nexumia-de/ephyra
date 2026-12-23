@@ -280,6 +280,15 @@ class Jellyfin:
         return self.http.request("GET", url, {
             "Authorization": self.authorization()}).body
 
+    def trickplay_tile(self, source_id, width, index):
+        """JPEG bytes of one tile of a media source's trickplay pictures
+        (TrickplayController.GetTrickplayTileImage). The server looks only
+        at the item id in the path, not at mediaSourceId, and every
+        version of a film is an item of its own."""
+        url = self.url(f"/Videos/{quote(source_id)}/Trickplay/{width}/{index}.jpg")
+        return self.http.request("GET", url, {
+            "Authorization": self.authorization()}).body
+
     # --- playback (docs/playback.md) ---------------------------------------
 
     def playback_info(self, item_id, max_bitrate, start_ticks=0,

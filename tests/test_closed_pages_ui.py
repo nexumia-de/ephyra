@@ -147,6 +147,8 @@ def player(window, demo):
     window.play(demo.items[MOVIE])
     page = window.nav.get_visible_page()
     run_until(lambda: page.started, 20)
+    page.seek_bar._show_time(5)     # puts the time and the picture over the video
+    assert page.preview.picture.get_parent() is page.overlay
     page.open_settings()
     page.close_settings()
 

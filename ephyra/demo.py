@@ -100,6 +100,10 @@ class DemoServer:
         self.scans = 0
         # MediaSegments per item id, as Jellyfin 10.10 answers them.
         self.segments = dict(self.library.get("segments", {}))
+        # Trickplay per item id, as the item's field ({source id: {width:
+        # info}}), and the JPEG of each tile: {(source id, width, index)}.
+        self.trickplay = {}
+        self.trickplay_tiles = {}
         server = self
 
         class Handler(_Handler):
@@ -409,6 +413,7 @@ def item(h, q, p, item_id):
             "Id": item_id, "Container": "mkv", "Size": len(owner.media),
             "RunTimeTicks": found.get("RunTimeTicks"),
             "MediaStreams": [dict(s) for s in owner.media_streams]}]
+        found["Trickplay"] = owner.trickplay.get(item_id, {})
     h._json(found)
 
 
@@ -488,6 +493,14 @@ def image(h, q, p, item_id, kind):
     if not path.is_file():
         return h._json(None, 404)
     h._bytes(path.read_bytes(), "image/jpeg")
+
+
+@route("GET", r"/Videos/([0-9a-f]+)/Trickplay/(\d+)/(\d+)\.jpg")
+def trickplay_tile(h, q, p, source_id, width, index):
+    tile = h.owner.trickplay_tiles.get((source_id, int(width), int(index)))
+    if tile is None:
+        return h._json(None, 404)
+    h._bytes(tile, "image/jpeg")
 
 
 @route("POST", r"/Items/([0-9a-f]+)/PlaybackInfo")

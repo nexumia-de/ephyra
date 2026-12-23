@@ -167,6 +167,14 @@ button.ephyra-next {
   border-radius: 12px;
 }
 
+/* The picture above that time, black like the video until it is there; the
+   line sets it off from the video behind it. */
+.ephyra-seek-preview {
+  border-radius: 8px;
+  background-color: black;
+  box-shadow: 0 0 0 1px alpha(currentColor, 0.4);
+}
+
 /* Spinner and "Converting on the server…" while a stream starts. */
 .ephyra-waiting {
   padding: 18px 24px;
