@@ -148,8 +148,8 @@ below Connect, "Optional, can be set later in Preferences"
 the start when a home network is saved (after a sign-out), and unfolds by
 itself when the local address is wrong or does not answer, because
 Connect checks that one too. This page and Sign In have the main menu
-with Report a Problem and About, without Preferences, which need an
-account (`main_menu.py`).
+with Report a Problem, What's New and About, without Preferences, which
+need an account (`main_menu.py`).
 
 # Changing it in the preferences
 
