@@ -8,9 +8,9 @@ from pathlib import Path
 
 import pytest
 
-# The shared package from the sibling checkout (CI checks it out at the
-# commit the Flatpak manifest pins).
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "phosh-toolkit" / "lib"))
+# The shared package. PYTHONPATH names the commit the Flatpak manifest pins
+# (CI) and comes first; the sibling checkout is only the fallback.
+sys.path.append(str(Path(__file__).resolve().parents[2] / "phosh-toolkit" / "lib"))
 os.environ["EPHYRA_KEYRING"] = "memory"
 
 from gi.repository import Gio, GLib  # noqa: E402
