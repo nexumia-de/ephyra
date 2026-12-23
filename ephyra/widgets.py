@@ -208,6 +208,17 @@ class CardFlow(Gtk.FlowBox):
         self.append(card)
 
 
+def keep_place(holder):
+    """Before the content of `holder` is replaced on a page that loads
+    again: GTK would move the focus of a card that goes away, the one
+    tapped last, to the page's first one and scroll there. The page
+    itself takes it."""
+    root = holder.get_root()
+    focus = root.get_focus() if root else None
+    if focus is not None and focus.is_ancestor(holder):
+        root.set_focus(holder.get_ancestor(Gtk.ScrolledWindow))
+
+
 def shown_width(clamp):
     """The width of what `clamp` holds, 0 while it is empty."""
     child = clamp.get_child()

@@ -1,6 +1,8 @@
 """Pages stay right while the app is open (issue #123), through the real
 widgets: played marks, new media, the connection back, the Refresh
 command. Needs a display."""
+import threading
+
 import pytest
 
 from conftest import DEMO, run_until
@@ -10,7 +12,7 @@ from test_offline_ui import MOVIE, by_label, labels, walk, window_for  # skips w
 from gi.repository import Gio, GLib, Gtk  # noqa: E402
 from phosh_toolkit.route import REMOTE  # noqa: E402
 
-from ephyra import refresh, widgets  # noqa: E402
+from ephyra import favorites, refresh, widgets  # noqa: E402
 from ephyra.connection import OFFLINE  # noqa: E402
 from ephyra.demo import DemoServer  # noqa: E402
 from ephyra.offline import outbox  # noqa: E402
@@ -171,6 +173,53 @@ def test_home_shows_new_media_when_it_is_opened_and_keeps_its_place(app, demo, m
     wait(100)
     assert place.get_value() == pytest.approx(300, abs=1)
     assert flows(home)["Latest Shows"] is shows     # Nothing new there.
+    window.destroy()
+
+
+def test_the_tapped_card_going_away_does_not_scroll_home(app, demo, monkeypatch):
+    """The card tapped last has the focus, and its section is new after a
+    mark; GTK would focus the first card of the page and scroll there."""
+    window, home, _movies = opened(app, demo, monkeypatch)
+    place = home.get_child_by_name("content").get_vadjustment()
+    run_until(lambda: place.get_upper() - place.get_page_size() > 900)
+    wait(100)
+    place.set_value(900)
+    shows = flows(home)["Latest Shows"]
+    tapped = card(shows, demo.items[SERIES]["Name"]).get_parent()
+    tapped.grab_focus()
+    wait(500)                               # GTK scrolls to it, animated.
+    assert window.get_focus() is tapped
+    kept = place.get_value()
+    demo.items[SERIES]["UserData"]["UnplayedItemCount"] = 1
+    window.marks_changed()
+    run_until(lambda: flows(home)["Latest Shows"] is not shows)
+    wait(500)
+    assert place.get_value() == pytest.approx(kept, abs=1)
+    window.destroy()
+
+
+def test_a_star_answered_after_going_back_changes_the_page_below(app, demo, monkeypatch):
+    window, _home, _movies = opened(app, demo, monkeypatch)
+    film = demo.items[MOVIE]
+    film["UserData"]["IsFavorite"] = True
+    answer, set_favorite = threading.Event(), window.connection.jellyfin.set_favorite
+
+    def slow(*args):
+        answer.wait(10)
+        return set_favorite(*args)
+    monkeypatch.setattr(window.connection.jellyfin, "set_favorite", slow)
+    window.show_favorites(favorites.GROUPS[0])
+    shelf = window.nav.get_visible_page()
+    run_until(lambda: film["Name"] in names(shelf))
+    window.show_item(film)
+    page = window.nav.get_visible_page()
+    run_until(lambda: page.stack.get_visible_child_name() == "content")
+    next(w for w in walk(page) if isinstance(w, Gtk.ToggleButton)
+         and w.get_tooltip_text() == "Remove from Favorites").set_active(False)
+    window.nav.pop()
+    assert window.nav.get_visible_page() is shelf
+    answer.set()
+    run_until(lambda: film["Name"] not in names(shelf))
     window.destroy()
 
 

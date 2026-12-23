@@ -177,9 +177,12 @@ class Window(Adw.ApplicationWindow):
         if self.offline is not None:
             self.offline.smart.later()
 
-    def favorites_changed(self):
-        """An item got a star or lost it; its own page shows that."""
-        self.refresher.changed(but=self.nav.get_visible_page())
+    def favorites_changed(self, item_id):
+        """An item got a star or lost it. Its own page shows that, but the
+        answer may come after it was left."""
+        page = self.nav.get_visible_page()
+        own = getattr(page, "item", {}).get("Id") == item_id
+        self.refresher.changed(but=page if own else None)
 
     def refresh(self):
         """The Refresh command (F5)."""

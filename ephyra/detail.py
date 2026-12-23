@@ -140,6 +140,7 @@ class DetailPage(Fresh, Adw.NavigationPage):
         shown = json.dumps([*result, self.window.offline.offline], sort_keys=True)
         if shown != self._shown:
             self._shown = shown
+            widgets.keep_place(self.content)
             self.content.set_child(self._build(children, next_up))
         self.stack.set_visible_child_name("content")
 

@@ -203,7 +203,9 @@ widgets. Decision and trade-offs: [Jellyfin look](decisions/jellyfin-style.md).
    Every page with the server's items is a `Fresh`: it can load again
    without its loading page, and what is there stays, also after an
    error. The cards that did not change stay the same objects (`widgets.
-   update_store`, Home's sections), so the scroll position is kept. The
+   update_store`, Home's sections), so the scroll position is kept; a
+   page that replaces its content first takes the focus from it
+   (`widgets.keep_place`), or GTK scrolls to its first card. The
    window's `Refresher` decides when:
    - a played mark, a star or watching something: every page one can go
      back to and Home at once, the sidebar's other pages when opened;

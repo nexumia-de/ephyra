@@ -85,6 +85,7 @@ class FavoritesView(Fresh, Gtk.Stack):
                           margin_end=12)
             for group, items in sections:
                 box.append(self._section(group, items))
+            widgets.keep_place(self.clamp)
             self.clamp.set_child(box)
         self.set_visible_child_name("content" if sections else "empty")
 

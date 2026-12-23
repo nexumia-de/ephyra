@@ -122,6 +122,7 @@ class HomeView(Fresh, Gtk.Stack):
             self._sections[title, view_id] = old if old and old[0] == shown \
                 else (shown, self._section(title, items, shape, view_id))
         if list(before.values()) != list(self._sections.values()):
+            widgets.keep_place(self.clamp)
             for _shown, section in before.values():
                 section.get_parent().remove(section)
             box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=30,

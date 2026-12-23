@@ -34,7 +34,7 @@ def buttons(window, item, favorite=True):
                         data.get("IsFavorite", False),
                         window.connection.jellyfin.set_favorite,
                         local=offline.watching.favourite if only else None,
-                        then=window.favorites_changed)
+                        then=lambda: window.favorites_changed(item["Id"]))
         if offline.offline and not only:
             heart.set_sensitive(False)
             heart.set_tooltip_text(detail_downloads.NOT_OFFLINE)

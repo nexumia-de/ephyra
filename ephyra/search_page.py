@@ -126,6 +126,7 @@ class SearchPage(Fresh, Adw.NavigationPage):
                           margin_end=12)
             for group in self.groups:
                 box.append(self._section(term, group))
+            widgets.keep_place(self.clamp)
             self.clamp.set_child(box)
         self.stack.set_visible_child_name("results")
 
