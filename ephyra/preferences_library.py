@@ -2,9 +2,9 @@
 shown in the app next to the server's (docs/local-videos.md), and where
 uploads of them go (docs/uploads.md)."""
 from gi.repository import Adw
-from phosh_toolkit.folder_group import FolderGroup
 
 from ephyra import download_actions, preferences_uploads
+from ephyra.video_folder_group import VideoFolderGroup
 from ephyra.videos import folders as video_folders
 
 
@@ -26,16 +26,15 @@ def build(window):
     conn = window.connection
     account = conn.account
     videos = window.offline.videos
-    folders = video_folders.folder_list(account)
-    group = FolderGroup(
+    folders = video_folders.VideoFolders(account)
+    group = VideoFolderGroup(
         folders, "Video Folders",
         description="Films and series that are files on this phone or its memory "
                     "card show up on Home under On This Phone. Names like "
                     "Title (2019) and S01E02, and .nfo files, tell what they are.")
 
     def changed(_group):
-        account.video_folders = list(folders.paths)
-        account.video_default_on = folders.default_on
+        folders.store(account)
         conn.save()
         video_folders.rescan(videos, account)
 

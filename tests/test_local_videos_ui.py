@@ -98,7 +98,7 @@ def test_preferences_list_the_video_folders_and_what_was_found(app, demo, monkey
     text = labels(dialog)
     assert "Video Folders" in text and "Videos" in " ".join(text)
     assert any("film" in t and "series" in t for t in text)
-    group = next(w for w in walk(dialog) if w.__class__.__name__ == "FolderGroup")
+    group = next(w for w in walk(dialog) if w.__class__.__name__ == "VideoFolderGroup")
     # Adding a folder saves it with the account and scans it.
     extra = tree.parent / "Card Videos"
     extra.mkdir()
