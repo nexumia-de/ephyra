@@ -1,0 +1,1 @@
+Series and season pages get you to the next episode faster: started episodes show how much is left, a season has its own Play button, long descriptions are shortened with Show More, and the seasons come before Smart Downloads.

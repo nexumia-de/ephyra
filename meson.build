@@ -31,6 +31,7 @@ python.install_sources(
   'ephyra/keyring.py',
   'ephyra/library.py',
   'ephyra/main.py',
+  'ephyra/overview.py',
   'ephyra/playback.py',
   'ephyra/player.py',
   'ephyra/preferences.py',

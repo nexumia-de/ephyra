@@ -15,6 +15,7 @@ from ephyra import (
     text,
     widgets,
 )
+from ephyra.overview import Overview
 from ephyra.track_queue import album_tracks, queue_from
 
 CONTAINERS = ("BoxSet", "Folder", "CollectionFolder", "Playlist")
@@ -155,29 +156,27 @@ class DetailPage(Adw.NavigationPage):
         elif self.tracks:
             box.append(album_header.play_buttons(self.window, self.tracks))
         elif kind in ("Series", "Season"):
-            # A series plays its Next Up episode; a season is only marked.
-            row = Gtk.Box(spacing=12)
-            if next_up:
-                row.append(series_header.next_up_button(self.window, next_up[0]))
-            for button in detail_marks.buttons(self.window, item,
-                                               favorite=kind == "Series"):
-                row.append(button)
-            box.append(row)
+            box.append(series_header.buttons(self.window, item, children, next_up))
         if item.get("Taglines"):
             box.append(_label(("heading",), label=item["Taglines"][0]))
         if item.get("Overview"):
-            box.append(_label(label=item["Overview"], selectable=False))
+            box.append(Overview(item["Overview"]))
         if item.get("Genres"):
             box.append(_dimmed(_label(("caption",), label=", ".join(item["Genres"]))))
 
         local = self.window.offline.watching.local_only(item["Id"])
         if kind == "Series":
-            box.append(detail_uploads.button(self.window, item) if local
-                       else detail_downloads.smart_group(self.window, item))
+            if local:
+                box.append(detail_uploads.button(self.window, item))
             if next_up:
                 box.append(self._section("Next Up", self._rows(next_up, episode=True)))
             if children:
                 box.append(self._section("Seasons", self._rows(children)))
+            if not local:
+                # A setting: below what the page is opened for.
+                smart = detail_downloads.smart_group(self.window, item)
+                smart.set_margin_top(12)
+                box.append(smart)
         elif kind == "Season" and children:
             box.append(detail_uploads.button(self.window, item) if local
                        else detail_downloads.season_button(self.window, children))
@@ -256,7 +255,8 @@ class DetailPage(Adw.NavigationPage):
             name = f"{text.episode_code(child)} · {child.get('Name', '')}"
         row = Adw.ActionRow(title=GLib.markup_escape_text(name),
                             activatable=True, title_lines=2)
-        sub = text.duration(child.get("RunTimeTicks")) if (episode or track) \
+        sub = text.length(child) if episode \
+            else text.duration(child.get("RunTimeTicks")) if track \
             else text.subtitle(child)
         if sub:
             row.set_subtitle(GLib.markup_escape_text(sub))
@@ -270,6 +270,8 @@ class DetailPage(Adw.NavigationPage):
             art.set_margin_bottom(6)
             art.show(self.window.images, images.primary(child), width,
                      widgets.icon_for(child))
+            if episode:
+                art.show_progress(child)
             row.add_prefix(art)
         data = child.get("UserData") or {}
         if data.get("Played"):
@@ -279,9 +281,10 @@ class DetailPage(Adw.NavigationPage):
             check.add_css_class("accent")
             row.add_suffix(check)
         if episode or track:
+            verb = "Resume" if text.resume_seconds(child) else "Play"
             play = Gtk.Button(icon_name="media-playback-start-symbolic",
-                              valign=Gtk.Align.CENTER, tooltip_text="Play")
-            play.update_property([Gtk.AccessibleProperty.LABEL], [f"Play {name}"])
+                              valign=Gtk.Align.CENTER, tooltip_text=verb)
+            play.update_property([Gtk.AccessibleProperty.LABEL], [f"{verb} {name}"])
             play.add_css_class("flat")
             play.add_css_class("circular")
             play.connect("clicked", lambda *_: self._play(
