@@ -9,16 +9,12 @@ from ephyra.videos import folders as video_folders
 
 
 def summary(videos):
-    """"3 films · 2 series", or what the scan does."""
+    """"3 movies · 2 shows", or what the scan does."""
     if videos.scanning:
         return "Looking for videos…"
-    films, series = len(videos.movies), len(videos.series_items)
-    if not films and not series:
-        return "No videos found"
-    parts = [f"{films} film{'' if films == 1 else 's'}"] if films else []
-    if series:
-        parts.append(f"{series} series")
-    return " · ".join(parts)
+    found = ((len(videos.movies), "movie"), (len(videos.series_items), "show"))
+    return " · ".join(f"{count} {kind}{'' if count == 1 else 's'}"
+                      for count, kind in found if count) or "No videos found"
 
 
 def build(window, upload_folder):
@@ -29,8 +25,8 @@ def build(window, upload_folder):
     folders = video_folders.VideoFolders(account)
     group = VideoFolderGroup(
         folders, "Video Folders",
-        description="Films and series that are files on this phone or its memory "
-                    "card show up on Home under On This Phone. Names like "
+        description="Movies and shows that are files on this device or its memory "
+                    "card show up on Home under On This Device. Names like "
                     "Title (2019) and S01E02, and .nfo files, tell what they are.")
 
     def changed(_group):

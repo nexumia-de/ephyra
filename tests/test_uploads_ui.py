@@ -89,7 +89,7 @@ def test_the_first_upload_asks_for_the_library(window, webdav, demo):
     # Once the server lists it, the page says so.
     window.offline.videos.set_matches({heat["Id"]: "a", alien["Id"]: "b"})
     assert by_label(page, "On Your Server") is not None
-    assert "On this phone and your server" in labels(page)
+    assert "On this device and your server" in labels(page)
 
 
 def test_a_dialog_closed_during_the_check_uploads_nothing(window, monkeypatch):
@@ -114,7 +114,7 @@ def test_the_queue_is_on_the_downloads_page(window, webdav):
     assert downloads.get_visible_child_name() == "empty"
     window.offline.uploads.uploader.set_allowed(False)
     series, page = page_of(window, "Loose Show")
-    press(page, "Upload Series to Server")
+    press(page, "Upload Show to Server")
     run_until(lambda: by_label(page, "Waiting to Upload") is not None)
     window.nav.pop()
     run_until(lambda: downloads.get_visible_child_name() == "list")
@@ -145,7 +145,7 @@ def test_the_libraries_are_chosen_in_the_preferences(window):
     dialog.present(window)
     # The library's dialog above the preferences saves too.
     row = next(w for w in walk(dialog) if isinstance(w, Adw.ActionRow)
-               and w.get_title() == "Film Library")
+               and w.get_title() == "Library for Movies")
     row.emit("activated")
     library = library_dialog(window)
     library.folder.set_text("")
@@ -154,5 +154,5 @@ def test_the_libraries_are_chosen_in_the_preferences(window):
     assert window.offline.uploads.library("movies")["folder"] == ""
     # The libraries on the Library page, and the network.
     text = labels(dialog)
-    assert "Film Library" in text and "Series Library" in text and "Not chosen" in text
+    assert "Library for Movies" in text and "Library for Shows" in text and "Not chosen" in text
     dialog.close()

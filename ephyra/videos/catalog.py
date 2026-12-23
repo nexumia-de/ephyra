@@ -6,7 +6,7 @@ from phosh_toolkit.http import NETWORK, HttpError
 # Sections of Home with videos of the folders (ephyra/home.py).
 CONTINUE_WATCHING = "Continue Watching"
 NEXT_UP = "Next Up"
-ON_THIS_PHONE = "On This Phone"
+ON_THIS_DEVICE = "On This Device"
 
 
 def _order(item):
@@ -63,7 +63,7 @@ class VideoCatalog:
         return sorted(self.videos.series_items.values(), key=lambda s: s["SortName"])
 
     def row(self, limit=24):
-        """"On This Phone" on Home: films and series, started ones
+        """"On This Device" on Home: films and series, started ones
         first; not those the server has (they are on the server's rows).
         All of them with `limit` None (its Show All page)."""
         started = [m for m in self.movies() if not _not_started(m)]

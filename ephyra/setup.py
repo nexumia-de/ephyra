@@ -43,7 +43,7 @@ class SetupPage(Adw.NavigationPage):
         title.add_css_class("title-1")
         box.append(title)
         description = Gtk.Label(label="Watch your Jellyfin library on this "
-                                      "phone", wrap=True,
+                                      "device", wrap=True,
                                 justify=Gtk.Justification.CENTER)
         box.append(description)
         intro.add(box)

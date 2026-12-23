@@ -196,12 +196,13 @@ class DetailPage(Adw.NavigationPage):
 
     def _play_buttons(self, item):
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
-        row = Gtk.Box(spacing=12)
+        row = Gtk.Box(spacing=8, css_classes=["ephyra-play-row"])
         resume = text.resume_seconds(item)
         play = Gtk.Button(halign=Gtk.Align.START)
         play.add_css_class("pill")
         play.add_css_class("suggested-action")
         content = Adw.ButtonContent(icon_name="media-playback-start-symbolic",
+                                    can_shrink=True,
                                     label=f"Resume {text.clock(resume)}"
                                     if resume else "Play")
         play.set_child(content)
@@ -214,6 +215,7 @@ class DetailPage(Adw.NavigationPage):
             restart.update_property([Gtk.AccessibleProperty.LABEL],
                                     ["Play from Start"])
             restart.add_css_class("circular")
+            restart.add_css_class("ephyra-touch")
             restart.connect("clicked", lambda *_: self.window.play(self.item, 0))
             row.append(restart)
         only = self.window.offline.watching.local_only(item["Id"])
@@ -266,15 +268,7 @@ class DetailPage(Adw.NavigationPage):
         if sub:
             row.set_subtitle(GLib.markup_escape_text(sub))
         if not track:
-            ratio = 16 / 9 if episode else 2 / 3
-            art = widgets.Artwork(ratio)
-            width = 96 if episode else 40
-            art.set_size_request(width, -1)
-            art.set_valign(Gtk.Align.CENTER)
-            art.set_margin_top(6)
-            art.set_margin_bottom(6)
-            art.show(self.window.images, images.primary(child), width,
-                     widgets.icon_for(child))
+            art = widgets.thumbnail(self.window.images, child, landscape=episode)
             if episode:
                 art.show_progress(child)
             row.add_prefix(art)
@@ -292,6 +286,7 @@ class DetailPage(Adw.NavigationPage):
             play.update_property([Gtk.AccessibleProperty.LABEL], [f"{verb} {name}"])
             play.add_css_class("flat")
             play.add_css_class("circular")
+            play.add_css_class("ephyra-touch")
             play.connect("clicked", lambda *_: self._play(
                 child, text.resume_seconds(child)))
             row.add_suffix(play)

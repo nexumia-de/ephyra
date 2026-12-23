@@ -20,7 +20,7 @@ Change history is in [log.md](log.md); new entries are files in `log.d/`.
 * [Connection](connection.md) - Local address on the home Wi-Fi, remote address elsewhere, server id check, client certificates for mutual TLS, token in the keyring.
 * [Playback](playback.md) - Device profile, direct play or HLS transcoding, stopping every stream on the server, the local media proxy, resume and progress reports.
 * [Downloads and offline mode](downloads.md) - Download movies and episodes, play them without the server, send what was watched back, and keep the next episodes of a series on the phone (Smart Downloads).
-* [Videos from folders](local-videos.md) - Films and series found in video folders (names, .nfo, posters, subtitles), matched to the server's items, the rest shown on Home under On This Phone and in search, played without a server, with their own watched state until handed to the server.
+* [Videos from folders](local-videos.md) - Films and series found in video folders (names, .nfo, posters, subtitles), matched to the server's items, the rest shown on Home under On This Device and in search, played without a server, with their own watched state until handed to the server.
 * [Uploads](uploads.md) - Films, episodes, seasons and series that are only on the phone copied to a library of the server over WebDAV, the scan asked for, matched, and the phone's watched state handed over.
 * [Player controls](player-controls.md) - Double tap on the sides to seek, big buttons over the video, end time, Skip Intro / Credits, the next episode with a countdown (autoplay can be turned off), pausing when the screen turns off, the audio and subtitle sheet, rotate to landscape inside the app, albums played track after track.
 

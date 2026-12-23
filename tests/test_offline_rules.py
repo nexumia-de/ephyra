@@ -83,8 +83,8 @@ def test_quality_presets_and_the_fallback():
     assert quality.effective("original", False) == quality.FALLBACK == "720p"
     assert quality.effective("1080p", False) == "1080p"
     assert quality.effective("nonsense", True) == quality.ORIGINAL
-    assert quality.label("720p") == "720p · 4 Mbit/s"
-    assert quality.size_per_hour("720p") == "about 1.9 GB per hour"
+    assert quality.label("original") == "Original"
+    assert quality.label("720p") == "720p · ~1.9 GB per hour"
     assert quality.per_hour("original") is None
 
 

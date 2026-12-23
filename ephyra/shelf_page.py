@@ -1,16 +1,16 @@
-""""Show All" of Continue Watching, Next Up and On This Phone: a page
+""""Show All" of Continue Watching, Next Up and On This Device: a page
 with all of a Home section's cards (docs/design.md, rule 4)."""
 import json
 
 from gi.repository import Adw, Gio, Gtk
 
 from ephyra import download_actions, widgets
-from ephyra.videos.catalog import CONTINUE_WATCHING, NEXT_UP, ON_THIS_PHONE
+from ephyra.videos.catalog import CONTINUE_WATCHING, NEXT_UP, ON_THIS_DEVICE
 
 # More than anyone has under way; the server sorts, so what a longer list
 # leaves out was watched longest ago.
 LIMIT = 200
-SHAPES = {CONTINUE_WATCHING: "landscape", NEXT_UP: "landscape", ON_THIS_PHONE: "poster"}
+SHAPES = {CONTINUE_WATCHING: "landscape", NEXT_UP: "landscape", ON_THIS_DEVICE: "poster"}
 
 
 class ShelfPage(Adw.NavigationPage):
@@ -34,7 +34,7 @@ class ShelfPage(Adw.NavigationPage):
         view = Adw.ToolbarView(content=self.stack)
         view.add_top_bar(Adw.HeaderBar())
         self.set_child(view)
-        if title == ON_THIS_PHONE:
+        if title == ON_THIS_DEVICE:
             # Loads now, and again after a scan of the video folders.
             download_actions.follow(window.offline.videos, self, self.refresh)
         else:
@@ -53,7 +53,7 @@ class ShelfPage(Adw.NavigationPage):
 
     def on_phone(self):
         """The items when the server is not asked, else None."""
-        if self.get_title() == ON_THIS_PHONE:
+        if self.get_title() == ON_THIS_DEVICE:
             return self.window.offline.video_catalog.row(None)
         return None
 

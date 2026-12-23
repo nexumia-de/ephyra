@@ -21,7 +21,7 @@ def play_buttons(window, tracks):
     """Play, or Resume with the track it goes on with, and Play from
     Start; each plays the album on from there."""
     box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-    row = Gtk.Box(spacing=12)
+    row = Gtk.Box(spacing=8, css_classes=["ephyra-play-row"])
     point = resume_point(tracks)
     play = Gtk.Button(halign=Gtk.Align.START)
     play.add_css_class("pill")
@@ -37,6 +37,7 @@ def play_buttons(window, tracks):
                          valign=Gtk.Align.CENTER, tooltip_text="Play from Start")
     restart.update_property([Gtk.AccessibleProperty.LABEL], ["Play from Start"])
     restart.add_css_class("circular")
+    restart.add_css_class("ephyra-touch")
     restart.connect("clicked", lambda *_: _play(window, tracks, None))
     row.append(restart)
     index, seconds = point

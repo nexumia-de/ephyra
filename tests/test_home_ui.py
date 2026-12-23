@@ -204,10 +204,10 @@ def test_show_all_of_the_videos_on_this_phone(app, demo, monkeypatch, tmp_path):
     account.video_default_on = False
     store.save(account)
     window, home = home_of(app, demo, monkeypatch, seed=False)
-    run_until(lambda: "On This Phone" in flows(home), 10)
-    assert list(flows(home))[:3] == ["Continue Watching", "Next Up", "On This Phone"]
-    run_until(lambda: len(cards(flows(home)["On This Phone"])) == 4)
-    show_all(home, "On This Phone").emit("clicked")
+    run_until(lambda: "On This Device" in flows(home), 10)
+    assert list(flows(home))[:3] == ["Continue Watching", "Next Up", "On This Device"]
+    run_until(lambda: len(cards(flows(home)["On This Device"])) == 4)
+    show_all(home, "On This Device").emit("clicked")
     page = window.nav.get_visible_page()
     # All of them, more than the 24 Home asks for.
     assert page.store.get_n_items() == 30

@@ -136,7 +136,7 @@ def status(window, item_id, jobs=None, hint=True):
     # A no-break space: a narrow row must not put "%" on its own line.
     percent = f"{int(fraction * 100)}\u00a0%" if fraction else ""
     if state == manager.READY:
-        return text.size(record.size) if record and record.size else "On this phone"
+        return text.size(record.size) if record and record.size else "On this device"
     if state == manager.UNAVAILABLE:
         return ("Not available · the download folder is not there"
                 if downloads.index.folder_problem(record) else "Not available · file is missing")
@@ -158,10 +158,10 @@ def status(window, item_id, jobs=None, hint=True):
 
 def short_status(window, item_id, jobs=None):
     """The state of a download in the line of an episode row: "" when it
-    is not downloaded, "On this phone" when it is finished."""
+    is not downloaded, "On this device" when it is finished."""
     state, _fraction = window.offline.downloads.state(item_id, jobs)
     if state == manager.NONE:
         return ""
     if state == manager.READY:
-        return "On this phone"
+        return "On this device"
     return status(window, item_id, jobs, hint=False)

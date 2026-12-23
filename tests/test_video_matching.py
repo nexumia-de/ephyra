@@ -140,7 +140,7 @@ def test_the_server_is_asked_and_the_state_handed_over(videos, jellyfin, demo):
     assert data["PlaybackPositionTicks"] == 6_000_000_000 and data["IsFavorite"]
     videos.set_matches(matches, handed)
     assert moth not in videos.state and heat in videos.state
-    # The On This Phone row keeps only what the server does not have;
+    # The On This Device row keeps only what the server does not have;
     # Harbour Tales has a season 1 episode 2 the server has too, so the
     # whole series is matched.
     catalog = VideoCatalog(videos)

@@ -6,7 +6,7 @@ from gi.repository import Adw, GObject, Gtk
 
 from ephyra import download_actions, widgets
 from ephyra.card_rows import CardRows
-from ephyra.videos.catalog import CONTINUE_WATCHING, NEXT_UP, ON_THIS_PHONE
+from ephyra.videos.catalog import CONTINUE_WATCHING, NEXT_UP, ON_THIS_DEVICE
 
 DOWNLOADED = "Downloaded"
 # What is asked of the server for a section: two lines of eight posters,
@@ -20,7 +20,7 @@ log = logging.getLogger("ephyra.home")
 
 
 class HomeView(Gtk.Stack):
-    """Continue Watching, Next Up, Downloaded, On This Phone and the
+    """Continue Watching, Next Up, Downloaded, On This Device and the
     newest items of each library; offline what is on the phone."""
 
     def __init__(self, window, main):
@@ -83,7 +83,7 @@ class HomeView(Gtk.Stack):
             going_on = [s for s in sections if s[3] is None]
             latest = [s for s in sections if s[3] is not None]
             sections = going_on + [(DOWNLOADED, local, "landscape", None),
-                                   (ON_THIS_PHONE, phone, "poster", None)] + latest
+                                   (ON_THIS_DEVICE, phone, "poster", None)] + latest
         self._phone = [i["Id"] for i in phone]
         for name in ("content", "error"):
             old = self.get_child_by_name(name)

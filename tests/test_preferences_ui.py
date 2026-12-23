@@ -186,7 +186,7 @@ def test_the_upload_folder_is_saved_when_its_page_is_left(window, dialog, webdav
     row = dialog.upload_folder.row
     assert row.is_ancestor(dialog.library_page) and row.get_subtitle() == "Not set up"
     libraries = [w for w in walk(dialog.library_page) if isinstance(w, Adw.ActionRow)
-                 and w.get_title() in ("Film Library", "Series Library")]
+                 and w.get_title() in ("Library for Movies", "Library for Shows")]
     assert len(libraries) == 2 and not any(w.get_sensitive() for w in libraries)
     row.emit("activated")
     page, form = dialog.upload_folder.page, dialog.upload_folder.form

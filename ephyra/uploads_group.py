@@ -2,7 +2,7 @@
 keeps them waiting, and a row for each video in the queue."""
 from gi.repository import Adw, GLib, Gtk
 
-from ephyra import download_actions, images, text, upload_actions, widgets
+from ephyra import download_actions, text, upload_actions, widgets
 from ephyra.videos import uploads
 
 
@@ -54,19 +54,13 @@ class UploadsGroup(Adw.PreferencesGroup):
         title = f"{item['SeriesName']} {text.episode_code(item)} · {name}" if episode else name
         row = Adw.ActionRow(title=GLib.markup_escape_text(title), activatable=True,
                             title_lines=2)
-        art = widgets.Artwork(16 / 9 if episode else 2 / 3)
-        width = 96 if episode else 40
-        art.set_size_request(width, -1)
-        art.set_valign(Gtk.Align.CENTER)
-        art.set_margin_top(6)
-        art.set_margin_bottom(6)
-        art.show(self.window.images, images.primary(item), width, widgets.icon_for(item))
-        row.add_prefix(art)
+        row.add_prefix(widgets.thumbnail(self.window.images, item, landscape=episode))
         cancel = Gtk.Button(icon_name="process-stop-symbolic", valign=Gtk.Align.CENTER,
                             tooltip_text="Cancel Upload")
         cancel.update_property([Gtk.AccessibleProperty.LABEL], [f"Cancel upload of {name}"])
         cancel.add_css_class("flat")
         cancel.add_css_class("circular")
+        cancel.add_css_class("ephyra-touch")
         cancel.connect("clicked", lambda *_: self.uploads.cancel([entry_id]))
         row.add_suffix(cancel)
         row.connect("activated", self._on_activated, entry_id)

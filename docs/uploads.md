@@ -36,7 +36,7 @@ stays.
   empty address turns uploads off. The login is in the keyring
   (`upload-login`).
 - **Upload to Server** on the page of a film or an episode that is only
-  on the phone, **Upload Season / Series to Server** for all its episodes
+  on the phone, **Upload Season / Show to Server** for all its episodes
   the server lacks (`detail_uploads.py`). It waits until the server has
   said which videos it has (`Offline.videos_matched`), so nothing is sent
   twice. Without an address it leads to the Upload Folder page.

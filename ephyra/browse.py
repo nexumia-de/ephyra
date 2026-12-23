@@ -43,6 +43,7 @@ class MainPage(Adw.NavigationPage):
         # Sidebar
         self.sidebar_list = Gtk.ListBox(selection_mode=Gtk.SelectionMode.SINGLE)
         self.sidebar_list.add_css_class("navigation-sidebar")
+        self.sidebar_list.add_css_class("ephyra-sidebar")
         self.sidebar_list.connect("row-activated", self._on_row)
         self.sidebar_title = Adw.WindowTitle(title=window.app_name)
         header = Adw.HeaderBar(title_widget=self.sidebar_title)
@@ -282,7 +283,7 @@ class MainPage(Adw.NavigationPage):
             if self.window.offline.downloads.has_downloads():
                 self.banner.set_title("Offline · Showing downloads")
             elif self.window.offline.has_local():
-                self.banner.set_title("Offline · Showing videos on this phone")
+                self.banner.set_title("Offline · Showing videos on this device")
             else:
                 self.banner.set_title("Can\u2019t reach the server")
             if self.window.offline.has_local() and not self.offline_mode:

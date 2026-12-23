@@ -1,4 +1,4 @@
-"""The downloads of one server on this phone: the engine's queue, the
+"""The downloads of one server on this device: the engine's queue, the
 index of what is there and the rules around them (docs/downloads.md).
 Every method is for the main loop; the engine's worker threads reach it
 through `GLib.idle_add` at default priority (an idle source never runs

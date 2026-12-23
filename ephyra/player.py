@@ -524,8 +524,8 @@ class PlayerPage(Adw.NavigationPage):
             # Nothing plays any more: end the server's side now, not only
             # when the page is left.
             self._stop_stream()
-            self._fail("This phone can\u2019t play the file as it is. The "
-                       "server can convert it to a format the phone plays.",
+            self._fail("This device can\u2019t play the file as it is. The "
+                       "server can convert it to a format it plays.",
                        details)
             return
         if name == "prepared" and media.is_prepared():

@@ -11,7 +11,7 @@ from ephyra.offline import search
 from ephyra.shelf_page import ShelfPage
 
 HOW = "Tap the star on the page of a movie, show or episode to find it here"
-HOW_OFFLINE = "Favorites that are not on this phone show again with the server"
+HOW_OFFLINE = "Favorites that are not on this device show again with the server"
 
 
 def _alone(offline):

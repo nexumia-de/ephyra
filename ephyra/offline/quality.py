@@ -20,11 +20,11 @@ def keys():
 
 
 def label(key):
-    """"Original", "720p · 4 Mbit/s"."""
+    """"Original", "720p · ~1.9 GB per hour": as short as this, or a
+    combo row's list cuts it off."""
     if key not in PRESETS:
         return "Original"
-    name, _height, bitrate = PRESETS[key]
-    return f"{name} · {bitrate / 1_000_000:g} Mbit/s"
+    return f"{PRESETS[key][0]} · ~{per_hour(key) / 1e9:.1f} GB per hour"
 
 
 def per_hour(key):
@@ -32,13 +32,6 @@ def per_hour(key):
     if key not in PRESETS:
         return None
     return (PRESETS[key][2] + AUDIO_BITRATE) * 3600 // 8
-
-
-def size_per_hour(key):
-    """"1.8 GB per hour" for the preferences."""
-    value = per_hour(key)
-    return "as large as the file" if value is None \
-        else f"about {value / 1e9:.1f} GB per hour"
 
 
 def estimate(key, ticks):

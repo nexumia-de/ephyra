@@ -261,6 +261,6 @@ def without_token(path):
 def _error_text(code):
     return {
         "NotAllowed": "Your account may not play this",
-        "NoCompatibleStream": "The server can\u2019t convert this file for the phone",
+        "NoCompatibleStream": "The server can\u2019t convert this file for this device",
         "RateLimitExceeded": "The server is busy, try again later",
     }.get(code, "No playable media")

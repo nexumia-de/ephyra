@@ -14,7 +14,7 @@ def buttons(window, item, favorite=True):
     offline = window.offline
     folder = item.get("Type") in ("Series", "Season")
     # Without the server a downloaded video can still be marked; the
-    # server hears of it later. A video only on this phone is always
+    # server hears of it later. A video only on this device is always
     # marked here.
     only = offline.watching.local_only(item["Id"])
     played = _toggle(window, item["Id"], ("object-select-symbolic",) * 2,
@@ -49,6 +49,7 @@ def _toggle(window, item_id, icons, on_label, off_label, active, call,
     accent (.ephyra-toggle), like the played badge on posters."""
     button = Gtk.ToggleButton(active=active, valign=Gtk.Align.CENTER)
     button.add_css_class("circular")
+    button.add_css_class("ephyra-touch")
     button.add_css_class("ephyra-toggle")
 
     def label():

@@ -1,7 +1,7 @@
 ---
 type: Concept
 title: Videos from folders on the phone
-description: How Ephyra finds films and series that are files in a video folder (names, .nfo files, posters, subtitles), matches them to the server's items, shows the rest on Home under On This Phone and in search, plays them and keeps their watched state on the phone until the server has them.
+description: How Ephyra finds films and series that are files in a video folder (names, .nfo files, posters, subtitles), matches them to the server's items, shows the rest on Home under On This Device and in search, plays them and keeps their watched state on the phone until the server has them.
 tags: [local-videos, folders, scanner, nfo, offline, matching]
 resource: ../ephyra/videos/
 generated: { by: claude-code/5.6, at: 2026-12-23T05:00:00Z }
@@ -42,7 +42,7 @@ add), `preferences_library.py`.
   off or removed. The manifest has `--filesystem=xdg-videos:ro` for
   `~/Videos` only; chosen folders are portal paths and need no permission
   ([downloads](downloads.md#a-folder-of-your-own)). A "Found" row says
-  "3 films · 2 series".
+  "3 movies · 2 shows".
 - **Scan** (`scanner.py`, `names.py`, `nfo.py`): a plain `os.walk` in a
   worker, no links followed, hidden and extras folders (`extras`,
   `trailers`, `featurettes`, `sample`, `subs`, …) skipped. Names as
@@ -64,11 +64,11 @@ add), `preferences_library.py`.
   off go (their watched state stays).
 - **Pages**: `items.py` makes the server's item dicts (`LocalOnly`,
   ids start with `local-`), `catalog.py` answers like the downloads'
-  catalog; Home gets **On This Phone** (started films and next
+  catalog; Home gets **On This Device** (started films and next
   episodes first, then films and series), series, season and film pages
-  are the normal detail pages, marked "Only on this phone", without
+  are the normal detail pages, marked "Only on this device", without
   Download and Smart Downloads. Offline, with only videos, the app opens
-  on Home ("Offline · Showing videos on this phone").
+  on Home ("Offline · Showing videos on this device").
 - **Playing** (`stream.py`): a `LocalStream` (`file://` into `playbin3`)
   with the `.srt` files as subtitles; nothing is asked of the server
   (`Player.local_only`). The next episode comes from the catalog.
@@ -98,7 +98,7 @@ and the episodes of the series that matched (`episodes_from`).
   finds: by the end of the server's path.
 
 A matched video (`LocalVideos.matches`, {entry id: server id}, kept in
-memory only) is the server's: it leaves the On This Phone row (a series
+memory only) is the server's: it leaves the On This Device row (a series
 once all its episodes are matched), and the server's own film or episode
 plays the file (`stream.stream_for` resolves the server id; the player
 sees a `file://` stream that is not `local_only`), so watched state,
@@ -122,7 +122,7 @@ handed over the same way once the server lists it.
 
 **Home**: videos only on the phone are added to Continue Watching (by
 when they were watched, among the server's) and Next Up (the next episode
-of a started series), `VideoCatalog.with_home`. On This Phone follows
+of a started series), `VideoCatalog.with_home`. On This Device follows
 these and Downloaded; its Show All page lists every film and series.
 
 # Search
@@ -138,7 +138,7 @@ Until the server has answered which videos it has
 left out online, so a video the server also has is never listed twice
 with the phone mark. When the server's search fails, everything on the
 phone is listed (downloads and videos). Offline the Search button stays
-on when there is something on the phone ("Search This Phone"), and it
+on when there is something on the phone ("Search This Device"), and it
 follows the downloads and the scans (`MainPage._update_search`): the
 downloads and the videos are searched without a request; offline
 nothing is matched, so a downloaded series
@@ -146,7 +146,7 @@ and its copy in a folder are both listed. Names are compared like
 matched titles (`matching.key`: letters and digits, case folded, the
 term anywhere in the name); films first, then series, then episodes.
 Cards of videos only on the phone carry a `phone-symbolic` badge in the
-top left corner, "Only on this phone" ([design](design.md) rule 5), in
+top left corner, "Only on this device" ([design](design.md) rule 5), in
 search, on Home and in the rows.
 
 # On the phone
