@@ -133,7 +133,7 @@ def show_states(window, listbox, rows):
     def update():
         jobs = downloads.media_jobs()
         for episode, row in rows:
-            parts = (text.duration(episode.get("RunTimeTicks")),
+            parts = (text.length(episode),
                      download_actions.short_status(window, episode["Id"], jobs))
             row.set_subtitle(GLib.markup_escape_text(" · ".join(p for p in parts if p)))
 
@@ -141,7 +141,8 @@ def show_states(window, listbox, rows):
 
 
 def smart_group(window, series):
-    """Smart Downloads of a series: the switch and how many to keep."""
+    """Smart Downloads of a series: the switch and, while it is on, how
+    many to keep."""
     offline = window.offline
     series_id = series["Id"]
     settings = offline.smart.series(series_id)
@@ -153,10 +154,10 @@ def smart_group(window, series):
     spin = Adw.SpinRow.new_with_range(smart.COUNT_MIN, smart.COUNT_MAX, 1)
     spin.set_title("Episodes to Keep")
     spin.set_value(settings["count"])
-    spin.set_sensitive(settings["smart"])
+    spin.set_visible(settings["smart"])
 
     def toggled(*_):
-        spin.set_sensitive(switch.get_active())
+        spin.set_visible(switch.get_active())
         offline.smart.set_series(series_id, on=switch.get_active())
 
     def counted(*_):
@@ -173,10 +174,7 @@ def smart_group(window, series):
         gone = offline.offline
         switch.set_sensitive(not gone)
         group.set_tooltip_text(NOT_OFFLINE if gone else None)
-        if gone:
-            spin.set_sensitive(False)
-        else:
-            spin.set_sensitive(switch.get_active())
+        spin.set_sensitive(not gone)
 
     download_actions.follow(window.offline.downloads, group, update)
     return group

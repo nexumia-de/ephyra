@@ -51,6 +51,21 @@ class Artwork(Gtk.Overlay):
         self.frame = Ratio(ratio, box, natural_width, max_height)
         self.set_child(self.frame)
         self._key = None
+        self.progress = None
+
+    def show_progress(self, item):
+        """The resume position of a started item along the bottom edge
+        (docs/design.md, rule 5)."""
+        started = text.is_started(item)
+        if self.progress is None:
+            if not started:
+                return
+            self.progress = Gtk.ProgressBar(valign=Gtk.Align.END)
+            self.progress.add_css_class("osd")
+            self.progress.add_css_class("ephyra-poster-progress")
+            self.add_overlay(self.progress)
+        self.progress.set_fraction(text.played_fraction(item))
+        self.progress.set_visible(started)
 
     def show(self, images_, ref, width, icon):
         """ref: (item id, kind, tag) or None."""
@@ -95,10 +110,7 @@ class Card(Gtk.Box):
                                valign=Gtk.Align.START, tooltip_text=ONLY_ON_PHONE)
         self.phone.update_property([Gtk.AccessibleProperty.LABEL], [ONLY_ON_PHONE])
         self.phone.add_css_class("ephyra-badge")
-        self.progress = Gtk.ProgressBar(valign=Gtk.Align.END)
-        self.progress.add_css_class("osd")
-        self.progress.add_css_class("ephyra-poster-progress")
-        for widget in (self.badge, self.check, self.phone, self.progress):
+        for widget in (self.badge, self.check, self.phone):
             self.art.add_overlay(widget)
         self.append(self.art)
         self.title = Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END,
@@ -134,9 +146,7 @@ class Card(Gtk.Box):
         self.badge.set_visible(item.get("Type") == "Series" and unplayed > 0)
         self.check.set_visible(bool(data.get("Played")) and not self.badge.get_visible())
         self.phone.set_visible(bool(item.get("LocalOnly")))
-        fraction = text.played_fraction(item)
-        self.progress.set_fraction(fraction)
-        self.progress.set_visible(0 < fraction < 1 and not data.get("Played"))
+        self.art.show_progress(item)
         label = f"{text.title(item)} {self.subtitle.get_label()}".strip()
         if item.get("LocalOnly"):
             label = f"{label}, {ONLY_ON_PHONE.lower()}"

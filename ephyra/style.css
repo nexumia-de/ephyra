@@ -72,9 +72,10 @@ gridview.ephyra-grid {
                                     var(--window-bg-color));
 }
 
-/* The show's name above an episode's title: a link in line with the
-   title, still a full touch target. */
-button.ephyra-series-link {
+/* The show's name above an episode's title and Show More below a
+   description: links in line with the text, still full touch targets. */
+button.ephyra-series-link,
+button.ephyra-show-more {
   min-height: 44px;
   padding: 0;
   background: none;
@@ -82,7 +83,8 @@ button.ephyra-series-link {
   color: var(--accent-color);
 }
 
-button.ephyra-series-link:hover > label {
+button.ephyra-series-link:hover > label,
+button.ephyra-show-more:hover > label {
   text-decoration: underline;
 }
 
