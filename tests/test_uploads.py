@@ -192,6 +192,34 @@ def test_a_series_is_one_batch_with_one_scan(offline, demo, webdav):
     assert (webdav.root / "shows/Loose Show/Season 03/Loose Show S03E04.mkv").is_file()
 
 
+@pytest.fixture
+def quiet_hill(tree):  # noqa: F811
+    """A series the server does not have: three episodes, one .nfo of
+    the series. Named before `offline`, which scans."""
+    show = tree / "Shows/Quiet Hill (2020)"
+    (show / "Season 01").mkdir(parents=True)
+    (show / "tvshow.nfo").write_text(
+        "<tvshow><title>Quiet Hill</title><year>2020</year></tvshow>")
+    for n in (1, 2, 3):
+        (show / f"Season 01/Quiet Hill S01E0{n}.mkv").write_bytes(b"video")
+
+
+def test_a_series_is_queued_with_one_write(quiet_hill, offline, queue_writes):
+    series = next(s for s in offline.videos.series_items.values() if s["Name"] == "Quiet Hill")
+    ids = offline.uploads.ids(series["Id"])
+    offline.uploads.uploader.set_allowed(False)
+    saves, save = [], offline.uploads._save
+    offline.uploads._save = lambda: saves.append(1) or save()
+    assert add(offline, ids) is None
+    # The series' own .nfo belongs to all of them and is sent once.
+    folder = "shows/Quiet Hill (2020)"
+    assert [job.target for job in offline.uploads.uploader.jobs()] == [
+        f"{folder}/tvshow.nfo",
+        *(f"{folder}/Season 01/Quiet Hill S01E0{n}.mkv" for n in (1, 2, 3))]
+    assert set(offline.uploads.jobs()) == set(ids)
+    assert len(queue_writes) == 1 and len(saves) == 1
+
+
 def test_a_missing_library_folder_uploads_nothing(offline, webdav):
     offline.conn.account.upload_libraries["movies"] = {
         "id": "m", "name": "Movies", "folder": "filme"}

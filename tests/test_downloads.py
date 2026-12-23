@@ -208,6 +208,41 @@ def test_a_restart_goes_on_with_unfinished_downloads(signed_in, demo):
     second.close()
 
 
+def test_a_download_writes_each_queue_file_once(offline, demo, queue_writes):
+    downloads = offline.downloads
+    downloads.downloader.set_allowed(False)
+    demo.media_streams = [
+        {"Type": "Subtitle", "Index": n, "Language": language, "IsTextSubtitleStream": True}
+        for n, language in ((8, "eng"), (9, "ger"))]
+    downloads.add(item(demo, MOVIE))
+    run_until(lambda: MOVIE in downloads.media_jobs())
+    # The video with its subtitles, and its pictures.
+    assert len(downloads.downloader.media.jobs()) == 3
+    assert len(downloads.downloader.images.jobs()) > 1
+    assert sorted(queue_writes) == ["queue-images.json", "queue.json"]
+
+
+def test_a_season_queued_again_writes_each_queue_file_once(signed_in, demo, queue_writes):
+    """After a restart without the queue files: the index says what is
+    still to come."""
+    season = [i for i in demo.items.values() if i.get("Type") == "Episode"
+              and i.get("SeriesId") == SERIES and i.get("ParentIndexNumber") == 1]
+    first = Offline(signed_in)      # not started: nothing is fetched
+    for episode in season:
+        first.downloads.add(episode)
+    run_until(lambda: len(first.downloads.media_jobs()) == len(season))
+    before = [(j.id, j.target) for j in first.downloads.downloader.jobs()]
+    first.close()
+    for name in ("queue.json", "queue-images.json"):
+        (first.downloads.root / name).unlink()
+    queue_writes.clear()
+    second = Offline(signed_in)
+    assert len(season) == 6
+    assert [(j.id, j.target) for j in second.downloads.downloader.jobs()] == before
+    assert sorted(queue_writes) == ["queue-images.json", "queue.json"]
+    second.close()
+
+
 def test_watching_offline_is_sent_when_the_route_is_back(offline, demo):
     downloads = offline.downloads
     downloads.add(item(demo, EPISODE))

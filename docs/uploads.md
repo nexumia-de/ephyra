@@ -80,6 +80,8 @@ server before. These requests do not go through
 - `movie.nfo` is sent as `<name>.nfo`; only `.nfo` files the scan could
   read are sent. Posters are not: the server finds its own.
 - The video is queued last, so a scan that sees it sees its `.nfo`.
+- The files of all videos of a batch are queued with one write of the queue
+  file (#133); one that several episodes share (`tvshow.nfo`) once.
 - An `.nfo` or subtitle the server has in another version stays the
   server's, silently: its job counts neither as stopped nor as waiting
   until it is dropped from the queue, also after a restart. A video of that name with another length stops the

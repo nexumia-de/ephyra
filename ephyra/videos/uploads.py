@@ -205,23 +205,30 @@ class Uploads(GObject.Object):
             # Without those cancelled meanwhile.
             wanted = self._preparing & {e["id"] for e in entries}
             self._preparing -= wanted
-            for entry, files in plans or ():
-                if entry["id"] in wanted:
-                    self._queue(entry, files, folders[entry["kind"]])
+            self._queue([(entry, files, folders[entry["kind"]])
+                         for entry, files in plans or () if entry["id"] in wanted])
             self.emit("changed")
             done(error)
         tasks.run(prepare, prepared)
 
-    def _queue(self, entry, files, folder):
+    def _queue(self, plans):
+        """Queue the files of [(entry, its files, the library's folder)]
+        together: each call writes the whole queue to disk."""
         known = {job.target for job in self.uploader.jobs()}
-        for file in files:
-            if file.target in known:
-                continue    # the series' tvshow.nfo with its first episode
-            if file.role == upload_plan.VIDEO:
-                self.uploaded[entry["id"]] = {
-                    "path": upload_plan.below(file.target, folder), "at": 0}
-                self._save()
-            self.uploader.add(UploadJob(f"{entry['id']}|{file.role}", file.source, file.target))
+        jobs, videos = [], {}
+        for entry, files, folder in plans:
+            for file in files:
+                if file.target in known:
+                    continue    # the series' tvshow.nfo with its first episode
+                known.add(file.target)
+                if file.role == upload_plan.VIDEO:
+                    videos[entry["id"]] = {
+                        "path": upload_plan.below(file.target, folder), "at": 0}
+                jobs.append(UploadJob(f"{entry['id']}|{file.role}", file.source, file.target))
+        if videos:
+            self.uploaded.update(videos)
+            self._save()
+        self.uploader.add_many(jobs)
 
     def jobs(self):
         """{entry id: [its jobs]} in the queue's order. A caller that asks
