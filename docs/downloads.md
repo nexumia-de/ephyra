@@ -247,7 +247,9 @@ one download the app starts on Downloads. A banner says "Offline ·
 Showing downloads" with Try Again. The libraries stay in the sidebar
 (remembered from the last visit) but are disabled with the tooltip "Not
 available offline", as are giving a star and downloading. **Favorites**
-shows the starred ones among what is on the phone. **Search** finds
+shows the starred ones among what is on the phone; the star of a
+downloaded show is kept up to date in the index whenever the server
+names it (`Index.note_star`). **Search** finds
 the downloads and the videos of the video folders by name
 ([local videos](local-videos.md#search)).
 

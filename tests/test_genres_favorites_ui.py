@@ -16,6 +16,9 @@ from phosh_toolkit.route import REMOTE  # noqa: E402
 
 from ephyra import settings  # noqa: E402
 from ephyra.connection import OFFLINE  # noqa: E402
+from ephyra.offline import search  # noqa: E402
+from ephyra.offline.demo_seed import SERIES  # noqa: E402
+from ephyra.offline.index import Index  # noqa: E402
 
 COMEDIES = ["Glass Garden", "Moth Season"]
 
@@ -259,4 +262,26 @@ def test_without_the_server_favorites_are_those_on_the_phone(app, demo, monkeypa
     page = detail(window, movie)
     assert button(page, movie["Genres"][0]) is None
     assert ", ".join(movie["Genres"]) in labels(page)
+    window.destroy()
+
+
+def test_the_star_of_a_downloaded_show_is_known_without_the_server(app, demo, monkeypatch):
+    """The show's own item is only a snapshot from the download."""
+    window, main = opened(app, demo, monkeypatch, seed=True)
+    offline = window.offline
+
+    def starred():
+        return [i["Name"] for i in search.favorites(offline, downloads=True)]
+    assert starred() == []
+    show = demo.items[SERIES]
+    page = detail(window, show)
+    star(page).set_active(True)
+    run_until(lambda: starred() == ["Harbour Tales"])
+    assert Index(offline.index.root).parents[SERIES]["UserData"]["IsFavorite"]
+    window.nav.pop()
+
+    # Taken away in another app: heard of when its page loads again.
+    show["UserData"]["IsFavorite"] = False
+    detail(window, show)
+    run_until(lambda: starred() == [])
     window.destroy()
