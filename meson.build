@@ -47,6 +47,7 @@ python.install_sources(
   'ephyra/preferences_folder.py',
   'ephyra/preferences_library.py',
   'ephyra/preferences_uploads.py',
+  'ephyra/refresh.py',
   'ephyra/rotator.py',
   'ephyra/screen_off.py',
   'ephyra/search_group_page.py',

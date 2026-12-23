@@ -7,12 +7,11 @@ from ephyra import detail_downloads
 
 
 def buttons(window, item, favorite=True):
-    """The round played and favourite buttons of `item`'s page. Marking
-    a series or a season marks its episodes: every page that shows them
-    loads again, and smart downloads see them."""
+    """The round played and favourite buttons of `item`'s page. Every
+    open page that shows the change loads again (refresh.py), and smart
+    downloads see played marks."""
     data = item.get("UserData") or {}
     offline = window.offline
-    folder = item.get("Type") in ("Series", "Season")
     # Without the server a downloaded video can still be marked; the
     # server hears of it later. A video only on this device is always
     # marked here.
@@ -23,7 +22,7 @@ def buttons(window, item, favorite=True):
                      window.connection.jellyfin.set_played,
                      local=offline.watching.mark
                      if only or item["Id"] in offline.index else None,
-                     then=window.marks_changed if folder else None)
+                     then=window.marks_changed)
     found = [played]
     if offline.offline and not only and item["Id"] not in offline.index:
         played.set_sensitive(False)
@@ -35,7 +34,7 @@ def buttons(window, item, favorite=True):
                         data.get("IsFavorite", False),
                         window.connection.jellyfin.set_favorite,
                         local=offline.watching.favourite if only else None,
-                        then=window.favorites_changed)
+                        then=lambda: window.favorites_changed(item["Id"]))
         if offline.offline and not only:
             heart.set_sensitive(False)
             heart.set_tooltip_text(detail_downloads.NOT_OFFLINE)
@@ -44,7 +43,7 @@ def buttons(window, item, favorite=True):
 
 
 def _toggle(window, item_id, icons, on_label, off_label, active, call,
-            local=None, then=None):
+            then, local=None):
     """A round toggle; `icons` is (off, on). The on state is drawn in the
     accent (.ephyra-toggle), like the played badge on posters."""
     button = Gtk.ToggleButton(active=active, valign=Gtk.Align.CENTER)
@@ -64,8 +63,7 @@ def _toggle(window, item_id, icons, on_label, off_label, active, call,
         if local is not None and (window.offline.offline or
                                   window.offline.watching.local_only(item_id)):
             local(item_id, state)
-            if then is not None:
-                then()
+            then()
             return
 
         def done(result, error):
@@ -78,8 +76,7 @@ def _toggle(window, item_id, icons, on_label, off_label, active, call,
             else:
                 if isinstance(result, dict):
                     window.offline.watching.note(item_id, result)
-                if then is not None:
-                    then()
+                then()
         window.connection.call(call, done, item_id, state)
 
     label()

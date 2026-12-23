@@ -5,6 +5,7 @@ import json
 from gi.repository import Adw, Gio, Gtk
 
 from ephyra import download_actions, widgets
+from ephyra.refresh import Fresh
 from ephyra.videos.catalog import CONTINUE_WATCHING, NEXT_UP, ON_THIS_DEVICE
 
 # More than anyone has under way; the server sorts, so what a longer list
@@ -13,7 +14,7 @@ LIMIT = 200
 SHAPES = {CONTINUE_WATCHING: "landscape", NEXT_UP: "landscape", ON_THIS_DEVICE: "poster"}
 
 
-class ShelfPage(Adw.NavigationPage):
+class ShelfPage(Fresh, Adw.NavigationPage):
     def __init__(self, window, title, shape=None):
         super().__init__(title=title, tag="shelf")
         self.window = window
@@ -40,16 +41,19 @@ class ShelfPage(Adw.NavigationPage):
         else:
             self.refresh()
 
-    def refresh(self):
+    def refresh(self, done=None):
         """Load the cards, also after watching something."""
+        self.asked()
         self._requests += 1
         request = self._requests
         items = self.on_phone()
         if items is not None:
             self._show(items)
+            self.answered(alone=self.window.offline.offline, done=done)
             return
         self.window.connection.call(
-            self.fetch, lambda items, error: self._on_loaded(items, error, request))
+            self.fetch,
+            lambda items, error: self._on_loaded(items, error, request, done))
 
     def on_phone(self):
         """The items when the server is not asked, else None."""
@@ -69,13 +73,14 @@ class ShelfPage(Adw.NavigationPage):
         section = (self.get_title(), items, None, None)
         return self.window.offline.video_catalog.with_home([section])[0][1]
 
-    def _on_loaded(self, items, error, request):
+    def _on_loaded(self, items, error, request, done):
         offline = self.window.offline
         if request != self._requests or offline is None:
             return
-        if error is not None:
-            if self._shown is not None:
-                return          # What is there stays, e.g. without a route.
+        if error is None:
+            offline.watching.learn(items)
+            self._show(self.with_phone(items))
+        elif self._shown is None:   # Else what is there stays.
             old = self.stack.get_child_by_name("error")
             if old:
                 self.stack.remove(old)
@@ -83,9 +88,7 @@ class ShelfPage(Adw.NavigationPage):
             self.stack.add_named(widgets.error_page(title, str(error), self.refresh),
                                  "error")
             self.stack.set_visible_child_name("error")
-            return
-        offline.watching.learn(items)
-        self._show(self.with_phone(items))
+        self.answered(error, done=done)
 
     def _show(self, items):
         # As text: the video folders' items change in place. Unchanged
@@ -93,6 +96,5 @@ class ShelfPage(Adw.NavigationPage):
         shown = json.dumps(items, sort_keys=True)
         if shown != self._shown:
             self._shown = shown
-            self.store.splice(0, self.store.get_n_items(),
-                              [widgets.Item(data) for data in items])
+            widgets.update_store(self.store, items)
         self.stack.set_visible_child_name("content" if items else "empty")
