@@ -1,6 +1,7 @@
 """The uploads on the Downloads page (docs/uploads.md): a banner for what
 keeps them waiting, and a row for each video in the queue."""
 from gi.repository import Adw, GLib, Gtk
+from phosh_toolkit.widgets import weakly
 
 from ephyra import download_actions, text, upload_actions, widgets
 from ephyra.videos import uploads
@@ -12,10 +13,12 @@ class UploadsGroup(Adw.PreferencesGroup):
 
     def __init__(self, window, changed):
         super().__init__(title="Uploads", visible=False)
-        self.window, self.uploads = window, window.offline.uploads
+        self.window = window
+        # In the handlers the queue, not self (docs/closed-pages.md).
+        self.uploads = queue = window.offline.uploads
         self.changed = changed
         self.banner = Adw.Banner(button_label="Continue")
-        self.banner.connect("button-clicked", lambda *_: self.uploads.uploader.resume())
+        self.banner.connect("button-clicked", lambda *_: queue.uploader.resume())
         self._rows = {}
 
     def follow(self, page):
@@ -61,9 +64,10 @@ class UploadsGroup(Adw.PreferencesGroup):
         cancel.add_css_class("flat")
         cancel.add_css_class("circular")
         cancel.add_css_class("ephyra-touch")
-        cancel.connect("clicked", lambda *_: self.uploads.cancel([entry_id]))
+        queue = self.uploads
+        cancel.connect("clicked", lambda *_: queue.cancel([entry_id]))
         row.add_suffix(cancel)
-        row.connect("activated", self._on_activated, entry_id)
+        row.connect("activated", weakly(self._on_activated), entry_id)
         return row
 
     def _on_activated(self, _row, entry_id):

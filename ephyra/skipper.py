@@ -2,9 +2,9 @@
 Intro / Skip Credits button and the up-next card with its countdown, in
 the bottom right corner over the video (docs/player-controls.md)."""
 import logging
-import weakref
 
 from gi.repository import Gtk
+from phosh_toolkit.widgets import weakly
 
 from ephyra import segments
 from ephyra.subtitle_view import EDGE
@@ -34,8 +34,7 @@ class Skipper:
         self.button = Gtk.Button(label="")
         self.button.add_css_class("pill")
         self.button.add_css_class("suggested-action")
-        me = weakref.ref(self)      # docs/closed-pages.md
-        self.button.connect("clicked", lambda *_: me().skip())
+        self.button.connect("clicked", weakly(self.skip))   # docs/closed-pages.md
         self.skip_revealer = Gtk.Revealer(
             child=self.button, reveal_child=False, can_target=False,
             transition_type=Gtk.RevealerTransitionType.CROSSFADE,
@@ -122,7 +121,7 @@ class Skipper:
         return (self.next_episode is not None and self.auto_next
                 and not self.cancelled)
 
-    def skip(self):
+    def skip(self, *_):
         if self.segment is not None:
             self._seek(self.segment.end)
 

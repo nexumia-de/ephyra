@@ -4,6 +4,7 @@ import json
 import logging
 
 from gi.repository import Adw, GObject, Gtk
+from phosh_toolkit.widgets import weakly
 
 from ephyra import download_actions, widgets
 from ephyra.card_rows import CardRows
@@ -103,7 +104,8 @@ class HomeView(Fresh, Gtk.Stack):
         if error is None:
             self._show([s for s in sections if s[1]])
         elif self.get_visible_child_name() in ("loading", "error"):
-            widgets.show_load_error(self, "Can\u2019t Load Home", error, self.load)
+            widgets.show_load_error(self, "Can\u2019t Load Home", error,
+                                    weakly(self.load))
         self.answered(error, alone, done)
 
     def _show(self, sections):
@@ -132,8 +134,8 @@ class HomeView(Fresh, Gtk.Stack):
         rows = CardRows(self.window.images, items, self.window.show_item, shape,
                         CONTINUE_AT_LEAST if title == CONTINUE_WATCHING else 0,
                         widgets.shown_width(self.clamp))
-        section = widgets.section(title, rows,
-                                  lambda: self._show_all(title, view_id))
+        show_all = weakly(self._show_all)       # docs/closed-pages.md
+        section = widgets.section(title, rows, lambda: show_all(title, view_id))
         if view_id is None:
             # A library always has its button: there is more in it than new.
             rows.bind_property("more", section.show_all, "visible",

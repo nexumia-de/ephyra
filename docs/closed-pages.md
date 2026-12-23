@@ -4,11 +4,14 @@ title: Closed pages are freed
 description: How closed pages and dialogs leave the memory (the toolkit's closing.Closer), what a new page or widget has to observe, what still stays and what was measured.
 tags: [memory, navigation, gtk, pygobject]
 resource: ../ephyra/window.py
-generated: { by: claude-code/2.1.332, at: 2026-12-23T17:40:00Z }
+generated: { by: claude-code/2.1.332, at: 2026-12-23T19:40:00Z }
 sources:
   - id: ephyra-160
     resource: https://github.com/nexumia-de/ephyra/issues/160
     title: Ephyra, free closed pages and dialogs
+  - id: ephyra-170
+    resource: https://github.com/nexumia-de/ephyra/issues/170
+    title: Ephyra, free the main page after Sign Out
   - id: toolkit-229
     resource: https://github.com/nexumia-de/phosh-toolkit/issues/229
     title: phosh-toolkit, weakly() does nothing with PyGObject 3.56
@@ -21,7 +24,8 @@ Why a closed page stays without help, and how the toolkit frees it:
 [closed pages](../../phosh-toolkit/docs/closed-pages.md). `Window` makes
 one `closing.Closer("ephyra")`; it follows the navigation view and the
 window's dialogs, and every `nav.replace()` goes through
-`closer.replace()`.[^ephyra-160]
+`closer.replace()`.[^ephyra-160] That frees the main page after Sign Out
+too, with Home, Downloads, Favorites and the libraries in it.[^ephyra-170]
 
 # For a new page or widget
 
@@ -34,15 +38,22 @@ window's dialogs, and every `nav.replace()` goes through
   is true until it came (`PreferencesDialog`, while Save and Reconnect
   asks the server).
 * A widget whose own children call it (`Overview`, `LibraryView`, the
-  Connection page) and an object whose widgets call it (`Skipper`,
-  `SeekBar`, `UploadFolder`, `HomeNetworkSection`) holds itself. The
-  handler gets a weak reference: `me = self.weak_ref()` for a widget,
-  `weakref.ref(self)` for a plain object, then `me()._on_…()`. The
-  toolkit's `widgets.weakly(self._on_…)` does the same since the pinned
-  `v0.23.0`; in v0.22.0 it ignored every click with the runtime's
-  PyGObject.[^toolkit-229] Python's `weakref.ref()` on a widget is wrong
-  for the same reason: from PyGObject 3.56 on, a shown widget may have no
-  Python object.
+  sections of `HomeView`, the rows of `DownloadsPage`), an object whose
+  widgets call it (`Skipper`, `SeekBar`, `HomeNetworkSection`) and an
+  action group whose actions call it (`SortActions`) holds itself. The
+  handler is connected with the toolkit's `widgets.weakly(self._on_…)`,
+  which passes the signal's arguments on and does nothing once the object
+  is gone; in `v0.22.0` it ignored every click with the runtime's
+  PyGObject.[^toolkit-229] A handler that needs only the window or the
+  queue takes that in a local variable instead of `self`. `weakly()` takes
+  a method of ours, not `emit` (`UpNextCard`) or a widget that is only
+  looked up (`UploadFolder.dialog`): those use `widget.weak_ref()`.
+  Python's `weakref.ref()` on a widget is wrong: from PyGObject 3.56 on, a
+  shown widget may have no Python object.
+* A page inside the main page (`HomeView`, `LibraryView`) is not emptied
+  itself: an answer after Sign Out still fills it. What it calls on the
+  main page asks `closing.closed()`; `MainPage` drops its own answers once
+  `window.main` is another page or none.
 * A test that clicks a button of a dialog or row must not hold that dialog
   or row, or it passes although the app's button is dead:
   `tests/test_shared_buttons_ui.py`, and only with a
@@ -59,8 +70,8 @@ window's dialogs, and every `nav.replace()` goes through
   every next track or episode, the sign-in page. It is empty, only the
   page object and some small widgets are left. The cause is in the
   toolkit;[^toolkit-232] the tests take the focus out first.
-* The **main page** after Sign Out, emptied, with Home and Downloads:
-  their sections and rows call them. Once per sign-out.
+* With GTK 4.14, not 4.24: a page of the main page whose Try Again has the
+  focus while another page takes its place, now and then on a busy machine.
 
 # Measured
 
