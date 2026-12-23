@@ -1,10 +1,10 @@
 """The library: a sidebar with Home, Downloads, Favorites and the user's
 libraries, and the page of the chosen one."""
-from gi.repository import Adw, Gio, Gtk, Pango
+from gi.repository import Adw, Gtk, Pango
 
 from phosh_toolkit import route
 
-from ephyra import NAME, widgets
+from ephyra import widgets
 from ephyra.connection import CONNECTING, OFFLINE
 from ephyra.downloads_page import DownloadsPage
 from ephyra.favorites_view import FavoritesView
@@ -12,6 +12,7 @@ from ephyra.genres import GenreSection
 from ephyra.home import HomeView
 from ephyra.library import (LATEST, LIBRARY_TYPES, LibraryView, SortActions,
                             filtered, options, sort_menu)
+from ephyra.main_menu import main_menu_button
 
 NOT_OFFLINE = "Not available offline"
 SORT_AND_FILTER = "Sort and Filter"
@@ -46,15 +47,7 @@ class MainPage(Adw.NavigationPage):
         self.sidebar_list.connect("row-activated", self._on_row)
         self.sidebar_title = Adw.WindowTitle(title=window.app_name)
         header = Adw.HeaderBar(title_widget=self.sidebar_title)
-        menu = Gio.Menu()
-        menu.append("_Preferences", "app.preferences")
-        menu.append("_Report a Problem…", "app.report-problem")
-        menu.append(f"_About {NAME}", "app.about")
-        menu_button = Gtk.MenuButton(icon_name="open-menu-symbolic",
-                                     menu_model=menu, primary=True,
-                                     tooltip_text="Main Menu")
-        menu_button.update_property([Gtk.AccessibleProperty.LABEL], ["Main Menu"])
-        header.pack_end(menu_button)
+        header.pack_end(main_menu_button())
         sidebar_view = Adw.ToolbarView()
         sidebar_view.add_top_bar(header)
         sidebar_view.set_content(Gtk.ScrolledWindow(

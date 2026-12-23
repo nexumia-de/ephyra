@@ -137,6 +137,20 @@ first connect in setup works too. `Window._on_proxy_login` passes the
 account's list as `certificate_hosts_extra` (#33; test
 `test_proxy_login_opens_the_login_page`).
 
+# The first page
+
+`SetupPage` (`setup.py`) asks only for what is needed (#119): the server's
+address and the client certificate, then **Connect** right below, in view
+at 360×720 without scrolling. No field has the focus at the start, since
+the on-screen keyboard would cover the page. **Home Network** is one row
+below Connect, "Optional, can be set later in Preferences"
+(`setup_home.py`): it unfolds the form's own group. It is unfolded from
+the start when a home network is saved (after a sign-out), and unfolds by
+itself when the local address is wrong or does not answer, because
+Connect checks that one too. This page and Sign In have the main menu
+with Report a Problem and About, without Preferences, which need an
+account (`main_menu.py`).
+
 # Changing it in the preferences
 
 Preferences → Connection (`preferences_connection.py`) shows the account,
@@ -185,6 +199,9 @@ device id and the quality settings. A broken file is kept as `.bad`.
   works with the PKCS #12 file; PEM and PKCS #12 loading, wrong password,
   missing key; the route on a home network, elsewhere, with the local
   server down, and with a different server at the local address.
+- `tests/test_setup_ui.py` (2026-12-23): Connect in view at 360×720, the
+  home network folded, unfolded by a tap, a saved one or an error, no
+  focused field, the main menu on both pages.
 - `tests/test_ui.py`: the setup page marks the certificate row without
   a certificate, then signs in with it.
 - Not yet on the phone: NetworkManager access from the Flatpak and the
