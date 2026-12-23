@@ -254,6 +254,32 @@ def test_offline_search_turns_on_when_a_scan_finds_videos(app, demo, monkeypatch
     window.destroy()
 
 
+def test_offline_search_is_off_when_the_page_opens_offline(app, demo, monkeypatch):
+    """GTK sets a button with an action name to the action's state when it
+    gets into the window, here after the page knows it is offline (#164)."""
+    demo.stop()
+    window, conn = window_for(app, demo, monkeypatch)
+    run_until(lambda: conn.state == OFFLINE and window.main is not None)
+    # The new page asks for the libraries, which looks for the server again
+    # (connecting, Search on): hold that back, it stays offline.
+    monkeypatch.setattr(conn, "resolve", lambda done=None: None)
+    window.show_library()
+    search = window.main.search
+    run_until(search.get_mapped)
+    assert conn.state == OFFLINE
+    assert not search.get_sensitive()
+    assert search.get_tooltip_text() == "Not available offline"
+    # Ctrl+F follows the button.
+    page = window.nav.get_visible_page()
+    app.activate_action("search", None)
+    assert window.nav.get_visible_page() is page
+    # Back online both are on again.
+    conn._set_state(REMOTE)
+    assert search.get_sensitive() and search.get_tooltip_text() == "Search"
+    assert app.get_action_enabled("search")
+    window.destroy()
+
+
 def test_offline_search_finds_the_downloads_and_the_videos(app, demo, monkeypatch, tree):
     from test_offline_ui import MOVIE
     use_folder(tree)
