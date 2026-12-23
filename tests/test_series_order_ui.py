@@ -22,9 +22,12 @@ from test_series_ui import (  # noqa: E402
 
 from gi.repository import Adw, Gtk  # noqa: E402
 
+from ephyra.overview import Overview  # noqa: E402
+
 FIRST = "7cdc6aaa219a0375166473e2c4e46d98"   # S1:E1, played
 MINUTE = 60 * 10_000_000
-LONG = "The harbour keeps its secrets, and the tide brings them back. " * 10
+SENTENCE = "The harbour keeps its secrets, and the tide brings them back. "
+LONG = (SENTENCE * 10).strip()
 
 
 def pill(page):
@@ -148,26 +151,48 @@ def test_a_long_description_opens_and_closes(app, demo, signed_in):
     more = button(page, "Show More")
     ok, bounds = more.compute_bounds(page)   # with its padding
     assert ok and bounds.get_height() >= 44
-    label = next(w for w in widgets_of(page, Gtk.Label) if w.get_label() == LONG)
-    assert label.get_layout().get_line_count() == 4
-    short = label.get_height()
+    overview = more.get_parent()
+    assert overview.preview.get_mapped() and not overview.label.get_mapped()
+    assert overview.preview.get_layout().get_line_count() == 4
+    short = overview.get_height()
     more.emit("clicked")
     assert more.get_label() == "Show Less"
-    run_until(lambda: label.get_height() > 2 * short)
-    assert not label.get_layout().is_ellipsized()
+    run_until(lambda: overview.label.get_mapped()
+              and overview.get_height() > 2 * short)
+    assert overview.label.get_label() == LONG
+    assert not overview.label.get_layout().is_ellipsized()
+    assert not overview.preview.get_mapped()
     more.emit("clicked")
-    run_until(lambda: label.get_height() == short)
+    run_until(lambda: overview.get_height() == short)
     assert page.measure(Gtk.Orientation.HORIZONTAL, -1)[0] <= 360
     window.destroy()
 
 
-def test_a_short_description_has_no_button(app, demo, signed_in):
+def test_paragraphs_count_as_one_description(app, demo, signed_in):
+    """Pango limits the lines of each paragraph, not of the label."""
+    text = "\n\n".join([(SENTENCE * 4).strip()] * 3)
+    demo.items[SERIES]["Overview"] = text
     window, page = open_page(app, signed_in, SERIES, "Series", "Harbour Tales")
-    text = demo.items[SERIES]["Overview"]
-    label = next(w for w in widgets_of(page, Gtk.Label) if w.get_label() == text)
-    run_until(lambda: label.get_height() > 0)
-    more = button(page, "Show More")
-    assert more is None or not more.get_mapped()
-    # Nor the space for one.
-    assert label.get_parent().get_height() == label.get_height()
+    run_until(lambda: button(page, "Show More") is not None
+              and button(page, "Show More").get_height() > 0)
+    overview = button(page, "Show More").get_parent()
+    line = overview.preview.get_layout().get_pixel_size()[1] / 4
+    assert overview.preview.get_layout().get_line_count() == 4
+    # Four lines and the button, not four lines of each paragraph.
+    assert overview.get_height() < 5 * line + 60
+    button(page, "Show More").emit("clicked")
+    run_until(lambda: overview.label.get_height() > 12 * line)
+    assert overview.label.get_label() == text
+    window.destroy()
+
+
+def test_a_short_description_has_no_button(app, demo, signed_in):
+    demo.items[SERIES]["Overview"] = text = "Tides.\n\nAnd a harbour."
+    window, page = open_page(app, signed_in, SERIES, "Series", "Harbour Tales")
+    overview = next(iter(widgets_of(page, Overview)))
+    run_until(lambda: overview.label.get_height() > 0)
+    assert overview.label.get_label() == text   # its paragraphs stay
+    assert not overview.button.get_mapped() and not overview.preview.get_mapped()
+    # Nor the space for a button.
+    assert overview.get_height() == overview.label.get_height()
     window.destroy()

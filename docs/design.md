@@ -106,7 +106,8 @@ widgets. Decision and trade-offs: [Jellyfin look](decisions/jellyfin-style.md).
    last, with "Episodes to Keep" only while it is on. A started episode's
    row has the resume bar of rule 5 on its thumbnail, "27 min left"
    instead of the run time and "Resume" as its play button's tooltip and
-   label. A description on any detail page shows four lines, then
+   label. A description on any detail page shows four lines (its
+   paragraphs run together), then
    **Show More** / **Show Less** (`ephyra/overview.py`, an accent link in
    line with the text, 44 px high); one that fits has no button, which
    depends on the window's width.
