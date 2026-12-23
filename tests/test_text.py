@@ -55,3 +55,18 @@ def test_resume_and_ends_at():
     assert text.ends_at(item, datetime(2026, 11, 3, 20, 0), 1200) == "Ends at 20:40"
     item["UserData"]["Played"] = True
     assert text.resume_seconds(item) == 0
+
+
+def test_row_length_says_what_is_left_of_a_started_item():
+    def episode(minutes, **data):
+        return {**EPISODE, "UserData": {
+            "PlaybackPositionTicks": minutes * 60 * 10_000_000, **data}}
+    assert text.length(EPISODE) == "45 min"
+    assert text.length(episode(18)) == "27 min left"
+    assert text.length(episode(44.8)) == "1 min left"
+    # Played, or a position past the end: the whole length.
+    assert text.length(episode(18, Played=True)) == "45 min"
+    assert text.length(episode(46)) == "45 min"
+    long = {**episode(5), "RunTimeTicks": 6900 * 10_000_000}
+    assert text.length(long) == "1 h 50 min left"
+    assert text.length({"UserData": {"PlaybackPositionTicks": 5}}) == ""

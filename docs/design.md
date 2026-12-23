@@ -93,12 +93,23 @@ widgets. Decision and trade-offs: [Jellyfin look](decisions/jellyfin-style.md).
    Next Up episode, played and favourite (the Next Up row stays); a
    season shows the series' backdrop, the show's name in `title-1`,
    "Season 1 · 6 episodes" as facts and a played button for the whole
-   season, with "Season 1" in the header; an episode shows its own still
+   season, with "Season 1" in the header. Its pill (#114) plays the first
+   unwatched episode of this season, or the first one when all are
+   watched: "Play E4" or "Resume E4 · 12:00"; an episode shows its own still
    (else the series' backdrop) and the show's name as an accent link in
    line with the title, still 44 px high (`.ephyra-series-link`); a
    long name wraps. Marking a series or a season played loads every
    open page and Home again, as after watching, so the episodes and
    Next Up show the change, and smart downloads look again.
+   Going on with a series comes first (#114): the series page shows
+   description, Next Up and Seasons, then Smart Downloads, a setting,
+   last, with "Episodes to Keep" only while it is on. A started episode's
+   row has the resume bar of rule 5 on its thumbnail, "27 min left"
+   instead of the run time and "Resume" as its play button's tooltip and
+   label. A description on any detail page shows four lines, then
+   **Show More** / **Show Less** (`ephyra/overview.py`, an accent link in
+   line with the text, 44 px high); one that fits has no button, which
+   depends on the window's width.
 7. **Player.** Black letterbox (`.ephyra-video`, content colour), `osd`
    header and controls that hide after 3 s while a video plays and come
    back on a tap; seek bar, back 10 s, play/pause, forward 30 s,

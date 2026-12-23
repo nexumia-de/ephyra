@@ -93,6 +93,26 @@ def resume_seconds(item):
     return (data.get("PlaybackPositionTicks") or 0) / TICKS
 
 
+def length(item):
+    """The run time on an episode's row; of a started one what is left:
+    "27 min left"."""
+    total = (item.get("RunTimeTicks") or 0) / TICKS
+    left = total - resume_seconds(item)
+    if not 0 < left < total:
+        return duration(item.get("RunTimeTicks"))
+    # Whole minutes also for the last ten, where duration() is a clock.
+    minutes = max(1, round(left / 60))
+    if minutes < 60:
+        return f"{minutes} min left"
+    return f"{duration(minutes * 60 * TICKS)} left"
+
+
+def is_started(item):
+    """Whether to show the resume bar of `item`."""
+    return not (item.get("UserData") or {}).get("Played") \
+        and 0 < played_fraction(item) < 1
+
+
 def played_fraction(item):
     data = item.get("UserData") or {}
     if data.get("PlayedPercentage"):
