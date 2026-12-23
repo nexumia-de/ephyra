@@ -72,12 +72,12 @@ def item_controls(window, item):
 
 
 def _on_phone(window, item_id, state):
-    """"On this phone · 1.2 GB", or why a finished download is not there."""
+    """"On this device · 1.2 GB", or why a finished download is not there."""
     if state == manager.UNAVAILABLE:
         return download_actions.status(window, item_id)
     record = window.offline.index.get(item_id)
     size = text.size(record.size) if record and record.size else ""
-    return " · ".join(part for part in ("On this phone", size) if part)
+    return " · ".join(part for part in ("On this device", size) if part)
 
 
 def season_button(window, episodes):
@@ -127,7 +127,7 @@ def season_button(window, episodes):
 
 def show_states(window, listbox, rows):
     """Keep the download state in the subtitles of episode rows: "43 min ·
-    On this phone". `rows`: (episode, its AdwActionRow in `listbox`)."""
+    On this device". `rows`: (episode, its AdwActionRow in `listbox`)."""
     downloads = window.offline.downloads
 
     def update():
@@ -181,4 +181,4 @@ def smart_group(window, series):
 
 
 def _keep_text(count):
-    return f"Keep the next {count} episode{'' if count == 1 else 's'} on this phone"
+    return f"Keep the next {count} episode{'' if count == 1 else 's'} on this device"

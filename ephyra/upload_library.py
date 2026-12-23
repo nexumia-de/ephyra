@@ -10,7 +10,7 @@ from phosh_toolkit.http import HttpError
 
 from ephyra.videos import upload_plan, uploads
 
-TITLES = {"movies": "Film Library", "tvshows": "Series Library"}
+TITLES = {"movies": "Library for Movies", "tvshows": "Library for Shows"}
 
 
 def libraries(window, kind):

@@ -96,9 +96,12 @@ def test_download_a_movie_see_it_on_the_downloads_page_and_remove_it(app, demo, 
     # Preferences: the space used, and Remove All Downloads at once.
     dialog = PreferencesDialog(window)
     dialog.present(window)
-    remove = next(w for w in walk(dialog) if isinstance(w, Gtk.Button)
-                  and w.get_label() == "Remove All Downloads")
-    remove.emit("clicked")
+    # A row in a group of its own (#120), not a button in a settings row.
+    remove = next(w for w in walk(dialog) if isinstance(w, Adw.PreferencesRow)
+                  and w.get_title() == "Remove All Downloads")
+    assert remove.has_css_class("destructive-action")
+    assert remove.get_prev_sibling() is None and remove.get_next_sibling() is None
+    remove.emit("activated")
     assert not window.offline.downloads.has_downloads()
     run_until(lambda: downloads.get_visible_child_name() == "empty")
     dialog.close()
@@ -237,7 +240,7 @@ def test_signing_out_can_keep_or_remove_the_downloads(app, demo, monkeypatch):
 
 def test_one_try_again_while_an_error_page_shows(app, demo, monkeypatch):
     # Server gone after the libraries loaded: the library's error page has
-    # its own Retry, so the "Can’t reach the server" banner hides (#53).
+    # its own button, so the "Can’t reach the server" banner hides (#53).
     window, conn = window_for(app, demo, monkeypatch)
     run_until(lambda: window.main is not None and conn.state == REMOTE)
     main = window.main
@@ -258,7 +261,7 @@ def test_one_try_again_while_an_error_page_shows(app, demo, monkeypatch):
     assert not main.banner.get_revealed()
     page = movies.get_child_by_name("error")
     assert page.get_title() == "Can’t Load the Library"
-    assert [w.get_label() for w in walk(page) if isinstance(w, Gtk.Button)] == ["Retry"]
+    assert [w for w in walk(page) if isinstance(w, Gtk.Button)] == [page.get_child()]
     # Home still shows what it loaded: there the banner is the only button.
     main.show("home")
     assert main.banner.get_revealed()

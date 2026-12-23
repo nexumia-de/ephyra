@@ -47,7 +47,7 @@ def buttons(window, item, children, next_up):
     """Play and the round marks of a series' or season's page. A season
     has no favourite."""
     season = item.get("Type") == "Season"
-    row = Gtk.Box(spacing=12)
+    row = Gtk.Box(spacing=8, css_classes=["ephyra-play-row"])
     episode = season_episode(children if season else next_up)
     if episode:
         row.append(play_button(window, episode, season))

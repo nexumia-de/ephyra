@@ -51,12 +51,12 @@ widgets. Decision and trade-offs: [Jellyfin look](decisions/jellyfin-style.md).
    above four posters of about 157 px (#91). No horizontal carousels:
    Jellyfin's scrolling rows become wrapping grids.
    **Home** (#115) has the most wanted first (toolkit P10): Continue
-   Watching, Next Up, Downloaded, On This Phone, then Latest … of each
+   Watching, Next Up, Downloaded, On This Device, then Latest … of each
    library; offline only the two in the middle. A section shows two
    lines of cards, whatever fits on a line (`ephyra/card_rows.py`):
    four on the phone, where Continue Watching has three lines (six).
    One with more items has **Show All**: Downloaded opens the Downloads
-   page; Continue Watching, Next Up and On This Phone a page with all
+   page; Continue Watching, Next Up and On This Device a page with all
    their cards (`ephyra/shelf_page.py`); Latest …, which always has the
    button, the library by Date Added, newest first and unfiltered, for
    that visit only: opened from the sidebar the library has its own
@@ -76,6 +76,8 @@ widgets. Decision and trade-offs: [Jellyfin look](decisions/jellyfin-style.md).
    margin (15 px with the cards' own padding) and its window background:
    `gridview.ephyra-grid { background: none; }` replaces the grid view's
    own sheet, which looked like a darker panel in dark style (#90).
+   The cards are as far apart as on Home, 12 px and 18 px plus the cards'
+   padding (`border-spacing`, #120), so a year belongs to the poster above it.
    **Libraries** sort and filter from a menu button in the content
    header (`view-sort-descending-symbolic`, "Sort and Filter", only on a
    library, not on Home): Sort By Name, Date Added, Release Date or
@@ -91,12 +93,12 @@ widgets. Decision and trade-offs: [Jellyfin look](decisions/jellyfin-style.md).
    (`library.show-all`). While a filter is on, the sort button has the
    `accent` class and its tooltip and label say "Sort and Filter
    (Filtered)". The search field's placeholder is "Search Library"
-   ("Search This Phone" offline).
+   ("Search This Device" offline).
    **Favorites** (#118), in the sidebar below Downloads, has everything
    with a star from all libraries, by name: Movies, Shows, Episodes,
    Videos, Albums, Songs, a heading only for those with any, two lines
    each and Show All as on Home (`ephyra/favorites_view.py`). Videos
-   only on this phone follow the server's; without the server the page
+   only on this device follow the server's; without the server the page
    has the starred ones among what is on the phone. It loads again when
    it is opened and when a star changes. Without any it says how to add
    one.
@@ -104,9 +106,9 @@ widgets. Decision and trade-offs: [Jellyfin look](decisions/jellyfin-style.md).
    badge with a check in the poster's top right corner; a series gets
    its unplayed episode count there; a started item shows its position
    as a bar along the poster's bottom edge[^jf-card]. A video only on
-   this phone (a video folder the server does not have) gets the same
+   this device (a video folder the server does not have) gets the same
    badge with `phone-symbolic` in the top left corner, tooltip "Only on
-   this phone" ([local videos](local-videos.md)).
+   this device" ([local videos](local-videos.md)).
 6. **Detail pages.** Backdrop at the top (16:9, at most 360 px high),
    fading into the page (`.ephyra-backdrop-fade`), then the title in
    `title-1`, a facts line (`2021 · 1 h 52 min · 12 · ★ 7.1`), the
@@ -174,15 +176,25 @@ widgets. Decision and trade-offs: [Jellyfin look](decisions/jellyfin-style.md).
    address) is never dropped silently: `PreferencesDialog` sets
    `can-close` to false while something is unsaved and asks on
    `close-attempt`, since undo is not possible there (#117).
-   One Retry per error: while the content shows an error page with its
-   own Retry, the "Can’t reach the server" banner hides (`MainPage.
-   _update_banner`); the page's Retry also looks for the server again.
+   One Try Again per error, and only that word for it (#120): while the
+   content shows an error page with its own button, the "Can’t reach the server" banner hides (`MainPage.
+   _update_banner`); the page's button also looks for the server again.
    Texts use typographic quotes and apostrophes (’, “ ”), toolkit rule 7;
    a name in a text is quoted (the Undo toast "Removed “Title”", #92).
    Icon-only buttons set an accessible label besides the tooltip, which
    GTK 4 reads only as the description (the main menu, #92). Dimmed
    icons (the artwork placeholder) use the `dimmed` class, not a
    hand-set opacity, so high contrast can override it.
+   Touch targets (#120): sidebar rows (`.ephyra-sidebar`) and round
+   buttons (`ephyra-touch` next to `circular`) are 44 px, which Adwaita
+   makes 36 and 34 px. So that "Resume 1:02:00" and three of them fit at
+   360 px, the row with Play (`.ephyra-play-row`) has 8 px between its
+   buttons and a pill with 20 px padding. Thumbnails in rows come from
+   `widgets.thumbnail`; the placeholder icon is 24 px in a 40 px poster.
+   One word per thing (#120): "Movies" and "Shows", never films or
+   series; "this device", not "this phone", since the app also runs on a
+   desktop. "Unknown Series", the name of a show whose files do not tell
+   it, stays: it is part of the ids and folders of what is kept.
 9. **Not Jellyfin's brand.** No Jellyfin logo, wordmark or icon
    anywhere; the app icon is Ephyra's own (an eight-armed young
    jellyfish). The About dialog and the metainfo say Ephyra is not

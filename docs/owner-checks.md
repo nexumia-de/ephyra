@@ -108,7 +108,7 @@ Covered in the cloud by `tests/test_local_videos*.py` on a made-up tree
   also after a restart (issue 121; the missing rows could not be
   reproduced in the cloud).
 - [ ] With the real server: a film and an episode on the card that the
-  server has too are matched (gone from On This Phone), play from the
+  server has too are matched (gone from On This Device), play from the
   card, and the server shows the watched state afterwards; how long the
   matching takes with the full library.
 

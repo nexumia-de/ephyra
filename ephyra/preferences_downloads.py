@@ -1,7 +1,7 @@
 """The Downloads page of the preferences: quality, network, space and
 Smart Downloads (docs/downloads.md#preferences)."""
 from gi.repository import Adw, Gtk
-from phosh_toolkit import download_network
+from phosh_toolkit import download_network, widgets
 
 from ephyra import download_actions, preferences_folder, text
 from ephyra.offline import quality, smart
@@ -14,7 +14,7 @@ NETWORKS = (
 GB = 1_000_000_000
 LIMITS = ((0, "No Limit"), (5 * GB, "5 GB"), (10 * GB, "10 GB"),
           (20 * GB, "20 GB"), (50 * GB, "50 GB"), (100 * GB, "100 GB"))
-SCOPES = (("own", "Only Series I Turn On"), ("next-up", "All Series in Next Up"))
+SCOPES = (("own", "Only Shows I Turn On"), ("next-up", "All Shows in Next Up"))
 
 
 def combo(title, choices, current, on_change, subtitle=""):
@@ -46,13 +46,13 @@ def build(window, dialog):
 
     group = Adw.PreferencesGroup(
         title="Downloads",
-        description="Original is the file as it is on the server. Converted "
-                    "copies are made by the server while they download: "
-                    + "; ".join(f"{quality.label(k)}: {quality.size_per_hour(k)}"
-                                for k in quality.PRESETS) + ". A download never "
-                    "starts when it would leave less than 500 MB free on the disk.")
-    group.add(combo("Quality", [(k, quality.label(k)) for k in quality.keys()],
-                    account.download_quality, set_account("download_quality")))
+        description="Original is the server’s file as it is; the server converts "
+                    "the others while they download")
+    choice = combo("Quality", [(k, quality.label(k)) for k in quality.keys()],
+                   account.download_quality, set_account("download_quality"))
+    # Below the title: at 360 px a size does not fit next to it.
+    choice.set_use_subtitle(True)
+    group.add(choice)
     group.add(combo("Download On", NETWORKS, account.download_network,
                     set_account("download_network")))
     page.add(group)
@@ -69,20 +69,20 @@ def build(window, dialog):
     storage.add(used)
     storage.add(combo("Space Limit", LIMITS, account.download_limit,
                       set_account("download_limit")))
-    remove = Gtk.Button(label="Remove All Downloads", halign=Gtk.Align.CENTER)
-    remove.add_css_class("pill")
-    remove.add_css_class("destructive-action")
-    remove.connect("clicked", lambda *_: download_actions.remove_all(
-        window, dialog.add_toast))
-    row = Adw.ActionRow()
-    row.set_child(remove)
-    storage.add(row)
     page.add(storage)
+    # An action, not a setting: a group of its own (toolkit P2, P7).
+    actions = Adw.PreferencesGroup()
+    remove = widgets.button_row("Remove All Downloads")
+    remove.add_css_class("destructive-action")
+    remove.connect("activated", lambda *_: download_actions.remove_all(
+        window, dialog.add_toast))
+    actions.add(remove)
+    page.add(actions)
 
     smart_group = Adw.PreferencesGroup(
         title="Smart Downloads",
-        description="Keep the next episodes of the series you watch on the "
-                    "phone. Turn them on for a series on its page.")
+        description="Keep the next episodes of the shows you watch on this "
+                    "device. Turn them on for a show on its page.")
     count = Adw.SpinRow.new_with_range(smart.COUNT_MIN, smart.COUNT_MAX, 1)
     count.set_title("Episodes to Keep")
     count.set_value(account.smart_count)
@@ -91,7 +91,7 @@ def build(window, dialog):
     smart_group.add(combo("Delete Watched Episodes",
                           list(smart.LABELS.items()), account.smart_delete,
                           set_account("smart_delete")))
-    smart_group.add(combo("Series", SCOPES, account.smart_scope,
+    smart_group.add(combo("Shows", SCOPES, account.smart_scope,
                           set_account("smart_scope")))
     page.add(smart_group)
     return page

@@ -39,8 +39,8 @@ class SearchPage(Adw.NavigationPage):
     def _show_mode(self):
         """Offline the field says it searches the phone."""
         offline = self.window.offline.offline
-        self.entry.set_placeholder_text("Search This Phone" if offline else "Search Library")
-        self.start.set_description("Offline · Finds downloads and videos on this phone"
+        self.entry.set_placeholder_text("Search This Device" if offline else "Search Library")
+        self.start.set_description("Offline · Finds downloads and videos on this device"
                                    if offline else None)
 
     def _on_shown(self, *_):

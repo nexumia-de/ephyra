@@ -1,5 +1,5 @@
 """Videos from the video folders through the real widgets
-(docs/local-videos.md): the On This Phone row, the pages of local films
+(docs/local-videos.md): the On This Device row, the pages of local films
 and series, the preferences, and starting without the server. Needs a
 display."""
 import os
@@ -38,7 +38,7 @@ def test_local_videos_are_on_home_and_have_pages_of_their_own(app, demo, monkeyp
     run_until(lambda: window.main is not None and conn.state == REMOTE)
     run_until(lambda: window.main.stack.get_visible_child_name() == "home")
     home = window.main.content_pages["home"]
-    run_until(lambda: "On This Phone" in labels(home), 10)
+    run_until(lambda: "On This Device" in labels(home), 10)
     assert "Heat" in labels(home) and "Alien" in labels(home)
     videos = window.offline.videos
     heat = next(m for m in videos.movies.values() if m["Name"] == "Heat")
@@ -46,7 +46,7 @@ def test_local_videos_are_on_home_and_have_pages_of_their_own(app, demo, monkeyp
     window.show_item(heat)
     page = window.nav.get_visible_page()
     run_until(lambda: page.stack.get_visible_child_name() == "content")
-    assert "Heat" in labels(page) and "Only on this phone" in labels(page)
+    assert "Heat" in labels(page) and "Only on this device" in labels(page)
     assert by_label(page, "Download") is None
     toggles = [w for w in walk(page) if isinstance(w, Gtk.ToggleButton)]
     played, favourite = toggles[:2]
@@ -80,10 +80,10 @@ def test_without_the_server_the_app_shows_the_videos_on_the_phone(app, demo, mon
     run_until(lambda: conn.state == OFFLINE)
     main = window.main
     run_until(lambda: main.stack.get_visible_child_name() == "home")
-    assert main.banner.get_title() == "Offline · Showing videos on this phone"
+    assert main.banner.get_title() == "Offline · Showing videos on this device"
     home = main.content_pages["home"]
     run_until(lambda: home.get_visible_child_name() == "content")
-    assert "On This Phone" in labels(home) and "Continue Watching" not in labels(home)
+    assert "On This Device" in labels(home) and "Continue Watching" not in labels(home)
     window.destroy()
 
 
@@ -97,7 +97,7 @@ def test_preferences_list_the_video_folders_and_what_was_found(app, demo, monkey
     dialog.present(window)
     text = labels(dialog)
     assert "Video Folders" in text and "Videos" in " ".join(text)
-    assert any("film" in t and "series" in t for t in text)
+    assert any("movie" in t and "show" in t and "·" in t for t in text)
     group = next(w for w in walk(dialog) if w.__class__.__name__ == "VideoFolderGroup")
     # Adding a folder saves it with the account and scans it.
     extra = tree.parent / "Card Videos"
@@ -154,7 +154,7 @@ def test_a_server_episode_with_a_file_on_the_phone_plays_it_and_tells_the_server
     run_until(lambda: len(videos.matches) == 3, 10)
     # Matched by the TMDb id of tvshow.nfo: not on the phone's own row.
     home = window.main.content_pages["home"]
-    run_until(lambda: "On This Phone" in labels(home), 10)
+    run_until(lambda: "On This Device" in labels(home), 10)
     assert "Harbour Tales" not in [i["Name"] for i in window.offline.video_catalog.row()]
     episode = next(i for i in demo.items.values() if i["Id"].startswith("7cdc6aaa"))
     with owning_main_context():
@@ -207,7 +207,7 @@ def test_search_shows_the_videos_only_on_the_phone_after_the_servers(app, demo, 
     assert names["Shows"] == ["Harbour Tales"]
     shown = dict(cards(page))
     assert shown["Alien"].phone.get_visible()
-    assert shown["Alien"].phone.get_tooltip_text() == "Only on this phone"
+    assert shown["Alien"].phone.get_tooltip_text() == "Only on this device"
     assert not shown["Salt and Iron"].phone.get_visible()
     # Before the server said which videos it has, the folder's copy of
     # Harbour Tales would come again: the folders are left out until then.
@@ -267,7 +267,7 @@ def test_offline_search_finds_the_downloads_and_the_videos(app, demo, monkeypatc
     downloaded = window.offline.index.item(MOVIE)["Name"]
     before = len(demo.requests)
     page = search(window, downloaded)
-    assert page.entry.get_placeholder_text() == "Search This Phone"
+    assert page.entry.get_placeholder_text() == "Search This Device"
     shown = dict(cards(page))
     assert downloaded in shown and not shown[downloaded].phone.get_visible()
     # Offline nothing is matched: the downloaded series and the folder's

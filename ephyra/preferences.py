@@ -28,8 +28,8 @@ class PreferencesDialog(Adw.PreferencesDialog):
         quality = Adw.PreferencesGroup(
             title="Streaming Quality",
             description="Above this bitrate the server converts videos. "
-                        "Original plays the file as it is when the phone "
-                        "can decode it.")
+                        "Original plays the file as it is when this "
+                        "device can decode it.")
         names = Gtk.StringList.new([name for _, name in settings.QUALITIES])
         for attr, title in (("quality_home", "At Home"),
                             ("quality_away", "Away")):
@@ -173,7 +173,7 @@ class PreferencesDialog(Adw.PreferencesDialog):
         if offline is not None and offline.downloads.has_downloads():
             # Downloads stay for the next sign-in of this account unless
             # the user takes them away (docs/downloads.md#on-disk).
-            dialog.set_body(dialog.get_body() + " Downloads stay on this phone "
+            dialog.set_body(dialog.get_body() + " Downloads stay on this device "
                             "for your next sign-in to this server.")
             dialog.add_response("remove", "Remove Downloads Too")
             dialog.set_response_appearance("remove",

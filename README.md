@@ -20,7 +20,7 @@ stopped.
   converted, on Wi-Fi by default) and watch them without a connection;
   Smart Downloads keep the next episodes of a series on the phone
   ([docs/downloads.md](docs/downloads.md)).
-- **Uploads**: films and series that are only on the phone go to a
+- **Uploads**: movies and shows that are only on the device go to a
   library of the server over WebDAV ([docs/uploads.md](docs/uploads.md)).
 
 Status: first version (milestone M0), not yet tested on a phone. See

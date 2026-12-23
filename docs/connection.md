@@ -53,7 +53,7 @@ remote one. The first one that answers **with the server id stored at
 sign-in** is used; another Jellyfin at the same LAN address never gets
 the token. The window shows the result in the sidebar subtitle
 ("Home Media · Home network" / "Remote" / "Offline"), and an
-`AdwBanner` with "Retry" when nothing answers.
+`AdwBanner` with "Try Again" when nothing answers.
 
 The route is chosen again when `Gio.NetworkMonitor` reports a change
 (debounced 1.5 s), and once after any request that fails with a

@@ -4,7 +4,7 @@ smart downloads marked, and what is waiting or wrong
 from gi.repository import Adw, GLib, Gtk
 from phosh_toolkit.downloads import FOLDER
 
-from ephyra import download_actions, images, text, widgets
+from ephyra import download_actions, text, widgets
 from ephyra.offline import download_folder, manager, summary
 from ephyra.uploads_group import UploadsGroup
 
@@ -146,7 +146,7 @@ class DownloadsPage(Gtk.Stack):
         index = self.downloads.index
         first = index.item(index.episodes(series_id)[0].id) or {}
         return ((index.parents.get(series_id) or {}).get("Name")
-                or first.get("SeriesName") or "Series")
+                or first.get("SeriesName") or "Show")
 
     def _series_sort_name(self, series_id):
         parent = self.downloads.index.parents.get(series_id) or {}
@@ -160,13 +160,8 @@ class DownloadsPage(Gtk.Stack):
         expander = Adw.ExpanderRow(title=GLib.markup_escape_text(name),
                                    expanded=series_id in self._expanded)
         expander.connect("notify::expanded", self._on_expanded, series_id)
-        art = widgets.Artwork(2 / 3)
-        art.set_size_request(40, -1)
-        art.set_valign(Gtk.Align.CENTER)
-        art.set_margin_top(6)
-        art.set_margin_bottom(6)
-        art.show(self.window.images, images.primary(parent), 40, "video-display-symbolic")
-        expander.add_prefix(art)
+        expander.add_prefix(widgets.thumbnail(self.window.images, parent,
+                                              icon="video-display-symbolic"))
         expander.set_subtitle(GLib.markup_escape_text(
             self._series_subtitle(series_id, jobs)))
         self._series_rows[series_id] = expander
@@ -204,14 +199,7 @@ class DownloadsPage(Gtk.Stack):
         row = Adw.ActionRow(title=GLib.markup_escape_text(name), activatable=True,
                             title_lines=2)
         row.set_subtitle(GLib.markup_escape_text(self._subtitle(record.id, jobs)))
-        art = widgets.Artwork(16 / 9 if episode else 2 / 3)
-        width = 96 if episode else 40
-        art.set_size_request(width, -1)
-        art.set_valign(Gtk.Align.CENTER)
-        art.set_margin_top(6)
-        art.set_margin_bottom(6)
-        art.show(self.window.images, images.primary(item), width, widgets.icon_for(item))
-        row.add_prefix(art)
+        row.add_prefix(widgets.thumbnail(self.window.images, item, landscape=episode))
         if record.smart:
             tag = Gtk.Label(label="Smart", valign=Gtk.Align.CENTER,
                             tooltip_text="Downloaded by Smart Downloads")
@@ -224,6 +212,7 @@ class DownloadsPage(Gtk.Stack):
                                [f"Remove {item.get('Name', 'download')}"])
         remove.add_css_class("flat")
         remove.add_css_class("circular")
+        remove.add_css_class("ephyra-touch")
         remove.connect("clicked", lambda *_: download_actions.remove(
             self.window, [record.id], f"Removed “{item.get('Name', 'download')}”"))
         row.add_suffix(remove)

@@ -7,7 +7,7 @@ from ephyra import download_actions, upload_actions
 from ephyra.detail_downloads import NOT_OFFLINE
 from ephyra.videos import uploads
 
-LABELS = {"Season": "Upload Season to Server", "Series": "Upload Series to Server"}
+LABELS = {"Season": "Upload Season to Server", "Series": "Upload Show to Server"}
 
 
 def button(window, item):
@@ -64,12 +64,12 @@ def button(window, item):
 
 
 def phone_mark(window, item):
-    """"Only on this phone", until the server lists the video too."""
-    label = Gtk.Label(label="Only on this phone", xalign=0)
+    """"Only on this device", until the server lists the video too."""
+    label = Gtk.Label(label="Only on this device", xalign=0)
     label.add_css_class("caption")
     label.add_css_class("dimmed")
     videos = window.offline.videos
     download_actions.follow(videos, label, lambda: label.set_label(
-        "On this phone and your server" if videos.matched(item["Id"])
-        else "Only on this phone"))
+        "On this device and your server" if videos.matched(item["Id"])
+        else "Only on this device"))
     return label

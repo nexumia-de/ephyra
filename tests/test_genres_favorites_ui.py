@@ -230,7 +230,7 @@ def test_favorites_say_why_they_cannot_be_loaded(app, demo, monkeypatch):
     assert view.get_visible_child_name() == "error"
     assert "Can\u2019t Load Favorites" in labels(view)
     monkeypatch.undo()
-    button(view, "Retry").emit("clicked")
+    view.get_child_by_name("error").get_child().emit("clicked")
     run_until(lambda: view.get_visible_child_name() == "empty")
     window.destroy()
 

@@ -17,7 +17,7 @@ class UploadFolder:
         self.form = UploadForm(
             conn.account, keyring.KEYRING, lambda: conn.jellyfin.http,
             description="A WebDAV folder on your server that holds the folders of "
-                        "your libraries. Videos that are only on this phone can be "
+                        "your libraries. Videos that are only on this device can be "
                         "copied there. Leave it empty to turn uploads off.")
         self.form.group.set_title("")   # the page's title says it
         content = Adw.PreferencesPage()
@@ -86,7 +86,7 @@ def library_group(window, upload_folder):
     conn, uploads = window.connection, window.offline.uploads
     group = Adw.PreferencesGroup(
         title="Uploads",
-        description="Videos that are only on this phone can be uploaded to your "
+        description="Videos that are only on this device can be uploaded to your "
                     "libraries")
     group.add(upload_folder.row)
     for kind in ("movies", "tvshows"):

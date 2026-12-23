@@ -77,7 +77,7 @@ def test_a_season_says_what_is_really_on_the_phone(window, demo):
     window.offline.downloads.update_allowed()
     run_until(lambda: by_label(page, "Remove Season Downloads") is not None, 20)
     assert all(index.playable(i) for i in ids)
-    assert all(s.endswith("min · On this phone") for s in subtitles(page))
+    assert all(s.endswith("min · On this device") for s in subtitles(page))
     tap(page, "Remove Season Downloads")
     assert by_label(page, "Download Season") is not None
     assert not any("phone" in s for s in subtitles(page))
@@ -179,7 +179,7 @@ def test_the_finished_button_of_a_movie_names_what_it_does(window, demo):
     run_until(lambda: by_label(page, "Remove Download") is not None, 20)
     assert by_label(page, "Remove Download").get_icon_name() == "user-trash-symbolic"
     line = next(w for w in walk(page) if isinstance(w, Gtk.Label)
-                and w.get_label().startswith("On this phone · "))
+                and w.get_label().startswith("On this device · "))
     assert line.get_visible() and line.has_css_class("dimmed")
     tap(page, "Remove Download")
     assert by_label(page, "Download") is not None and not line.get_visible()

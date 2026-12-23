@@ -24,10 +24,29 @@
    grid view by its CSS padding but does not move the cards. */
 gridview.ephyra-grid {
   background: none;
+  /* The row and column spacing of Home's sections (widgets.CardFlow). */
+  border-spacing: 12px 18px;
+}
+
+/* Full touch targets (adaptive rule 11): the sidebar's rows, 36 px in
+   Adwaita, and round buttons, 34 px. */
+.ephyra-sidebar > row,
+button.ephyra-touch {
+  min-height: 44px;
+}
+
+button.ephyra-touch {
+  min-width: 44px;
+}
+
+/* "Resume 1:02:00" and three round buttons fit side by side at 360 px. */
+.ephyra-play-row > button.pill {
+  padding-left: 20px;
+  padding-right: 20px;
 }
 
 /* Played check, unplayed count and the phone mark of a video only on
-   this phone in the poster's corners. */
+   this device in the poster's corners. */
 .ephyra-badge {
   margin: 6px;
   min-width: 24px;

@@ -173,16 +173,18 @@ engine part is the toolkit's `external` download root
 
 # Quality, network, space
 
-- **Quality** (preferences): Original (default); 1080p · 8 Mbit/s,
-  720p · 4 Mbit/s, 480p · 1.5 Mbit/s are converted by the server. Where
+- **Quality** (preferences): Original (default); 1080p (8 Mbit/s),
+  720p (4 Mbit/s) and 480p (1.5 Mbit/s) are converted by the server. The
+  choices name the size instead of the bit rate, "720p · ~1.9 GB per
+  hour" (#120). Where
   the account may not download originals (`CanDownload` false) the app
   says so once and uses 720p. Existing downloads keep their quality.
 - **Download On**: Home Network Only / Any Wi-Fi (default) / Mobile Data
   Too, evaluated by `download_network.allowed()` on every route or
   network change. Streaming is not affected.
 - **Space**: the preferences show the space used and Remove All
-  Downloads (acts at once, Undo toast; the files go when the toast is
-  gone). Space limit: none by default, or 5–100 GB; a download never
+  Downloads (a row in a group of its own; acts at once, Undo toast; the
+  files go when the toast is gone). Space limit: none by default, or 5–100 GB; a download never
   starts when it would leave less than 500 MB free.
 
 # A movie, an episode
@@ -190,7 +192,7 @@ engine part is the toolkit's `external` download root
 The button on the page (`detail_downloads.item_controls`) names what a tap
 does: "Download", "Downloading 35 %" (cancels), "Download Stopped · Try
 Again", "Remove Download". Under the last one a dimmed line says what is
-there: "On this phone · 1.2 GB" (#113; before, the button read
+there: "On this device · 1.2 GB" (#113; before, the button read
 "Downloaded" and one tap removed the file).
 
 # A season

@@ -39,11 +39,11 @@ class Artwork(Gtk.Overlay):
     until it loads."""
 
     def __init__(self, ratio, css="ephyra-poster", natural_width=0,
-                 max_height=0):
+                 max_height=0, icon_size=48):
         super().__init__()
         self.picture = Gtk.Picture(content_fit=Gtk.ContentFit.COVER,
                                    can_shrink=True)
-        self.placeholder = Gtk.Image(pixel_size=48, css_classes=["dimmed"])
+        self.placeholder = Gtk.Image(pixel_size=icon_size, css_classes=["dimmed"])
         box = Gtk.Overlay(overflow=Gtk.Overflow.HIDDEN)
         box.add_css_class(css)
         box.set_child(self.picture)
@@ -82,12 +82,26 @@ class Artwork(Gtk.Overlay):
         images_.load(ref[0], ref[1], ref[2], width, done)
 
 
-ONLY_ON_PHONE = "Only on this phone"
+def thumbnail(images_, item, landscape=False, icon=None):
+    """The small picture at the start of a list row: 40 px wide posters,
+    96 px wide episode stills."""
+    width = 96 if landscape else 40
+    # The usual 48 px icon is wider than a poster of this size (#120).
+    art = Artwork(16 / 9 if landscape else 2 / 3, icon_size=48 if landscape else 24)
+    art.set_size_request(width, -1)
+    art.set_valign(Gtk.Align.CENTER)
+    art.set_margin_top(6)
+    art.set_margin_bottom(6)
+    art.show(images_, images.primary(item), width, icon or icon_for(item))
+    return art
+
+
+ONLY_HERE = "Only on this device"
 
 
 class Card(Gtk.Box):
     """Poster (2:3), square (albums) or landscape (16:9) card with title,
-    subtitle, played badge, the mark of a video only on this phone and
+    subtitle, played badge, the mark of a video only on this device and
     resume progress, as on Jellyfin's home."""
 
     def __init__(self, images_, shape="poster"):
@@ -107,8 +121,8 @@ class Card(Gtk.Box):
         self.check.add_css_class("ephyra-badge")
         # A video only in a video folder, not on the server (issue #73).
         self.phone = Gtk.Image(icon_name="phone-symbolic", halign=Gtk.Align.START,
-                               valign=Gtk.Align.START, tooltip_text=ONLY_ON_PHONE)
-        self.phone.update_property([Gtk.AccessibleProperty.LABEL], [ONLY_ON_PHONE])
+                               valign=Gtk.Align.START, tooltip_text=ONLY_HERE)
+        self.phone.update_property([Gtk.AccessibleProperty.LABEL], [ONLY_HERE])
         self.phone.add_css_class("ephyra-badge")
         for widget in (self.badge, self.check, self.phone):
             self.art.add_overlay(widget)
@@ -149,7 +163,7 @@ class Card(Gtk.Box):
         self.art.show_progress(item)
         label = f"{text.title(item)} {self.subtitle.get_label()}".strip()
         if item.get("LocalOnly"):
-            label = f"{label}, {ONLY_ON_PHONE.lower()}"
+            label = f"{label}, {ONLY_HERE.lower()}"
         self.update_property([Gtk.AccessibleProperty.LABEL], [label])
 
 
