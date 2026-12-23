@@ -82,6 +82,7 @@ class Connection(Router):
         keyring.clear(keyring.TOKEN)
         self.jellyfin.token = ""
         self.account.user_id = ""
+        self.account.recent_searches = []
         self.save()
 
     # --- Router ------------------------------------------------------

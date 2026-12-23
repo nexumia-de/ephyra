@@ -178,7 +178,9 @@ signs out and shows the setup page.
 
 The account file `$XDG_CONFIG_HOME/ephyra/account.json` (version 1)
 holds addresses, home networks, server and user ids and names, the
-device id and the quality settings. A broken file is kept as `.bad`.
+device id, the quality settings and the last search terms
+([design](design.md) rule 4), which Sign Out and a `401` remove. A
+broken file is kept as `.bad`.
 
 # Security notes
 

@@ -75,7 +75,13 @@ widgets. Decision and trade-offs: [Jellyfin look](decisions/jellyfin-style.md).
    titles cannot push out a film (`ephyra/search_groups.py`). When one
    of these requests fails, a toast says so and what was found before
    stays; a Show All page that cannot load more has a banner with Try
-   Again. Library grids keep Home's 12 px side
+   Again. While nothing is typed the page lists the last five searches
+   (#134, **Recent Searches**, `ephyra/recent_searches.py`), newest first;
+   a tap searches again. A term is kept when a result or a Show All page
+   is opened from it; the same one again, ignoring case, moves to the
+   top. **Clear** empties the list at once, with Undo in a toast. The
+   terms are in the account file only and gone after Sign Out. Without
+   any the page says "Search Your Library". Library grids keep Home's 12 px side
    margin (15 px with the cards' own padding) and its window background:
    `gridview.ephyra-grid { background: none; }` replaces the grid view's
    own sheet, which looked like a darker panel in dark style (#90).
