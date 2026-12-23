@@ -10,6 +10,7 @@ from ephyra import (
     detail_downloads,
     detail_marks,
     detail_uploads,
+    genres,
     images,
     series_header,
     text,
@@ -161,10 +162,14 @@ class DetailPage(Adw.NavigationPage):
             box.append(_label(("heading",), label=item["Taglines"][0]))
         if item.get("Overview"):
             box.append(Overview(item["Overview"]))
-        if item.get("Genres"):
-            box.append(_dimmed(_label(("caption",), label=", ".join(item["Genres"]))))
-
         local = self.window.offline.watching.local_only(item["Id"])
+        if item.get("Genres"):
+            library = genres.library_kind(item)
+            if library and not local and not self.window.offline.offline:
+                box.append(genres.buttons(self.window, library, item["Genres"]))
+            else:
+                box.append(_dimmed(_label(("caption",),
+                                          label=", ".join(item["Genres"]))))
         if kind == "Series":
             if local:
                 box.append(detail_uploads.button(self.window, item))

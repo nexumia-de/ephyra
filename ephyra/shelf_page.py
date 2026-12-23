@@ -14,7 +14,7 @@ SHAPES = {CONTINUE_WATCHING: "landscape", NEXT_UP: "landscape", ON_THIS_PHONE: "
 
 
 class ShelfPage(Adw.NavigationPage):
-    def __init__(self, window, title):
+    def __init__(self, window, title, shape=None):
         super().__init__(title=title, tag="shelf")
         self.window = window
         self.store = Gio.ListStore.new(widgets.Item)
@@ -26,7 +26,7 @@ class ShelfPage(Adw.NavigationPage):
             icon_name="folder-videos-symbolic", title="Nothing Here Now"), "empty")
         # The same 12 px side margins as a library's grid.
         grid = widgets.CardGrid(window.images, self.store, window.show_item,
-                                SHAPES[title])
+                                shape or SHAPES[title])
         grid.set_margin_start(12)
         grid.set_margin_end(12)
         self.stack.add_named(Gtk.ScrolledWindow(
@@ -42,17 +42,32 @@ class ShelfPage(Adw.NavigationPage):
 
     def refresh(self):
         """Load the cards, also after watching something."""
-        title = self.get_title()
-        if title == ON_THIS_PHONE:
-            self._show(self.window.offline.video_catalog.row(None))
-            return
-        jellyfin = self.window.connection.jellyfin
-        fetch = jellyfin.resume if title == CONTINUE_WATCHING else jellyfin.next_up
         self._requests += 1
         request = self._requests
+        items = self.on_phone()
+        if items is not None:
+            self._show(items)
+            return
         self.window.connection.call(
-            lambda: fetch(LIMIT),
-            lambda items, error: self._on_loaded(items, error, request))
+            self.fetch, lambda items, error: self._on_loaded(items, error, request))
+
+    def on_phone(self):
+        """The items when the server is not asked, else None."""
+        if self.get_title() == ON_THIS_PHONE:
+            return self.window.offline.video_catalog.row(None)
+        return None
+
+    def fetch(self):
+        """The server's items (in a worker)."""
+        jellyfin = self.window.connection.jellyfin
+        if self.get_title() == CONTINUE_WATCHING:
+            return jellyfin.resume(LIMIT)
+        return jellyfin.next_up(LIMIT)
+
+    def with_phone(self, items):
+        """The server's `items` and those only on the phone."""
+        section = (self.get_title(), items, None, None)
+        return self.window.offline.video_catalog.with_home([section])[0][1]
 
     def _on_loaded(self, items, error, request):
         offline = self.window.offline
@@ -70,8 +85,7 @@ class ShelfPage(Adw.NavigationPage):
             self.stack.set_visible_child_name("error")
             return
         offline.watching.learn(items)
-        section = (self.get_title(), items, None, None)
-        self._show(offline.video_catalog.with_home([section])[0][1])
+        self._show(self.with_phone(items))
 
     def _show(self, items):
         # As text: the video folders' items change in place. Unchanged

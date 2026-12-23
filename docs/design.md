@@ -79,7 +79,10 @@ widgets. Decision and trade-offs: [Jellyfin look](decisions/jellyfin-style.md).
    **Libraries** sort and filter from a menu button in the content
    header (`view-sort-descending-symbolic`, "Sort and Filter", only on a
    library, not on Home): Sort By Name, Date Added, Release Date or
-   Rating; Ascending or Descending; Show Only Unplayed and Favorites. A
+   Rating; Ascending or Descending; Show Only Unplayed and Favorites; and
+   a **Genre** submenu (#118) with the library's own genres, one at a time,
+   left out while they are not known or there are none. The header's
+   subtitle names the active genre (`ephyra/genres.py`). A
    new sort key starts in its natural order (names A to Z, the newest
    and best rated first). The choice is kept per library in the account
    file (`library_options`, `ephyra/library.py`); a filter that leaves
@@ -89,6 +92,14 @@ widgets. Decision and trade-offs: [Jellyfin look](decisions/jellyfin-style.md).
    `accent` class and its tooltip and label say "Sort and Filter
    (Filtered)". The search field's placeholder is "Search Library"
    ("Search This Phone" offline).
+   **Favorites** (#118), in the sidebar below Downloads, has everything
+   with a star from all libraries, by name: Movies, Shows, Episodes,
+   Videos, Albums, Songs, a heading only for those with any, two lines
+   each and Show All as on Home (`ephyra/favorites_view.py`). Videos
+   only on this phone follow the server's; without the server the page
+   has the starred ones among what is on the phone. It loads again when
+   it is opened and when a star changes. Without any it says how to add
+   one.
 5. **Indicators like Jellyfin's.** A played item gets a round accent
    badge with a check in the poster's top right corner; a series gets
    its unplayed episode count there; a started item shows its position
@@ -103,6 +114,12 @@ widgets. Decision and trade-offs: [Jellyfin look](decisions/jellyfin-style.md).
    play from start (`media-skip-backward-symbolic`), played
    (`object-select-symbolic`) and favourite (`non-starred-symbolic`,
    `starred-symbolic` when on), "Ends at 22:14", overview, genres.
+   Genres (#118) are buttons, 44 px high, that wrap like words
+   (`ephyra/wrap_layout.py`). One opens a page with everything of that
+   genre by name, in all libraries of the kind: movies, shows (also from
+   an episode) or albums (`ephyra/library_page.py`); the filters kept for
+   the libraries stay as they are. Offline, and on videos only on this
+   phone, they are plain text: the server's libraries cannot answer.
    Played and favourite, when on, are filled with the accent like the
    played badge (`.ephyra-toggle:checked`, with Adwaita's hover and
    press shading on top), so their state reads at a glance without a

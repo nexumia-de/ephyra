@@ -144,6 +144,15 @@ class DemoServer:
             out = [i for i in out if i["Type"] in wanted]
         return out
 
+    def descendants(self, q):
+        """The items a query asks for: below parentId, or with recursive
+        and no parentId those of all libraries."""
+        recursive, types = q.get("recursive") == "true", q.get("includeitemtypes")
+        if q.get("parentid") or not recursive:
+            return self.children(q.get("parentid"), recursive, types)
+        return [i for i in self.library["items"]
+                if not types or i["Type"] in types.split(",")]
+
 
 ROUTES = []
 
@@ -327,18 +336,28 @@ def items(h, q, p):
                         if term in i["Name"].lower() and i["Type"] in types),
                        key=lambda i: i["Name"].lower())
     else:
-        found = owner.children(q.get("parentid"),
-                               q.get("recursive") == "true",
-                               q.get("includeitemtypes"))
+        found = owner.descendants(q)
         found = sort_items(found, q)
     filters = set((q.get("filters") or "").lower().split(","))
     if "isunplayed" in filters:
         found = [i for i in found if not i.get("UserData", {}).get("Played")]
     if "isfavorite" in filters:
         found = [i for i in found if i.get("UserData", {}).get("IsFavorite")]
+    if q.get("genres"):
+        genres = {g.casefold() for g in q["genres"].split("|")}
+        found = [i for i in found
+                 if genres & {g.casefold() for g in i.get("Genres") or []}]
     start, limit = int(q.get("startindex", 0)), int(q.get("limit", 100))
     h._json({"Items": found[start:start + limit],
              "TotalRecordCount": len(found), "StartIndex": start})
+
+
+@route("GET", r"/Genres")
+def genres(h, q, p):
+    found = h.owner.descendants(dict(q, recursive="true"))
+    names = sorted({g for i in found for g in i.get("Genres") or []})
+    h._json({"Items": [{"Name": n, "Type": "Genre"} for n in names],
+             "TotalRecordCount": 0})
 
 
 @route("GET", r"/Items/([0-9a-f]+)")

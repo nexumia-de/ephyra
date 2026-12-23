@@ -28,10 +28,14 @@ python.install_sources(
   'ephyra/detail_uploads.py',
   'ephyra/download_actions.py',
   'ephyra/downloads_page.py',
+  'ephyra/favorites.py',
+  'ephyra/favorites_view.py',
+  'ephyra/genres.py',
   'ephyra/home.py',
   'ephyra/images.py',
   'ephyra/keyring.py',
   'ephyra/library.py',
+  'ephyra/library_page.py',
   'ephyra/main.py',
   'ephyra/overview.py',
   'ephyra/playback.py',
@@ -66,6 +70,7 @@ python.install_sources(
   'ephyra/video_folder_group.py',
   'ephyra/widgets.py',
   'ephyra/window.py',
+  'ephyra/wrap_layout.py',
   subdir: 'ephyra',
 )
 python.install_sources(

@@ -246,7 +246,8 @@ With no route to the server (`Connection` state *Offline*) and at least
 one download the app starts on Downloads. A banner says "Offline ·
 Showing downloads" with Try Again. The libraries stay in the sidebar
 (remembered from the last visit) but are disabled with the tooltip "Not
-available offline", as are favourites and downloading. **Search** finds
+available offline", as are giving a star and downloading. **Favorites**
+shows the starred ones among what is on the phone. **Search** finds
 the downloads and the videos of the video folders by name
 ([local videos](local-videos.md#search)).
 
