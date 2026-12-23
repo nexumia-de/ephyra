@@ -356,7 +356,7 @@ def test_library_sort_and_filters_are_kept_per_library(app, demo, monkeypatch):
     assert list(options) == [main.views[0]["Id"]]
     assert options[main.views[0]["Id"]] == {
         "sort": "CommunityRating", "order": "Ascending",
-        "filters": ["IsUnplayed"]}
+        "filters": ["IsUnplayed"], "genre": ""}
     window, main, movies = open_movies()
     run_until(lambda: movies.store.get_n_items() == 7)
     assert names(movies)[0] == "The Lighthouse Keeper"

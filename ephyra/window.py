@@ -6,7 +6,9 @@ from ephyra import NAME, text, upload_actions
 from ephyra import connection as connection_module
 from ephyra.browse import MainPage
 from ephyra.detail import DetailPage
+from ephyra.favorites_view import FavoritesShelf
 from ephyra.images import Images
+from ephyra.library_page import LibraryPage
 from ephyra.offline.service import Offline
 from ephyra.player import PlayerPage
 from ephyra.search_page import SearchPage
@@ -123,6 +125,14 @@ class Window(Adw.ApplicationWindow):
         """All cards of a Home section (ShelfPage)."""
         self.nav.push(ShelfPage(self, title))
 
+    def show_favorites(self, group):
+        """All favourites of one kind (favorites.Group)."""
+        self.nav.push(FavoritesShelf(self, group))
+
+    def show_genre(self, kind, genre):
+        """Everything of a genre; `kind`: a CollectionType (genres.py)."""
+        self.nav.push(LibraryPage(self, kind, genre))
+
     def show_item(self, item):
         if item.get("Type") == "CollectionFolder" and self.main:
             self.nav.pop_to_page(self.main)
@@ -172,6 +182,16 @@ class Window(Adw.ApplicationWindow):
         GLib.timeout_add(delay, refresh)
         if self.offline is not None:
             self.offline.smart.later()
+
+    def favorites_changed(self):
+        """An item got a star or lost it: reload the pages of favourites."""
+        stack = self.nav.get_navigation_stack()
+        for i in range(stack.get_n_items()):
+            page = stack.get_item(i)
+            if isinstance(page, FavoritesShelf):
+                page.refresh()
+        if self.main and "favorites" in self.main.content_pages:
+            self.main.content_pages["favorites"].load()
 
     def _on_proxy_login(self, connection, url):
         """The reverse proxy in front of the server wants its own login

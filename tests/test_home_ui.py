@@ -137,7 +137,8 @@ def test_show_all_of_the_newest_opens_the_library_by_date_added(app, full, monke
     main.show(movies_id, latest=True)
     main.sort_actions.activate_action("order", GLib.Variant("s", "Ascending"))
     assert account.library_options[movies_id] == {
-        "sort": "DateCreated", "order": "Ascending", "filters": []}
+        "sort": "DateCreated", "order": "Ascending", "filters": [],
+        "genre": ""}
 
 
 def test_show_all_of_the_downloads_opens_their_page(app, demo, monkeypatch):

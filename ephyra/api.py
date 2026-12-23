@@ -114,16 +114,31 @@ class Jellyfin:
 
     def items(self, parent_id=None, start=0, limit=60, types=None,
               recursive=False, search=None, sort="SortName",
-              order="Ascending", filters=None):
+              order="Ascending", filters=None, genres=None):
         """{Items, TotalRecordCount}. `sort`: ItemSortBy values, `filters`:
-        ItemFilter values such as IsUnplayed, both comma-separated."""
+        ItemFilter values such as IsUnplayed, both comma-separated;
+        `genres`: names, separated by | (ItemsController.GetItems)."""
         return self.get("/Items", userId=self.user_id, parentId=parent_id,
                         startIndex=start, limit=limit,
                         includeItemTypes=types, recursive=recursive,
                         searchTerm=search, sortBy=sort, sortOrder=order,
-                        filters=filters,
+                        filters=filters, genres=genres,
                         fields=FIELDS, imageTypeLimit=1,
                         enableImageTypes="Primary,Backdrop,Thumb")
+
+    def genres(self, parent_id, types=None):
+        """The names of the genres in a library, sorted
+        (GenresController.GetGenres; a music library's are its music
+        genres)."""
+        found = self.get("/Genres", userId=self.user_id, parentId=parent_id,
+                         includeItemTypes=types, sortBy="SortName",
+                         enableImages=False, enableTotalRecordCount=False)
+        return [i["Name"] for i in found["Items"] if i.get("Name")]
+
+    def favorites(self, types, limit=None):
+        """The items of `types` with a star, from all libraries, by name."""
+        return self.items(limit=limit, types=types, recursive=True,
+                          filters="IsFavorite")["Items"]
 
     def provider_items(self, types):
         """Every item of `types` (Movie, Series) with its TMDb and IMDb
