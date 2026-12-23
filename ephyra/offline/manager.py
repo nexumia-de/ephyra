@@ -201,6 +201,11 @@ class Downloads(GObject.Object):
         return [job.id for job in self.downloader.jobs()
                 if job.target in targets or plan.parse(job.id)[1] == item_id]
 
+    def is_adding(self, item_id):
+        """True while the server is still asked for the details of a
+        download the user wants."""
+        return item_id in self._adding and item_id not in self.index
+
     def problem(self, item_id, jobs=None):
         """The text of a failed download, or ""."""
         job = (jobs if jobs is not None else self.media_jobs()).get(item_id)

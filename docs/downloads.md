@@ -207,7 +207,8 @@ season button and for a series on the Downloads page (#113):
 
 A download the user asked for counts as waiting from the tap on, while the
 server is still asked for its details (`Downloads._adding`); removing it
-then only stops it from being added. Each episode row, also in Next Up on
+then only stops it from being added, and Undo of a cancelled season asks
+for it again. Each episode row, also in Next Up on
 the series page, has its state after the run time ("43 min · On this
 phone", "43 min · Downloading 40 %", "43 min · Waiting"), from
 `download_actions.status` like the rows of the Downloads page but without

@@ -120,6 +120,31 @@ def test_cancelling_before_the_server_answered_downloads_nothing(window, demo):
     assert len(window.offline.index) == 0
 
 
+def test_undo_brings_back_episodes_the_server_was_still_asked_for(
+        window, demo, monkeypatch):
+    """A double tap: the second one cancels before all answers are there."""
+    page, ids = season_page(window, demo)
+    downloads = window.offline.downloads
+    held, call, toasts = [], window.connection.call, []
+    monkeypatch.setattr(window.connection, "call", lambda work, done, *args: (
+        held.append((work, done, *args)) if args and args[0] in ids[answered:]
+        else call(work, done, *args)))
+    monkeypatch.setattr(window.toasts, "add_toast", toasts.append)
+    for answered in (0, 3):
+        tap(page, "Download Season")
+        run_until(lambda: all(i in window.offline.index for i in ids[:answered]))
+        tap(page, "Downloading 0 of 6")
+        assert by_label(page, "Download Season") is not None
+        toasts.pop().emit("button-clicked")
+        assert by_label(page, "Downloading 0 of 6") is not None
+        answered = 6
+        while held:
+            call(*held.pop())
+        run_until(lambda: all(i in window.offline.index for i in ids))
+        assert all(downloads.state(i)[0] == manager.QUEUED for i in ids)
+        downloads.remove_all()
+
+
 def test_a_season_that_stopped_can_be_tried_again(window, demo, monkeypatch):
     from ephyra import download_actions
     page, ids = season_page(window, demo)

@@ -106,26 +106,15 @@ def season_button(window, episodes):
         else:
             show("Remove Season Downloads", "user-trash-symbolic")
 
-    def download():
-        told = []
-
-        def done(error):
-            # Without the server every episode fails: say it once.
-            if error is not None and not told:
-                told.append(error)
-                window.toast(f"Can\u2019t download: {error}")
-        for episode in episodes:
-            downloads.add(episode, done=done)
-
     def clicked(*_):
         now = states()
         state = summary.summary(now.values()).state
         if state == manager.NONE:
-            download()
+            download_actions.add_all(window, episodes)
         elif state == manager.DOWNLOADING:
             download_actions.remove(
                 window, [i for i in ids if now[i] in summary.UNFINISHED + summary.STOPPED],
-                "Season download cancelled")
+                "Season download cancelled", items=episodes)
         elif state == manager.FAILED_STATE:
             download_actions.retry_all(window, [i for i in ids if now[i] in summary.STOPPED])
         else:
