@@ -273,6 +273,10 @@ def test_the_star_of_a_downloaded_show_is_known_without_the_server(app, demo, mo
     def starred():
         return [i["Name"] for i in search.favorites(offline, downloads=True)]
     assert starred() == []
+    # Home names the show too; its answer from before the star must not
+    # arrive after it.
+    home = main.content_pages["home"]
+    run_until(lambda: home.get_visible_child_name() == "content")
     show = demo.items[SERIES]
     page = detail(window, show)
     star(page).set_active(True)
