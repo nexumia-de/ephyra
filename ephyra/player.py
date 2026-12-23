@@ -131,8 +131,6 @@ class PlayerPage(Adw.NavigationPage):
             title = audio_view.window_title(item, queue)
         header = Adw.HeaderBar(title_widget=Adw.WindowTitle(
             title=title[0], subtitle=title[1]))
-        if self.is_video:
-            header.add_css_class("osd")
         self.fullscreen_button = Gtk.Button(icon_name="view-fullscreen-symbolic",
                                             tooltip_text="Fullscreen",
                                             visible=self.is_video)
@@ -159,7 +157,14 @@ class PlayerPage(Adw.NavigationPage):
                                              ["Playback Settings"])
         self.settings_button.connect("clicked", lambda *_: self.open_settings())
         header.pack_end(self.settings_button)
-        self.view.add_top_bar(header)
+        # The osd colours sit on a box around the header: a header bar in a
+        # toolbar view has no background and inherits its colour.
+        self.top_bar = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        self.top_bar.append(header)
+        self.view.add_top_bar(self.top_bar)
+        if self.is_video:
+            self.stack.connect("notify::visible-child-name",
+                               self._update_top_bar)
         self.view.add_bottom_bar(self._controls())
         self.rotator = Rotator(self.view)
         self.rotator.props.rotated = rotated
@@ -188,6 +193,14 @@ class PlayerPage(Adw.NavigationPage):
         self.prepare()
 
     # --- widgets -----------------------------------------------------
+
+    def _update_top_bar(self, *_):
+        """Light on dark over the video in both styles; the loading and
+        error pages are on the window's background (#148)."""
+        if self.stack.get_visible_child_name() == "video":
+            self.top_bar.add_css_class("osd")
+        else:
+            self.top_bar.remove_css_class("osd")
 
     def _loading(self):
         page = widgets.loading_page()

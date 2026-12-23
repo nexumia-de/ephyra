@@ -169,8 +169,11 @@ widgets. Decision and trade-offs: [Jellyfin look](decisions/jellyfin-style.md).
    line with the text, 44 px high); one that fits has no button, which
    depends on the window's width.
 7. **Player.** Black letterbox (`.ephyra-video`, content colour), `osd`
-   header and controls that hide after 3 s while a video plays and come
-   back on a tap; seek bar, back 10 s, play/pause, forward 30 s,
+   header and controls, light on dark in both styles, that hide after 3 s
+   while a video plays and come back on a tap; on the loading and error
+   pages the header has the window's colours (`PlayerPage._update_top_bar`:
+   the `osd` class is on a box around the header bar, which inherits its
+   colour inside a toolbar view and ignores the class itself); seek bar, back 10 s, play/pause, forward 30 s,
    fullscreen. Music: cover, track and artist between bars that stay,
    round buttons of at least 48 px with Previous / Next Track, no
    fullscreen.
