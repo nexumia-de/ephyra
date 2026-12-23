@@ -152,8 +152,11 @@ widgets. Decision and trade-offs: [Jellyfin look](decisions/jellyfin-style.md).
    resume position was lost, as a second tap brings back the rest. Undo
    writes back mark, position, play count and date of the episodes the
    mark changed ([how](downloads.md#taking-a-mark-back)). Only the last
-   mark can be undone: the next one closes the toast. Until it is gone
-   smart downloads wait, so that nothing is deleted because of a slip.
+   mark can be undone: the next one closes the toast, and while a mark is
+   being written or taken back another one is refused ("Still saving the
+   last mark"), on every page. Smart downloads are held from the tap until
+   the toast is gone or everything is taken back, whatever else asks for
+   a run (`SmartRunner.hold`), so that nothing is deleted because of a slip.
    When the server cannot be reached the toast says so and has Try Again.
    Going on with a series comes first (#114): the series page shows
    description, Next Up and Seasons, then Smart Downloads, a setting,

@@ -97,48 +97,78 @@ def _mark(window, item, toggle):
     """Mark `item` as the toggle shows it."""
     offline, item_id = window.offline, item["Id"]
     state = toggle.get_active()
+    if window.marking is not None:
+        # A long show takes a while, on any page: two at once would leave
+        # a mix of both.
+        toggle.show_state(not state)
+        window.toast("Still saving the last mark")
+        return
     # Undo is for the last mark: taking back an older one afterwards could
     # overwrite this one.
-    if window.mark_toast is not None:
-        window.mark_toast.dismiss()
-        window.mark_toast = None
+    toast, window.mark_toast = window.mark_toast, None
+    if toast is not None:
+        toast.dismiss()
+    # Until the mark is there for good, smart downloads must not delete
+    # what it makes unneeded.
+    offline.smart.hold()
     if offline.watching.local_only(item_id) or (offline.offline
                                                 and item_id in offline.index):
         before, undo = offline.watching.mark(item_id, state)
         _marked(window, Mark(item, state, before), toggle, undo)
         return
     mark = Mark(item, state)
-    # A second tap has to wait until the server has done the first.
-    toggle.set_sensitive(False)
 
     def done(result, error):
-        toggle.set_sensitive(True)
-        if window.offline is not offline:
-            return          # signed out meanwhile
         if error is not None:
             window.toast(str(error))
             toggle.show_state(not state)
+            offline.smart.release()
             return
         if isinstance(result, dict):
             offline.watching.note(item_id, result)
         _marked(window, mark, toggle)
-    window.connection.call(mark.send, done, window.connection.jellyfin)
+    _write(window, mark, mark.send, toggle, done)
+
+
+def _write(window, mark, work, toggle, done):
+    """Run `work` of `mark` on the server; until its answer no other mark
+    is taken. done(result, error) unless signed out meanwhile."""
+    offline = window.offline
+    window.marking = mark
+    toggle.set_sensitive(False)
+
+    def finished(result, error):
+        window.marking = None
+        toggle.set_sensitive(True)
+        if window.offline is offline:
+            done(result, error)
+    window.connection.call(work, finished, window.connection.jellyfin)
 
 
 def _marked(window, mark, toggle, here=None):
     """The mark is set: show it everywhere and offer Undo. `here`: takes
     back a mark made without the server (Watching.mark)."""
-    window.marks_changed(undo=UNDO_SECONDS if mark.lost else 0)
+    window.marks_changed()
     if mark.lost:
         _offer(window, mark.title, "Undo", lambda: _undo(window, mark, toggle, here))
+    else:
+        window.offline.smart.release()
 
 
 def _offer(window, title, button, action):
+    """A toast with `button`. Smart downloads go on when it is gone."""
     offline = window.offline
     toast = Adw.Toast(title=GLib.markup_escape_text(title), button_label=button, timeout=UNDO_SECONDS)
-    # Not for the account signed in after this one.
-    toast.connect("button-clicked",
-                  lambda *_: window.offline is offline and action())
+
+    def ended(act):
+        # Only once (a tap also dismisses), not after a newer mark, and
+        # not for the account signed in after this one.
+        if window.mark_toast is toast:
+            window.mark_toast = None
+            if window.offline is offline:
+                act()
+    toast.connect("button-clicked", lambda *_: ended(action))
+    toast.connect("dismissed", lambda *_: ended(offline.smart.release))
     window.mark_toast = toast
     window.toasts.add_toast(toast)
 
@@ -150,14 +180,13 @@ def _undo(window, mark, toggle, here=None):
         # The page may show the same as before the mark and keep its button.
         toggle.show_state(not mark.played)
         window.marks_changed()
+        offline.smart.release()
 
     if here is not None and here():
         restored()
         return
 
     def done(answers, error):
-        if window.offline is not offline:
-            return
         if error is not None:
             _offer(window, f"Can\u2019t undo: {error}", "Try Again",
                    lambda: _undo(window, mark, toggle))
@@ -166,4 +195,4 @@ def _undo(window, mark, toggle, here=None):
             if data:
                 offline.watching.note(item_id, data)
         restored()
-    window.connection.call(mark.restore, done, window.connection.jellyfin)
+    _write(window, mark, mark.restore, toggle, done)

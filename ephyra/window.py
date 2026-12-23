@@ -9,7 +9,6 @@ from ephyra.detail import DetailPage
 from ephyra.favorites_view import FavoritesShelf
 from ephyra.images import Images
 from ephyra.library_page import LibraryPage
-from ephyra.offline import smart_run
 from ephyra.offline.service import Offline
 from ephyra.player import PlayerPage
 from ephyra.refresh import Refresher
@@ -33,8 +32,10 @@ class Window(Adw.ApplicationWindow):
         # new address (phosh-toolkit docs/shared-connection.md).
         self.proxy.follow(connection)
         self.main = None
-        # The toast of the last played mark (detail_marks.py).
+        # The toast of the last played mark, and the mark being written or
+        # taken back on the server (detail_marks.py).
         self.mark_toast = None
+        self.marking = None
         # Downloads, watching and smart downloads of the signed-in server
         # (docs/downloads.md); made when the library opens.
         self.offline = None
@@ -172,14 +173,13 @@ class Window(Adw.ApplicationWindow):
         them, once the player is gone."""
         self.marks_changed(500)
 
-    def marks_changed(self, delay=0, undo=0):
+    def marks_changed(self, delay=0):
         """Played marks changed (after watching, or marked on a page):
         reload every page that shows them (refresh.py), and let smart
-        downloads see them. `undo`: seconds the mark can be taken back;
-        until then smart downloads delete nothing because of it."""
+        downloads see them."""
         GLib.timeout_add(delay, self.refresher.changed)
         if self.offline is not None:
-            self.offline.smart.later(undo + smart_run.DEBOUNCE)
+            self.offline.smart.later()
 
     def favorites_changed(self, item_id):
         """An item got a star or lost it. Its own page shows that, but the

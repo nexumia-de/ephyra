@@ -1,6 +1,8 @@
 """The toast with Undo after a played mark on a page (issue #124,
 docs/design.md rule 6). Needs a display (CI runs pytest under xvfb-run)."""
 import os
+import threading
+import time
 
 import pytest
 
@@ -37,8 +39,6 @@ def played_button(page):
 def test_marking_a_show_offers_undo_that_brings_everything_back(
         app, demo, signed_in, toasts, history):  # noqa: F811
     window, page = open_page(app, signed_in, SERIES, "Series", "Harbour Tales")
-    later = []
-    window.offline.smart.later = lambda delay=2: later.append(delay)
     toggle = played_button(page)
     assert toggle.get_tooltip_text() == "Mark Show as Played"
     assert "Resume S1:E4 · 12:00" in labels(page)
@@ -48,15 +48,12 @@ def test_marking_a_show_offers_undo_that_brings_everything_back(
     toast, = toasts
     assert toast.get_title() == "7 episodes now played"
     assert toast.get_button_label() == "Undo"
-    # Smart downloads delete nothing while the mark can be taken back.
-    assert later[-1] > toast.get_timeout()
     run_until(lambda: played_button(page).get_tooltip_text() == "Mark Show as Unplayed"
               and "Resume S1:E4 · 12:00" not in labels(page))
     toast.emit("button-clicked")
     run_until(lambda: "Resume S1:E4 · 12:00" in labels(page))
     assert state(demo) == history
     assert not played_button(page).get_active()
-    assert later[-1] == 2
     window.destroy()
 
 
@@ -132,4 +129,82 @@ def test_a_mark_the_server_refuses_shows_the_old_state(app, demo, signed_in, toa
     assert toasts[0].get_button_label() is None
     assert not toggle.get_active() and toggle.get_sensitive()
     assert toggle.get_tooltip_text() == "Mark Season as Played"
+    window.destroy()
+
+
+@pytest.fixture
+def smart(app, demo, signed_in, monkeypatch):
+    """The show's page with smart downloads on; `runs` gets every pass that
+    could delete something. The debounce is short, the rule stands still."""
+    from ephyra.offline.smart_run import SmartRunner
+    runs, later = [], SmartRunner.later
+    monkeypatch.setattr(SmartRunner, "later", lambda self, delay=0: later(self, 0.05))
+    monkeypatch.setattr(SmartRunner, "apply", lambda self, series_id, *_: runs.append(series_id))
+    window, page = open_page(app, signed_in, SERIES, "Series", "Harbour Tales")
+    window.offline.smart.set_series(SERIES, on=True)
+    run_until(lambda: runs)
+    yield window, page, runs
+    window.destroy()
+
+
+def settle(seconds=1):
+    """Let timers and answers come for a while."""
+    end = time.monotonic() + seconds
+    run_until(lambda: time.monotonic() > end)
+
+
+def test_smart_downloads_wait_for_the_undo_whatever_asks_for_them(smart, toasts):
+    window, page, runs = smart
+    played_button(page).set_active(True)
+    run_until(lambda: toasts)
+    del runs[:]
+    # A finished download or a new route asks for a run meanwhile.
+    window.offline.smart.later()
+    settle()
+    assert not runs
+    toasts[0].dismiss()
+    run_until(lambda: runs)
+
+
+def test_smart_downloads_wait_until_everything_is_taken_back(
+        smart, demo, toasts, history):  # noqa: F811
+    window, page, runs = smart
+    played_button(page).set_active(True)
+    run_until(lambda: toasts)
+    del runs[:]
+    demo.down = True
+    toasts[0].emit("button-clicked")
+    toasts[0].dismiss()
+    run_until(lambda: any(t.get_button_label() == "Try Again" for t in toasts), 30)
+    # The server is back, which asks for a run, but still has the mark.
+    demo.down = False
+    window.connection.resolve()
+    settle()
+    assert not runs
+    next(t for t in toasts if t.get_button_label() == "Try Again").emit("button-clicked")
+    run_until(lambda: runs, 30)
+    assert state(demo) == history
+
+
+def test_a_mark_during_the_undo_has_to_wait(app, demo, signed_in, toasts, history,  # noqa: F811
+                                            monkeypatch):
+    window, page = open_page(app, signed_in, SERIES, "Series", "Harbour Tales")
+    played_button(page).set_active(True)
+    run_until(lambda: toasts and played_button(page).get_active())
+    go, write = threading.Event(), signed_in.jellyfin.set_user_data
+    monkeypatch.setattr(signed_in.jellyfin, "set_user_data",
+                        lambda *a: (go.wait(20), write(*a))[1])
+    toasts[0].emit("button-clicked")
+    # From another page, whose button knows nothing of the Undo.
+    window.show_item({"Id": SEASON, "Type": "Season", "Name": "Season 1"})
+    season = window.nav.get_visible_page()
+    run_until(lambda: widgets_of(season, Gtk.ToggleButton), 20)
+    toggle = played_button(season)
+    was = toggle.get_active()
+    toggle.set_active(not was)
+    assert toggle.get_active() is was
+    assert toasts[-1].get_title() == "Still saving the last mark"
+    go.set()
+    run_until(lambda: window.marking is None, 20)
+    assert state(demo) == history
     window.destroy()

@@ -24,6 +24,7 @@ class SmartRunner:
         self._timer = 0
         self._running = False
         self._again = False
+        self._held = False
         downloads.smart = self
 
     # --- settings per series ----------------------------------------------
@@ -57,6 +58,16 @@ class SmartRunner:
             GLib.source_remove(self._timer)
         self._timer = GLib.timeout_add(int(delay * 1000), self._fire)
 
+    def hold(self):
+        """A played mark may still be taken back (detail_marks.py): nothing
+        is deleted or fetched because of it until release(), whatever else
+        asks for a run meanwhile."""
+        self._held = True
+
+    def release(self):
+        self._held = False
+        self.later()
+
     def close(self):
         if self._timer:
             GLib.source_remove(self._timer)
@@ -69,7 +80,10 @@ class SmartRunner:
 
     def run(self):
         """One pass over the series. Without the server there is nothing
-        to ask: it waits for the route (the trigger comes again)."""
+        to ask: it waits for the route (the trigger comes again). Held, it
+        waits for release()."""
+        if self._held:
+            return
         if self._running:
             self._again = True
             return
@@ -98,7 +112,7 @@ class SmartRunner:
         self._running = False
         if error is not None:
             log.info("smart downloads: %s", error)
-        else:
+        elif not self._held:     # else release() asks again
             for series_id, (episodes, next_id) in found.items():
                 self.apply(series_id, episodes, next_id)
         if self._again:
