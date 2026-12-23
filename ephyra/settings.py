@@ -63,9 +63,12 @@ class Account:
     smart_delete: str = "1d"
     smart_scope: str = "own"
     # Video folders (docs/local-videos.md): the folders added through the
-    # file chooser portal and whether ~/Videos is scanned too.
+    # file chooser portal, those of them that are switched off, and whether
+    # ~/Videos is scanned and listed too.
     video_folders: list = field(default_factory=list)
+    video_folders_off: list = field(default_factory=list)
     video_default_on: bool = True
+    video_default_listed: bool = True
     # Uploads of those videos (docs/uploads.md): the WebDAV folder on the
     # server ("": off; its login is in the keyring), the network condition
     # and per kind of library ("movies", "tvshows") the one the user chose:

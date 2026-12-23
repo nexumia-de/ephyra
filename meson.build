@@ -57,6 +57,7 @@ python.install_sources(
   'ephyra/upload_actions.py',
   'ephyra/upload_library.py',
   'ephyra/uploads_group.py',
+  'ephyra/video_folder_group.py',
   'ephyra/widgets.py',
   'ephyra/window.py',
   subdir: 'ephyra',
