@@ -6,7 +6,6 @@ from phosh_toolkit.http import HttpError
 
 from ephyra.videos.matching import key
 
-LIMIT = 60
 _RANK = {"Series": 1, "Episode": 2}       # films and other videos first
 
 
@@ -33,7 +32,7 @@ def _downloads(offline):
     return found
 
 
-def on_phone(offline, term, downloads=False, videos=True, limit=LIMIT):
+def on_phone(offline, term, downloads=False, videos=True):
     """Items on the phone whose name contains `term` (letters and digits,
     case folded, as matching compares titles): films (and other videos)
     first, then series, then episodes, each by name. `downloads` adds
@@ -51,4 +50,4 @@ def on_phone(offline, term, downloads=False, videos=True, limit=LIMIT):
             hits.append(item)
     hits.sort(key=lambda i: (_RANK.get(i.get("Type"), 0),
                              str(i.get("SortName") or i.get("Name") or "").casefold()))
-    return hits[:limit]
+    return hits

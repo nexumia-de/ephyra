@@ -322,9 +322,10 @@ def items(h, q, p):
     owner = h.owner
     if q.get("searchterm"):
         term = q["searchterm"].lower()
-        found = [i for i in owner.library["items"]
-                 if term in i["Name"].lower() and i["Type"] in
-                 ("Movie", "Series", "MusicAlbum", "Episode", "Audio")]
+        types = (q.get("includeitemtypes") or "").split(",")
+        found = sorted((i for i in owner.library["items"]
+                        if term in i["Name"].lower() and i["Type"] in types),
+                       key=lambda i: i["Name"].lower())
     else:
         found = owner.children(q.get("parentid"),
                                q.get("recursive") == "true",
