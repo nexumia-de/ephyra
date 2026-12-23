@@ -242,7 +242,6 @@ def test_a_replaced_player_is_freed(window, demo):
     for _ in range(2):
         page = window.nav.get_visible_page()
         refs += parts(page)
-        window.set_focus(None)      # phosh-toolkit#232, see below
         page.play_track(1)
         page = window.nav.get_visible_page()
         run_until(lambda: page.started, 20)
@@ -348,7 +347,6 @@ def sign_out(window):
     refs = [ref for page in window.nav.get_navigation_stack() for ref in parts(page)]
     assert "MainPage" in dict(refs)
     refs.append(("SortActions", window.main.sort_actions.weak_ref()))
-    window.set_focus(None)      # phosh-toolkit#232, see below
     window.connection.sign_out()
     window.show_setup()
     return refs
@@ -441,9 +439,6 @@ def test_the_sign_in_pages_are_freed(window):
     page = sign_in_page(window)
     refs = [ref for p in window.nav.get_navigation_stack() for ref in parts(p)]
     page.password.set_text(PASSWORD)
-    # The toolkit's Closer.replace() leaves a page with the focus in it
-    # behind, emptied (nexumia-de/phosh-toolkit#232).
-    window.set_focus(None)
     page.button.emit("clicked")
     del page
     run_until(lambda: window.main is not None)
