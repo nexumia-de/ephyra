@@ -37,10 +37,16 @@ window's dialogs, and every `nav.replace()` goes through
   Connection page) and an object whose widgets call it (`Skipper`,
   `SeekBar`, `UploadFolder`, `HomeNetworkSection`) holds itself. The
   handler gets a weak reference: `me = self.weak_ref()` for a widget,
-  `weakref.ref(self)` for a plain object, then `me()._on_…()`. Not the
-  toolkit's `widgets.weakly()` before the tag that has the fix of its
-  issue 229: in v0.22.0 it ignores every click with the runtime's
-  PyGObject.[^toolkit-229]
+  `weakref.ref(self)` for a plain object, then `me()._on_…()`. The
+  toolkit's `widgets.weakly(self._on_…)` does the same since the pinned
+  `v0.23.0`; in v0.22.0 it ignored every click with the runtime's
+  PyGObject.[^toolkit-229] Python's `weakref.ref()` on a widget is wrong
+  for the same reason: from PyGObject 3.56 on, a shown widget may have no
+  Python object.
+* A test that clicks a button of a dialog or row must not hold that dialog
+  or row, or it passes although the app's button is dead:
+  `tests/test_shared_buttons_ui.py`, and only with a
+  [newer PyGObject](dev-environment.md#a-newer-libadwaita).
 * The handler of an `Adw.Breakpoint` in a page refers to widgets only
   weakly: with libadwaita 1.9.3 those widgets stay after the
   `AdwBreakpointBin` around them is gone (tried in a bare window; with

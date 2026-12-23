@@ -77,6 +77,23 @@ def wait(seconds):
     run_until(lambda: time.monotonic() > end)
 
 
+def opened(dialog):
+    """Wait until `dialog` has slid in: libadwaita 1.5 forgets a close()
+    that comes earlier, or never frees the dialog after it. Counted in
+    frames, as the animation is: on a busy machine 0.4 s may pass with two
+    frames drawn, so one counts for 50 ms at most."""
+    drawn, last = 0, None
+
+    def tick(_dialog, clock):
+        nonlocal drawn, last
+        now = clock.get_frame_time()
+        drawn += min(now - last, 50_000) if last is not None else 0
+        last = now
+        return drawn < 400_000
+    dialog.add_tick_callback(tick)
+    run_until(lambda: drawn >= 400_000)
+
+
 def parts(widget):
     """(type, weak reference) of `widget` and everything in it."""
     return [(type(w).__name__, w.weak_ref()) for w in walk(widget)]
@@ -274,8 +291,7 @@ def open_and_close(window, make):
     refs = parts(dialog)
     if dialog.get_parent() is None:
         dialog.present(window)
-    # libadwaita 1.5 forgets a close() that comes while it opens.
-    wait(0.4)
+    opened(dialog)
     refs += parts(dialog)
     dialog.close()
     run_until(lambda: dialog.get_parent() is None)
@@ -304,12 +320,15 @@ def test_preferences_discarded_while_the_server_is_asked_are_freed(window, gate,
     nothing."""
     dialog = connection_page(window)
     dialog.present(window)
-    wait(0.4)
+    opened(dialog)
     dialog.form.home_networks.add("Home")
     gate.clear()
     dialog.connection_page.save_button.emit("clicked")
     assert dialog.waiting
     refs = parts(dialog)
+    # Now and then the focus is still in it when it is gone, and then
+    # libadwaita 1.5 keeps its (empty) frame, as in phosh-toolkit#232.
+    window.set_focus(None)
     dialog.force_close()
     run_until(lambda: dialog.get_parent() is None)
     wait(0.7)

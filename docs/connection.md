@@ -95,7 +95,9 @@ on plain HTTP is entered as `http://192.168.1.10:8096`.
   asks. It is also sent to the local address if that one asks.
   Since phosh-toolkit `v0.22.0` the client gives it to each new
   connection before the handshake, so a request never waits for the main
-  loop there (nexumia-de/phosh-toolkit#208).
+  loop there (nexumia-de/phosh-toolkit#208). Since `v0.23.0` a
+  certificate that is chosen, replaced or removed counts from the next
+  request on, not only after a restart (nexumia-de/phosh-toolkit#210).
 - **Missing certificate**, recognised in three forms: GIO's
   `CERTIFICATE_REQUIRED`; with TLS 1.3 a received alert "Certificate is
   required" (the handshake completes before the server checks, verified
