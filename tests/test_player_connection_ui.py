@@ -133,7 +133,10 @@ def test_leaving_the_page_ends_the_lost_stream(player, demo):
     player.window.nav.pop()
     run_until(lambda: any(path.endswith("/Stopped") and p["PlaySessionId"] == first
                           for path, p in demo.reports))
-    assert player.stopped and not player.lost.waiting
+    # The player may find the server again by itself and report the stop
+    # before the page has slid away.
+    run_until(lambda: player.stopped)
+    assert not player.lost.waiting
 
 
 def test_a_paused_video_stays_paused_when_the_server_is_back(player, demo):

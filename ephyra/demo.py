@@ -69,6 +69,7 @@ class DemoServer:
         # playlist request waiting until set, like a server whose ffmpeg
         # starts slowly.
         self.transcode = False
+        self.may_convert = True   # the user's policy (/Users/Me)
         self.hold = threading.Event()
         self.hold.set()
         # A bad network: `down` ends every connection without an answer;
@@ -264,6 +265,12 @@ def authenticate(h, q, p):
         return h._json(None, 401)
     h._json({"AccessToken": TOKEN, "User": user,
              "ServerId": h.owner.library["server"]["Id"]})
+
+
+@route("GET", r"/Users/Me")
+def me(h, q, p):
+    h._json(dict(h.owner.library["user"], Policy={
+        "EnableVideoPlaybackTranscoding": h.owner.may_convert}))
 
 
 @route("POST", r"/Sessions/Logout")

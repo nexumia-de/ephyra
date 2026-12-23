@@ -90,6 +90,12 @@ class Jellyfin:
         self.user_id = result["User"]["Id"]
         return result
 
+    def may_convert_videos(self):
+        """The user's own right to have videos converted. PlaybackInfo's
+        SupportsTranscoding stays true without it (docs/playback.md)."""
+        policy = self.get("/Users/Me").get("Policy") or {}
+        return policy.get("EnableVideoPlaybackTranscoding", True)
+
     def sign_out(self):
         self.post("/Sessions/Logout")
 

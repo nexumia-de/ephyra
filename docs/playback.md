@@ -51,7 +51,8 @@ sources:
 - **Bitrate**: `MaxStreamingBitrate` from the preferences, separately
   for home (default *Original*) and away (default *4 Mbit/s*), so a
   movie plays untouched on the home Wi-Fi and is converted on mobile
-  data.
+  data. The player's [quality](player-controls.md#quality) replaces it
+  for one video and the episodes played on from it.
 - **Tracks**: `AudioStreamIndex` and `SubtitleStreamIndex` are left out
   at first, so the server picks them from the user's language and
   subtitle settings; the answer names its pick in the media source's
@@ -117,12 +118,19 @@ instead of copying a codec the phone failed on into HLS.
 
 **Server side** (read in `Jellyfin.Api/Helpers/MediaInfoHelper.cs` and
 `Emby.Server.Implementations/Library/MediaSourceManager.cs`, 10.11):
-`SupportsTranscoding` comes from the user's policy
+`SupportsTranscoding` starts as the user's policy
 `EnableVideoPlaybackTranscoding` ("Allow video playback that requires
-transcoding" in the dashboard), `SupportsDirectStream` from
-`EnablePlaybackRemuxing`. Without the first, a file the phone can't play
-has no `TranscodingUrl`; Ephyra then says which setting to turn on
-instead of a generic error. `EnableDirectPlay: false` works because the
+transcoding" in the dashboard), `SupportsDirectStream` as
+`EnablePlaybackRemuxing`. For a video the answer then sets
+`SupportsTranscoding` anew: false only when converting video, converting
+audio and remuxing are all forbidden (read at v10.9.0, v10.10.0 and
+v10.11.0). Then a file the phone can't play has no `TranscodingUrl`, and
+Ephyra says which setting to turn on instead of a generic error. With
+only the first forbidden there is a `TranscodingUrl`, but the server
+copies the video into it as it is, whatever the bitrate asked for
+(`EncodingHelper.TryStreamCopy`), so the player asks `GET /Users/Me` for
+`Policy.EnableVideoPlaybackTranscoding`
+([quality](player-controls.md#quality)). `EnableDirectPlay: false` works because the
 helper clears the source's `SupportsDirectPlay` before the stream
 builder checks it. `EPHYRA_DEBUG=1` logs the server's decision
 (`PlaybackInfo: DirectPlay …, Transcoding …, TranscodingUrl …`).
@@ -219,8 +227,9 @@ What the server does (read at commit `06695fb`, 2026-11-04):
 What Ephyra does:
 
 - Every stream the player chose is stopped on the server when it is
-  left: page closed, reload (other audio in a converted stream, picture
-  subtitle on or off), Convert on the Server, and the error page (right
+  left: page closed, reload (another quality, other audio in a converted
+  stream, picture subtitle on or off), Convert on the Server, and the
+  error page (right
   when GStreamer fails, not only when the page is left; after a
   [lost connection](#connection-lost) once the server can hear it).
   Also before
