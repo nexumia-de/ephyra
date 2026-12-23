@@ -12,6 +12,9 @@ sources:
   - id: jf-card
     resource: https://github.com/jellyfin/jellyfin-web/blob/master/src/components/cardbuilder/card.scss
     title: jellyfin-web, card styles (rounded posters, indicators)
+  - id: jf-last
+    resource: https://github.com/jellyfin/jellyfin/blob/v10.9.0/MediaBrowser.Providers/Manager/MetadataService.cs
+    title: jellyfin, UpdateDateLastMediaAdded (the date behind ItemSortBy.DateLastContentAdded)
 ---
 
 # Why
@@ -58,8 +61,8 @@ widgets. Decision and trade-offs: [Jellyfin look](decisions/jellyfin-style.md).
    One with more items has **Show All**: Downloaded opens the Downloads
    page; Continue Watching, Next Up and On This Device a page with all
    their cards (`ephyra/shelf_page.py`); Latest …, which always has the
-   button, the library by Date Added, newest first and unfiltered, for
-   that visit only: opened from the sidebar the library has its own
+   button, the library by Date Added (shows by Last Episode Added,
+   #132), newest first and unfiltered, for that visit only: opened from the sidebar the library has its own
    order again, unless the order or a filter was changed during the
    visit.
    **Search** (#116) has a heading per kind, only for those with hits:
@@ -81,7 +84,9 @@ widgets. Decision and trade-offs: [Jellyfin look](decisions/jellyfin-style.md).
    **Libraries** sort and filter from a menu button in the content
    header (`view-sort-descending-symbolic`, "Sort and Filter", only on a
    library, not on Home): Sort By Name, Date Added, Release Date or
-   Rating; Ascending or Descending; Show Only Unplayed and Favorites; and
+   Rating, in a library of shows also Last Episode Added (#132: Date
+   Added is the day the show itself was added; Jellyfin's
+   `DateLastContentAdded`[^jf-last]); Ascending or Descending; Show Only Unplayed and Favorites; and
    a **Genre** submenu (#118) with the library's own genres, one at a time,
    left out while they are not known or there are none. The header's
    subtitle names the active genre (`ephyra/genres.py`). A
@@ -267,3 +272,10 @@ widgets. Decision and trade-offs: [Jellyfin look](decisions/jellyfin-style.md).
 
 [^jf-palette]: jellyfin-web, base theme palette
 [^jf-card]: jellyfin-web, card styles
+[^jf-last]: jellyfin, `ItemSortBy.DateLastContentAdded` in v10.9.0, v10.10.7,
+    v10.11.0 and `17c3d43`: `GET /Items` orders by `DateLastMediaAdded`, which
+    only `Series` has: the newest `DateCreated` of its episodes, set when the
+    server refreshes the series. Up to 10.11.2 a scan sets it only when
+    something else of the series changed too; from 10.11.3 on every scan does,
+    so on an older server a new episode can move its show up late. Read from
+    the source, not checked against a real server.

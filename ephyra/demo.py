@@ -331,23 +331,32 @@ def latest(h, q, p):
     h._json(items[:int(q.get("limit", 12))])
 
 
-# sortBy values the demo understands, as keys of the recorded items. Items
-# without the field (the recordings have no DateCreated) keep the name
-# order; the server's own rules are in its ItemSortBy comparers.
-SORT_KEYS = {"datecreated": lambda i: i.get("DateCreated") or "",
-             "premieredate": lambda i: i.get("PremiereDate")
+def last_added(owner, item):
+    """DateLastMediaAdded, which the server keeps for shows: the
+    DateCreated of the newest episode."""
+    episodes = owner.children(item["Id"], True, "Episode")
+    return max((e.get("DateCreated") or "" for e in episodes), default="")
+
+
+# sortBy values the demo understands, as keys of the recorded items
+# (owner, item). Items without the field (the recordings have no
+# DateCreated) keep the name order; the server's own rules are in its
+# ItemSortBy comparers.
+SORT_KEYS = {"datecreated": lambda o, i: i.get("DateCreated") or "",
+             "datelastcontentadded": last_added,
+             "premieredate": lambda o, i: i.get("PremiereDate")
              or str(i.get("ProductionYear") or ""),
-             "communityrating": lambda i: i.get("CommunityRating") or 0}
+             "communityrating": lambda o, i: i.get("CommunityRating") or 0}
 
 
-def sort_items(found, q):
+def sort_items(owner, found, q):
     """Episodes and tracks by number, else by name; then by the first
     sortBy value in sortOrder."""
     found = sorted(found, key=lambda i: (i.get("IndexNumber") or 0, i["Name"]))
     first = (q.get("sortby") or "").lower().split(",")[0]
     descending = (q.get("sortorder") or "").lower().startswith("descending")
     if first in SORT_KEYS:
-        found.sort(key=SORT_KEYS[first], reverse=descending)
+        found.sort(key=lambda i: SORT_KEYS[first](owner, i), reverse=descending)
     elif descending:
         found.reverse()
     return found
@@ -364,7 +373,7 @@ def items(h, q, p):
                        key=lambda i: i["Name"].lower())
     else:
         found = owner.descendants(q)
-        found = sort_items(found, q)
+        found = sort_items(owner, found, q)
     filters = set((q.get("filters") or "").lower().split(","))
     if "isunplayed" in filters:
         found = [i for i in found if not i.get("UserData", {}).get("Played")]
