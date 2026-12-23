@@ -60,6 +60,20 @@ def demo():
 
 
 @pytest.fixture
+def queue_writes(monkeypatch):
+    """The names of the queue files of downloads and uploads, one entry
+    for each time one was written whole."""
+    from phosh_toolkit.download_queue import Queue
+    written, save = [], Queue.save
+
+    def counted(queue):
+        written.append(queue.path.name)
+        return save(queue)
+    monkeypatch.setattr(Queue, "save", counted)
+    return written
+
+
+@pytest.fixture
 def webdav(tmp_path):
     """An upload folder with the folders of a film and a series library:
     the toolkit's own WebDAV test server, from the same checkout as

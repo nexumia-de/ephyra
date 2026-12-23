@@ -86,7 +86,8 @@ after the next sign-in of that account).
 In the app's own directory file names are hashes of server ids, so server
 data never chooses a path; in a [folder of your own](#a-folder-of-your-own)
 they are readable names made by `safe_name()`. The index is the intent, the queue the progress: after a restart
-the files of records that are not complete are queued again, and a
+the files of records that are not complete are queued again, all with one
+write of each queue file (`Engines.add_many`, #133), and a
 download whose record is gone is deleted (`Index.forget_orphans`). An
 `index.json` that cannot be read is kept as `index.bad`, and while it is
 there no file counts as an orphan: a lost index never deletes the

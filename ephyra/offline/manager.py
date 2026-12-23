@@ -346,19 +346,22 @@ class Downloads(GObject.Object):
                 _kind, owner, detail = plan.parse(job)
                 record.images[f"{owner}|{detail[0]}"] = target
         self.index.add(record, item, parents)
-        self._enqueue(record, specs)
+        self._enqueue([(record, specs)])
         self.emit("changed")
 
-    def _enqueue(self, record, specs):
-        for job, target, size, estimate, resumable, _kind in specs:
-            if target in record.done:
-                continue
-            self.downloader.add(Job(job, target, size=size, estimate=estimate,
-                                    resumable=resumable))
+    def _enqueue(self, plans):
+        """Queue the files still to come of [(record, its plan.files())]
+        together: each call writes the whole queue to disk."""
+        self.downloader.add_many([
+            Job(job, target, size=size, estimate=estimate, resumable=resumable)
+            for record, specs in plans
+            for job, target, size, estimate, resumable, _kind in specs
+            if target not in record.done])
 
     def _queue_missing(self):
         """Queue the files of records that are not complete, after a
         restart or an undo."""
+        plans = []
         for record in self.index.incomplete():
             item = self.index.item(record.id)
             if item is None:
@@ -369,7 +372,8 @@ class Downloads(GObject.Object):
                 streams = self.index.subtitle_streams(record)
                 targets = naming.Targets(
                     record.media, {number: rel for rel, number in streams.items()})
-            self._enqueue(record, plan.files(item, record.quality, targets))
+            plans.append((record, plan.files(item, record.quality, targets)))
+        self._enqueue(plans)
 
     # --- removing ---------------------------------------------------------
 
