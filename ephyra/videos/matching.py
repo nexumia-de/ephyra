@@ -3,6 +3,7 @@
 an `.nfo` file, else a film by title and year, a series by its name (and
 year where both know it) and an episode by season and number. Pure; no
 GTK, no requests."""
+from ephyra.videos.scanner import series_id
 
 
 def key(title):
@@ -121,3 +122,19 @@ def episodes(entries, matched_series, server_episodes):
                 found[entry["id"]] = item
                 break
     return found
+
+
+def whole_series(entries, matched_series, matched_episodes):
+    """{local series id: server series} of the series all of whose
+    episode entries are in `matched_episodes`. Until then the series is
+    still listed as the phone's own, with its star."""
+    found, missing = {}, set()
+    for entry in entries:
+        if entry.get("kind") != "episode":
+            continue
+        local = series_id(entry["series"])
+        if entry["id"] in matched_episodes:
+            found.setdefault(local, matched_series[entry["series"]])
+        else:
+            missing.add(local)
+    return {local: show for local, show in found.items() if local not in missing}

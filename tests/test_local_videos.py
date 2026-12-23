@@ -1,6 +1,7 @@
 """Films and series from the video folders (docs/local-videos.md): what
 the names and .nfo files say, the scan, the pages' answers, playing a
 file and keeping the watched state on the phone."""
+import json
 import os
 import shutil
 from pathlib import Path
@@ -238,6 +239,39 @@ def test_watching_keeps_position_and_played_on_the_phone_across_rescans(videos, 
     run_until(lambda: done)
     kept = LocalVideos(tmp_path / "state").by_id[heat["Id"]]["UserData"]
     assert kept["Played"] and kept["IsFavorite"]
+
+
+def test_a_show_keeps_its_star_across_rescans_and_restarts(videos, tree, tmp_path):
+    harbour = next(s for s in VideoCatalog(videos).series() if s["Name"] == "Harbour Tales")
+
+    def starred(library):
+        return [s["Name"] for s in library.series_items.values() if s["UserData"]["IsFavorite"]]
+    assert starred(videos) == []
+    videos.favourite(harbour["Id"], True)
+    assert starred(videos) == ["Harbour Tales"]
+    videos.mark(harbour["Id"], True)
+    done = []
+    videos.scan([str(tree)], done=done.append)
+    run_until(lambda: done)
+    again = LocalVideos(tmp_path / "state")
+    assert starred(videos) == starred(again) == ["Harbour Tales"]
+    assert again.series_items[harbour["Id"]]["UserData"]["Played"] is True
+    again.favourite(harbour["Id"], False)
+    assert starred(LocalVideos(tmp_path / "state")) == []
+
+
+def test_a_state_file_from_before_the_stars_of_shows_still_opens(videos, tmp_path):
+    heat = next(m for m in VideoCatalog(videos).movies() if m["Name"] == "Heat")
+    (tmp_path / "state" / "local-state.json").write_text(json.dumps(
+        {"version": 1, "items": {heat["Id"]: {"Played": True, "IsFavorite": True}}}))
+    old = LocalVideos(tmp_path / "state")
+    assert old.by_id[heat["Id"]]["UserData"]["IsFavorite"]
+    assert not any(s["UserData"]["IsFavorite"] for s in old.series_items.values())
+    show = next(iter(old.series_items))
+    old.favourite(show, True)
+    kept = LocalVideos(tmp_path / "state")
+    assert kept.by_id[show]["UserData"]["IsFavorite"]
+    assert kept.by_id[heat["Id"]]["UserData"]["Played"]
 
 
 def test_a_removed_folder_drops_its_videos_but_a_missing_one_keeps_them(videos, tree, tmp_path):

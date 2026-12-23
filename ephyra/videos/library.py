@@ -3,7 +3,8 @@ state for them (watched, position, favourite), both kept on the phone
 in the data directory: `local-videos.json` (what the last scan found,
 shown at once at start) and `local-state.json`. The state is keyed by
 the entry id (title and year, series and number), so it survives a
-rescan and a file that moves. No server needed (docs/local-videos.md).
+rescan and a file that moves; a series has only its star there, under
+the series id. No server needed (docs/local-videos.md).
 Used from the main loop; the scan runs in a worker."""
 import json
 import logging
@@ -75,7 +76,7 @@ class LocalVideos(GObject.Object):
         seasons = {}
         for sid, episodes in self.episodes_by_series.items():
             entry = first[sid]
-            self.series_items[sid] = items.series(entry, episodes)
+            self.series_items[sid] = items.series(entry, episodes, self.state.get(sid))
             self.by_id[sid] = self.series_items[sid]
             for episode in episodes:
                 seasons.setdefault((sid, episode["ParentIndexNumber"]), []).append(episode)
@@ -91,8 +92,8 @@ class LocalVideos(GObject.Object):
 
     def set_matches(self, matches, handed=()):
         """The server has these videos too ({entry id: server id}); the
-        state of the `handed` entries went to the server and is no longer
-        kept on the phone. Empty matches: no server now."""
+        state of the `handed` entries and series went to the server and
+        is no longer kept on the phone. Empty matches: no server now."""
         matches = {i: s for i, s in matches.items() if i in self.entries}
         handed = [i for i in handed if i in self.state]
         if matches == self.matches and not handed:
@@ -192,9 +193,10 @@ class LocalVideos(GObject.Object):
             log.warning("video state not saved: %s", e)
 
     def note(self, item_id, data, changed=True):
-        """Keep `data` (UserData fields) for an item and rebuild the
-        item dicts."""
-        if item_id not in self.entries or not data:
+        """Keep `data` (UserData fields) for a film, an episode or a
+        series (which reads only its star) and rebuild the item dicts."""
+        if not data or (item_id not in self.entries
+                        and item_id not in self.series_items):
             return
         self.state[item_id] = {**self.state.get(item_id, {}), **data}
         self._save_state()
@@ -238,6 +240,7 @@ class LocalVideos(GObject.Object):
         return [e for e in found or [] if season_id is None or e["SeasonId"] == season_id]
 
     def favourite(self, item_id, on):
+        """A star or none for a film, an episode or a series."""
         self.note(item_id, {"IsFavorite": bool(on)})
 
 
