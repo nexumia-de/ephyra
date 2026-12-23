@@ -69,6 +69,9 @@ class MainPage(Adw.NavigationPage):
         self.search = Gtk.Button(icon_name="system-search-symbolic",
                                  tooltip_text="Search")
         self.search.update_property([Gtk.AccessibleProperty.LABEL], ["Search"])
+        # The action alone says whether the button is on: GTK overwrites
+        # the button's own state when it gets into the window (#164).
+        self.search_action = window.get_application().lookup_action("search")
         self.search.set_action_name("app.search")
         search = self.search
         # Sort order and filters of the library on screen (library.py).
@@ -312,7 +315,7 @@ class MainPage(Adw.NavigationPage):
     def _update_search(self, *_):
         """Offline, search finds what is on the phone (offline/search.py)."""
         searchable = self.conn.state != OFFLINE or self.window.offline.has_local()
-        self.search.set_sensitive(searchable)
+        self.search_action.set_enabled(searchable)
         self.search.set_tooltip_text("Search" if searchable else NOT_OFFLINE)
 
     def _on_state(self, *_):

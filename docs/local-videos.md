@@ -139,7 +139,10 @@ left out online, so a video the server also has is never listed twice
 with the phone mark. When the server's search fails, everything on the
 phone is listed (downloads and videos). Offline the Search button stays
 on when there is something on the phone ("Search This Device"), and it
-follows the downloads and the scans (`MainPage._update_search`): the
+follows the downloads and the scans. `MainPage._update_search` enables
+the action `app.search`, never the button itself: GTK sets a button with
+an action name to the action's state when it gets into the window
+(#164), and so Ctrl+F is off together with the button. The
 downloads and the videos are searched without a request; offline
 nothing is matched, so a downloaded series
 and its copy in a folder are both listed. Names are compared like
@@ -165,8 +168,9 @@ preferences, playing a clip without server requests, a server episode
 playing its file on the phone and reporting to the server, search
 online and offline); `test_search_finds_the_videos_only_on_the_phone_and_offline_the_downloads`
 for the search rules; `test_search_without_an_answer_from_the_server_shows_all_on_the_phone`
-and `test_offline_search_turns_on_when_a_scan_finds_videos` for the
-failed search and the Search button. The demo
+for the failed search; `test_offline_search_turns_on_when_a_scan_finds_videos`
+and `test_offline_search_is_off_when_the_page_opens_offline` for the
+Search button. The demo
 library has TMDb ids for *Northern Lights* and *Harbour Tales*.
 
 [^issue-73]: https://github.com/nexumia-de/ephyra/issues/73
