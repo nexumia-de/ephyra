@@ -63,6 +63,34 @@ Video and Jellyfin's own Android app, within libadwaita's look:
   (`Gdk.InputSource.TOUCHSCREEN`). A mouse click plays or pauses as in
   web players; touch never pauses by accident.
 
+# Seek bar
+
+Code: `ephyra/seek_bar.py` (the bar and the time above it), `PlayerPage`
+(`_seek_from_bar`, `_on_bar_held`). The same for videos and music (#126).
+
+- **Dragging** moves only the thumb. The time it stands for is above it
+  in large digits ("1:12:40"), kept inside the player's sides; the
+  jump comes once, when the bar is let go. Before, every small movement
+  was a jump, for a stream a new request each and for a converted one
+  possibly a new conversion.
+- **A tap** on the bar jumps when the finger lifts: at the press nobody
+  knows yet whether it becomes a drag. **Keys and the mouse wheel** jump
+  at once.
+- **While the bar is held** the video plays on, but does not move the
+  thumb; the time under the bar stays the video's, to compare with. The
+  controls stay visible, the countdown to the next episode waits, and a
+  video that ends meanwhile neither closes the player nor starts the
+  next one until the bar is let go: a jump back then plays on, anything
+  else ends it.
+- Touching the thumb without moving it does not jump, nor does a touch
+  the system takes over (`TOUCH_CANCEL`); the thumb then goes back to
+  where the video is, also while paused. A stream that can't jump keeps
+  its thumb where the video is.
+- Press and release come from a `GtkEventControllerLegacy` in the capture
+  phase: `GtkRange`'s own gestures claim the press, which ends any other
+  gesture on the bar. The time is a label over the video, not a popover,
+  so it turns with the player.
+
 # End time, skipping and the next episode
 
 Code: `ephyra/segments.py` (rules, no GTK), `ephyra/skipper.py` (what
@@ -281,7 +309,17 @@ touch-sized controls.
   with minimize and maximize adds 74 px and overflows 360 px, which
   Phosh does not show.
 
+- 2026-12-23, cloud container (GTK 4.14, libadwaita 1.5):
+  `tests/test_seek_bar_ui.py` drags with a real X pointer (XTEST) over a
+  playing 30 s clip. Looked at with the bar held at 360×720 upright and
+  turned, 1000×700, and for music in the light style.
+
 # Open
+
+- Dragging the seek bar with a finger on the phone: the tests have a mouse
+  pointer only. Touch events from Chromium through GTK's Broadway backend
+  dragged it with one jump (2026-12-23, by hand); a cancelled touch did not
+  come through there.
 
 - Albums with a real server: whether Jellyfin keeps a position for
   music tracks (Resume then goes on inside the track) or only marks

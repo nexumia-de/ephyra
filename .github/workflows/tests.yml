@@ -32,7 +32,7 @@ jobs:
             python3-pytest python3-gi gir1.2-gtk-4.0 gir1.2-adw-1
             gir1.2-soup-3.0 gir1.2-secret-1 glib-networking
             gir1.2-gstreamer-1.0 gstreamer1.0-plugins-base
-            gstreamer1.0-plugins-good openssl xvfb xauth
+            gstreamer1.0-plugins-good openssl xvfb xauth libxtst6
             appstream desktop-file-utils adwaita-icon-theme
       - name: Validate metadata
         run: |
