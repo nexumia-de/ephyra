@@ -15,6 +15,7 @@ from ephyra.offline.local import stream_for
 from ephyra.videos.stream import stream_for as video_stream_for
 from ephyra.rotator import Rotator
 from ephyra.screen_off import ScreenOffPause
+from ephyra.seek_bar import SeekBar
 from ephyra.sessions import Sessions
 from ephyra.skipper import Skipper
 from ephyra.stream_health import StallWatch, is_connection_error
@@ -58,7 +59,6 @@ class PlayerPage(Adw.NavigationPage):
         # The stream being replaced, and what the server could not be told
         # to stop because the connection was lost (_end_stream()).
         self._replaced = self._left = None
-        self._seeking = False
         self._timers = []
         self._hide_timeout = 0
         self._single_tap = 0
@@ -230,11 +230,10 @@ class PlayerPage(Adw.NavigationPage):
         return self.waiting
 
     def _controls(self):
-        self.scale = Gtk.Scale(adjustment=Gtk.Adjustment(upper=1,
-                                                         step_increment=10),
-                               draw_value=False, hexpand=True)
-        self.scale.update_property([Gtk.AccessibleProperty.LABEL], ["Position"])
-        self.scale.connect("change-value", self._on_scale)
+        self.seek_bar = SeekBar(
+            self.overlay, lambda: bool(self.media and self.media.is_seekable()),
+            self._seek_from_bar, self._on_bar_held)
+        self.scale = self.seek_bar.scale
         self.position_label = Gtk.Label(label="0:00")
         self.position_label.add_css_class("numeric")
         self.duration_label = Gtk.Label(label="")
@@ -629,10 +628,9 @@ class PlayerPage(Adw.NavigationPage):
         if name in ("timestamp", "duration", "prepared"):
             duration = self.duration()
             if duration:
-                self.scale.get_adjustment().set_upper(duration)
+                self.seek_bar.set_duration(duration)
                 self.duration_label.set_label(text.clock(duration))
-            if not self._seeking:
-                self.scale.set_value(self.position())
+            self.seek_bar.show_position(self.position())
             self.position_label.set_label(text.clock(self.position()))
             self._update_ends()
             if self.is_video and self.started:
@@ -648,15 +646,18 @@ class PlayerPage(Adw.NavigationPage):
             if self.started:
                 self._report("Progress")
             self._show_controls()
-        if name == "ended" and media.get_ended():
-            self.finished = True
-            if self.skipper.wants_next():
-                self.play_next()
-            elif self.queue is not None and self.queue.has_next:
-                self.play_track(1)
-            else:
-                self._say_next_missing()
-                self.window.nav.pop()
+        if name == "ended" and media.get_ended() and not self.seek_bar.held:
+            self._on_ended()
+
+    def _on_ended(self):
+        self.finished = True
+        if self.skipper.wants_next():
+            self.play_next()
+        elif self.queue is not None and self.queue.has_next:
+            self.play_track(1)
+        else:
+            self._say_next_missing()
+            self.window.nav.pop()
 
     def _update_ends(self):
         duration = self.duration()
@@ -672,7 +673,8 @@ class PlayerPage(Adw.NavigationPage):
             return GLib.SOURCE_REMOVE
         if self.started and self.media is not None:
             self._update_ends()
-            if self.media.get_playing() and not self.stall.stalled:
+            if (self.media.get_playing() and not self.stall.stalled
+                    and not self.seek_bar.held):
                 self.skipper.tick()
         return GLib.SOURCE_CONTINUE
 
@@ -795,11 +797,26 @@ class PlayerPage(Adw.NavigationPage):
         if show:
             self._show_controls()
 
-    def _on_scale(self, scale, scroll, value):
-        if self.media and self.media.is_seekable():
-            self._seek(max(0, value))
+    def _on_bar_held(self, held):
+        """The seek bar was touched or let go."""
+        if self.stopped:
+            return
         self._show_controls()
-        return False
+        if held or not self.media:
+            return
+        # Let go without a jump (a touch the system took over): paused,
+        # nothing else would bring the thumb back to the video.
+        self.seek_bar.show_position(self.position())
+        if self.media.get_ended():
+            # It ended meanwhile, and no jump back made it play again.
+            self._on_ended()
+
+    def _seek_from_bar(self, seconds):
+        if self.media and self.media.get_ended():
+            if seconds >= self.duration() - 1:
+                return      # still the end
+            self.media.set_playing(True)
+        self.seek_to(seconds)
 
     def toggle_fullscreen(self):
         if not self.is_video and not self.window.is_fullscreen():
@@ -922,6 +939,8 @@ class PlayerPage(Adw.NavigationPage):
         self._hide_timeout = GLib.timeout_add_seconds(HIDE_AFTER, self._autohide)
 
     def _autohide(self):
+        if self.seek_bar.held:
+            return GLib.SOURCE_CONTINUE
         self._hide_timeout = 0
         if (self.media and self.media.get_playing()
                 and self.item.get("MediaType") == "Video"):
@@ -929,8 +948,8 @@ class PlayerPage(Adw.NavigationPage):
         return GLib.SOURCE_REMOVE
 
     def _hide_controls(self):
-        if not self.is_video:
-            return   # music has nothing under the bars to show
+        if not self.is_video or self.seek_bar.held:
+            return   # nothing under the bars to show, or the bar is in use
         self.view.set_reveal_top_bars(False)
         self.view.set_reveal_bottom_bars(False)
         if self.center is not None:
