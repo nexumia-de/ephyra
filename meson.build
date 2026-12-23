@@ -41,6 +41,7 @@ python.install_sources(
   'ephyra/playback.py',
   'ephyra/player.py',
   'ephyra/preferences.py',
+  'ephyra/preferences_connection.py',
   'ephyra/preferences_downloads.py',
   'ephyra/preferences_folder.py',
   'ephyra/preferences_library.py',

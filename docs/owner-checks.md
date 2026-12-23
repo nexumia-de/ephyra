@@ -120,8 +120,8 @@ server side first: phosh-toolkit's
 [server setup](../../phosh-toolkit/docs/uploads.md#server-setup-for-the-owner)
 on the folder that holds the film and series folders.
 
-- [ ] (owner's server) Preferences → Connection: Test Upload Folder says
-  "The upload folder is ready", at home and away.
+- [ ] (owner's server) Preferences → Library → Upload Folder: Test Upload
+  Folder says "The upload folder is ready", at home and away.
 - [ ] Upload a film: it shows up in Jellyfin's web client, and its
   watched state, position and favourite from the phone with it; how long
   that takes with and without an administrator account.

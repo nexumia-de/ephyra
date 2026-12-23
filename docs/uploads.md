@@ -28,20 +28,23 @@ stays.
 
 # For the user
 
-- **Preferences → Connection → Uploads**: address, user name and
-  password of the upload folder, saved with Save and Reconnect. An empty
-  address turns uploads off. The login is in the keyring
+- **Preferences → Library → Uploads → Upload Folder** (a page of its
+  own, `preferences_uploads.UploadFolder`): address, user name and
+  password, saved when the page or the dialog is left, not while typing,
+  so nothing is sent to half an address. One that can't be used is not
+  saved: the row says why and the dialog asks before it closes (#117). An
+  empty address turns uploads off. The login is in the keyring
   (`upload-login`).
 - **Upload to Server** on the page of a film or an episode that is only
   on the phone, **Upload Season / Series to Server** for all its episodes
   the server lacks (`detail_uploads.py`). It waits until the server has
   said which videos it has (`Offline.videos_matched`), so nothing is sent
-  twice. Without an address it leads to the preferences.
+  twice. Without an address it leads to the Upload Folder page.
 - Progress on that page and above the downloads on the **Downloads**
   page (`uploads_group.py`), with Cancel; a stopped one says why and is
   tried again with a tap; a refused login shows a banner.
-- **Preferences → Library → Uploads**: the libraries and *Upload On*
-  (any Wi-Fi by default, as downloads).
+- **Preferences → Library → Uploads** also has the libraries and
+  *Upload On* (any Wi-Fi by default, as downloads).
 
 # The library
 
@@ -125,7 +128,8 @@ video can be sent again (a file that is there is skipped).
 toolkit's `tests/lib/webdav_server.py`, hand-over, one scan per batch,
 missing folder, a file that is there, refused login, network, restart)
 and `tests/test_uploads_ui.py` (button, library dialog, Downloads page,
-preferences). The demo server stands in for Jellyfin's scan: the test
+libraries in the preferences) and `tests/test_preferences_ui.py` (the
+Upload Folder page). The demo server stands in for Jellyfin's scan: the test
 adds the item. Not proven: a real Jellyfin, a real WebDAV server behind
 the proxy, and the phone ([owner checks](owner-checks.md#uploads-on-the-phone-issue-74)).
 
