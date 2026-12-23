@@ -444,6 +444,9 @@ touch-sized controls.
   `tests/test_seek_bar_ui.py` drags with a real X pointer (XTEST) over a
   playing 30 s clip. Looked at with the bar held at 360×720 upright and
   turned, 1000×700, and for music in the light style.
+  A press that lands on the thumb keeps its distance to the thumb's
+  middle for the whole drag (`GtkRange`), so tests drag past the ends to
+  reach them (`START`, `END` in `tests/seeking.py`, #173).
 
 - 2026-12-23, cloud container (#127), both with GTK 4.14 / libadwaita 1.5
   and with GTK 4.24 / libadwaita 1.9 ([how](dev-environment.md#a-newer-libadwaita)):

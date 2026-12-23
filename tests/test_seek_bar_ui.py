@@ -17,44 +17,45 @@ gi.require_version("Adw", "1")
 from gi.repository import Gtk  # noqa: E402
 
 from ephyra import text  # noqa: E402
-from seeking import (at, bounds, drag, player, pointer,  # noqa: E402,F401
-                     release, thumb, wait)
+from seeking import (END, GRAB, START, at, bounds, drag, player,  # noqa: E402,F401
+                     pointer, release, thumb, wait)
 
 
 def test_a_drag_jumps_once_when_it_is_let_go(player, pointer):
     drag(player, pointer, [0.2 + i * 0.025 for i in range(21)])
     assert player.jumps == []
     release(pointer)
-    assert player.jumps == [pytest.approx(0.7 * 30, abs=1)]
-    run_until(lambda: player.position() > 20, 10)
+    assert player.jumps == [pytest.approx(0.7 * 30, abs=GRAB)]
+    run_until(lambda: player.position() > 19, 10)
 
 
 def test_the_video_does_not_move_a_held_thumb(player, pointer):
     drag(player, pointer, [0.3, 0.5, 0.8])
     before = player.position()
     run_until(lambda: player.position() > before + 0.6, 10)
-    assert player.scale.get_value() == pytest.approx(24, abs=1)
+    assert player.scale.get_value() == pytest.approx(24, abs=GRAB)
     # The time under the bar is still the video's.
     assert player.position_label.get_label() == text.clock(player.position())
     assert player.jumps == []
     release(pointer)
-    assert player.jumps == [pytest.approx(24, abs=1)]
+    assert player.jumps == [pytest.approx(24, abs=GRAB)]
 
 
 def test_the_target_time_is_above_the_thumb(player, pointer):
     bubble = player.seek_bar.bubble
     assert not bubble.get_visible()
     drag(player, pointer, [0.3, 0.5])
-    run_until(lambda: bubble.get_width() > 0 and player.scale.get_value() > 14)
-    assert bubble.get_label() in ("0:14", "0:15", "0:16")
+    run_until(lambda: bubble.get_width() > 0 and player.scale.get_value() > 13)
+    assert player.scale.get_value() == pytest.approx(15, abs=GRAB)
+    assert bubble.get_label() == text.clock(player.scale.get_value())
     box, bar = bounds(bubble, player), bounds(player.scale, player)
     assert box.get_center().x == pytest.approx(thumb(player), abs=2)
     assert box.get_y() + box.get_height() < bar.get_y()
     # At both ends it stays inside the window.
-    for share, label in ((0, "0:00"), (1, "0:30")):
+    for share, label in ((START, "0:00"), (END, "0:30")):
         pointer.move(player.scale, *at(player, share))
-        wait(100)
-        assert bubble.get_label() == label
+        run_until(lambda: bubble.get_label() == label)
+        wait(100)      # for its new place
         box = bounds(bubble, player)
         assert box.get_x() >= 0
         assert box.get_x() + box.get_width() <= player.overlay.get_width()
@@ -110,7 +111,7 @@ def test_a_drag_that_is_taken_away_puts_the_thumb_back(player, pointer):
     player.media.pause()
     wait(300)
     drag(player, pointer, [0.3, 0.8])
-    assert player.scale.get_value() == pytest.approx(24, abs=1)
+    assert player.scale.get_value() == pytest.approx(24, abs=GRAB)
     player.scale.set_visible(False)
     wait(100)
     assert not player.seek_bar.held and player.jumps == []
@@ -134,14 +135,14 @@ def test_the_film_ending_during_a_drag_waits_for_the_release(player, pointer):
     wait(200)
     assert not player.stopped
     release(pointer)
-    assert player.jumps == [pytest.approx(12, abs=1)]
-    run_until(lambda: player.media.get_playing() and player.position() > 12.5, 10)
+    assert player.jumps == [pytest.approx(12, abs=GRAB)]
+    run_until(lambda: player.media.get_playing() and player.position() > 14, 10)
     assert not player.stopped
 
 
 def test_letting_go_at_the_end_of_an_ended_film_closes_the_player(player, pointer):
     player.seek_to(27)
-    drag(player, pointer, [0.9, 0.95, 1])
+    drag(player, pointer, [0.9, 0.95, END])
     run_until(lambda: player.media.get_ended(), 20)
     assert not player.stopped
     release(pointer)

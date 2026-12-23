@@ -17,7 +17,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Gdk, GdkPixbuf, Gtk  # noqa: E402
 
-from seeking import (at, bounds, drag, player, pointer,  # noqa: E402,F401
+from seeking import (END, START, at, bounds, drag, player, pointer,  # noqa: E402,F401
                      release, thumb, wait)
 
 # One picture a second, two rows of three in a tile: five tiles for 30 s.
@@ -108,9 +108,9 @@ def test_the_picture_of_the_target_is_above_the_time(pictures, player, pointer, 
     ok, buttons = player.transport.compute_bounds(player.overlay)
     assert ok and buttons.get_y() + buttons.get_height() <= box.get_y()
     # At both ends it stays inside the window.
-    for share in (0, 1):
+    for share, second in ((START, 0), (END, 29)):
         pointer.move(player.scale, *at(player, share))
-        run_until(lambda: shows(player, share * 29))
+        run_until(lambda: shows(player, second))
         wait(50)
         box = bounds(picture, player)
         assert box.get_x() >= 0

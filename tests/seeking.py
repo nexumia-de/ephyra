@@ -10,6 +10,12 @@ from conftest import owning_main_context, run_until
 from pointer import Pointer
 
 TRACKS = Path(__file__).resolve().parent / "data" / "media" / "tracks.mkv"   # 30 s
+# A press that happens to land on the thumb of the playing film keeps its
+# distance to the thumb's middle for the whole drag (GtkRange), up to about
+# 13 px of 290 (#173). So a drag ends within GRAB seconds of its share, and
+# only these shares, past the bar's ends, surely take the thumb there.
+GRAB = 1.5
+START, END = -0.07, 1.07
 
 
 @pytest.fixture
