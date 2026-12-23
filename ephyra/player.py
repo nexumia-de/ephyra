@@ -16,6 +16,7 @@ from ephyra.videos.stream import stream_for as video_stream_for
 from ephyra.rotator import Rotator
 from ephyra.screen_off import ScreenOffPause
 from ephyra.seek_bar import SeekBar
+from ephyra.seek_preview import SeekPreview
 from ephyra.sessions import Sessions
 from ephyra.skipper import Skipper
 from ephyra.stream_health import StallWatch, is_connection_error
@@ -231,9 +232,11 @@ class PlayerPage(Adw.NavigationPage):
         return self.waiting
 
     def _controls(self):
+        self.preview = SeekPreview(self.conn.call, self.conn.jellyfin) \
+            if self.is_video else None
         self.seek_bar = SeekBar(
             self.overlay, lambda: bool(self.media and self.media.is_seekable()),
-            self._seek_from_bar, self._on_bar_held)
+            self._seek_from_bar, self._on_bar_held, self.preview)
         self.scale = self.seek_bar.scale
         self.position_label = Gtk.Label(label="0:00")
         self.position_label.add_css_class("numeric")
@@ -501,8 +504,9 @@ class PlayerPage(Adw.NavigationPage):
         self.may_convert = allowed
 
     def _load_extras(self):
-        """Segments and the next episode: from the server, or without it
-        from the download (the next episode only if it is downloaded too)."""
+        """Segments, the next episode and the seek bar's pictures: from the
+        server, or without it from the download (the next episode only if
+        it is downloaded too, and no pictures)."""
         if self.is_local and (self.offline.offline or self.local_only):
             record = self.offline.index.get(self.item["Id"])
             self.skipper.set_local(record.segments if record else {},
@@ -512,6 +516,7 @@ class PlayerPage(Adw.NavigationPage):
         else:
             self.skipper.load(self.conn.call, self.conn.jellyfin, self.item,
                               self._on_extras)
+            self.preview.load(self.item, self.stream.media_source_id)
 
     def _start_media(self):
         stream = self.stream
@@ -731,9 +736,7 @@ class PlayerPage(Adw.NavigationPage):
         stream had started (before that: _start_media)."""
         self.converting.set_visible(False)
         self.waiting.set_visible(waiting)
-        if self.center is not None:
-            self.center.set_reveal_child(not waiting and
-                                         self.view.get_reveal_bottom_bars())
+        self._reveal_center()
 
     def _on_extras(self):
         """Segments and the next episode arrived."""
@@ -969,15 +972,25 @@ class PlayerPage(Adw.NavigationPage):
         visible = self.stack.get_visible_child_name() != "error"
         self.view.set_reveal_top_bars(True)
         self.view.set_reveal_bottom_bars(visible)
-        if self.center is not None:
-            # Nothing to play or skip yet while the stream starts; the
-            # buttons would also cover the waiting message.
-            self.center.set_reveal_child(visible and not self.waiting.get_visible())
+        self._reveal_center()
         self._lift(visible)
         self.set_cursor(None)
         if self._hide_timeout:
             GLib.source_remove(self._hide_timeout)
         self._hide_timeout = GLib.timeout_add_seconds(HIDE_AFTER, self._autohide)
+
+    def _reveal_center(self):
+        """The round buttons show with the bar, but not while the stream
+        starts or stands still: nothing to play or skip, and they would
+        cover the waiting message. In the turned player they also make
+        room for the seek bar's picture until the bar is let go."""
+        if self.center is None:
+            return
+        height = self.transport.measure(Gtk.Orientation.VERTICAL, -1)[1]
+        below = (self.overlay.get_height() - height) / 2
+        self.center.set_reveal_child(self.view.get_reveal_bottom_bars()
+                                     and not self.waiting.get_visible()
+                                     and self.seek_bar.reach <= below)
 
     def _lift(self, controls):
         """Subtitles, skip button and up-next card stay above the controls

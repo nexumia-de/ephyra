@@ -1,6 +1,6 @@
 """The player's seek bar: a drag only moves the thumb and shows the time
-it stands for in large digits above it; the jump comes once, when the
-bar is let go (docs/player-controls.md#seek-bar)."""
+it stands for in large digits above it, for a video with its picture; the
+jump comes once, when the bar is let go (docs/player-controls.md#seek-bar)."""
 from gi.repository import Gdk, Graphene, Gtk
 
 from ephyra import text
@@ -10,19 +10,25 @@ RELEASE = (Gdk.EventType.BUTTON_RELEASE, Gdk.EventType.TOUCH_END)
 CANCEL = (Gdk.EventType.TOUCH_CANCEL, Gdk.EventType.GRAB_BROKEN)
 SIDE = 12    # px between the time and the player's sides
 ABOVE = 18   # px between the time and the bar: clear of the bar's own edge
+GAP = 6      # px between the picture and the time
 
 
 class SeekBar:
     """`scale` is the bar, `bubble` the time over the player's `overlay`.
     `seekable()` says whether the stream can jump, `seek(seconds)` jumps,
     `on_hold(held)` hears when the bar is touched and let go, then after
-    the jump."""
+    the jump, and in between when `reach` changes. `preview`: the picture
+    above the time (SeekPreview), None for music."""
 
-    def __init__(self, overlay, seekable, seek, on_hold):
+    def __init__(self, overlay, seekable, seek, on_hold, preview=None):
         self._overlay = overlay
         self._seekable = seekable
         self._seek = seek
         self._on_hold = on_hold
+        self._preview = preview
+        # px from the bottom of the player to the top of the picture, 0
+        # without one.
+        self.reach = 0
         self._down = 0          # fingers and buttons on the bar
         self._target = None     # where a drag has got to, in seconds
         self.scale = Gtk.Scale(adjustment=Gtk.Adjustment(upper=1,
@@ -63,7 +69,7 @@ class SeekBar:
             if self._down == 1:
                 self._on_hold(True)
                 if self._seekable():
-                    self._show_time(self.scale.get_value())
+                    self._show_time(self.scale.get_value(), picture=False)
         elif kind in RELEASE and self._down > 1:
             self._down -= 1
         elif kind in RELEASE:
@@ -78,6 +84,9 @@ class SeekBar:
         target, self._target = self._target, None
         self._down = 0
         self.bubble.set_visible(False)
+        self.reach = 0
+        if self._preview:
+            self._preview.hide()
         if jump and target is not None:
             self._seek(target)
         self._on_hold(False)
@@ -94,13 +103,20 @@ class SeekBar:
             self._seek(value)
         return Gdk.EVENT_PROPAGATE
 
-    def _show_time(self, seconds):
-        """The time above the thumb, kept inside the player's sides."""
+    def _show_time(self, seconds, picture=True):
+        """The time above the thumb and the picture above the time, both
+        kept inside the player's sides. No `picture` before the thumb
+        moved: that tile would be loaded for nothing."""
         self.bubble.set_label(text.clock(seconds))
         if self.bubble.get_parent() is None:
             # Now, to be above everything else, the music's cover included.
+            if self._preview:
+                self._overlay.add_overlay(self._preview.picture)
             self._overlay.add_overlay(self.bubble)
         self.bubble.set_visible(True)
+        duration = self.scale.get_adjustment().get_upper()
+        if self._preview and picture:
+            self._preview.show(seconds, duration)
         # The scale's own coordinates start inside its padding, its bounds
         # outside.
         found, origin = self.scale.compute_point(self._overlay, Graphene.Point())
@@ -111,12 +127,25 @@ class SeekBar:
         trough = self.scale.get_range_rect()
         start, end = self.scale.get_slider_range()
         thumb = end - start
-        share = seconds / (self.scale.get_adjustment().get_upper() or 1)
+        share = seconds / (duration or 1)
         centre = origin.x + trough.x + thumb / 2 + share * (trough.width - thumb)
-        # The margin is part of what measure() answers.
+        above = int(max(0, self._overlay.get_height() - outside.get_y())) + ABOVE
+        # The margins are part of what measure() answers.
         self.bubble.set_margin_start(0)
-        width = self.bubble.measure(Gtk.Orientation.HORIZONTAL, -1)[1]
+        self.bubble.set_margin_bottom(0)
+        width, height = (self.bubble.measure(orientation, -1)[1] for orientation
+                         in (Gtk.Orientation.HORIZONTAL, Gtk.Orientation.VERTICAL))
+        self._place(self.bubble, width, centre, above)
+        reach = 0
+        if self._preview and self._preview.picture.get_visible():
+            width, tall = self._preview.size
+            self._place(self._preview.picture, width, centre, above + height + GAP)
+            reach = above + height + GAP + tall
+        if reach != self.reach:
+            self.reach = reach
+            self._on_hold(True)
+
+    def _place(self, widget, width, centre, bottom):
         room = self._overlay.get_width() - width - SIDE
-        self.bubble.set_margin_start(int(max(SIDE, min(centre - width / 2, room))))
-        above = self._overlay.get_height() - outside.get_y()
-        self.bubble.set_margin_bottom(int(max(0, above)) + ABOVE)
+        widget.set_margin_start(int(max(SIDE, min(centre - width / 2, room))))
+        widget.set_margin_bottom(bottom)

@@ -1,8 +1,8 @@
 ---
 type: Concept
 title: Player controls
-description: Touch and mouse controls of the video player as phone streaming apps have them - double tap on the sides to seek, big buttons in the middle, a button that turns the player sideways for a portrait phone, the end time, Skip Intro / Skip Credits, the next episode with a countdown that can be turned off, and pausing when the screen turns off; albums played track after track with Previous / Next Track.
-tags: [player, controls, gestures, touch, rotation, segments, next-episode, autoplay, screen-off, music, album]
+description: Touch and mouse controls of the video player as phone streaming apps have them - double tap on the sides to seek, big buttons in the middle, a seek bar with the target's time and picture while dragged, a button that turns the player sideways for a portrait phone, the end time, Skip Intro / Skip Credits, the next episode with a countdown that can be turned off, and pausing when the screen turns off; albums played track after track with Previous / Next Track.
+tags: [player, controls, gestures, trickplay, touch, rotation, segments, next-episode, autoplay, screen-off, music, album]
 resource: ../ephyra/player.py
 generated: { by: claude-code/2.1.318, at: 2026-11-05T08:30:00Z }
 sources:
@@ -18,6 +18,18 @@ sources:
   - id: jf-tvshows
     resource: https://github.com/jellyfin/jellyfin/blob/4fbb2a239c1527e44e0c99c44853500f6b2514e3/Jellyfin.Api/Controllers/TvShowsController.cs
     title: Jellyfin server, TvShowsController.GetEpisodes (startItemId, isMissing)
+  - id: jf-trickplay-controller
+    resource: https://github.com/jellyfin/jellyfin/blob/877251bcaec3780d44b7657c54684dc28646b1c3/Jellyfin.Api/Controllers/TrickplayController.cs
+    title: Jellyfin server 10.11.0, TrickplayController (GET /Videos/{itemId}/Trickplay/{width}/{index}.jpg)
+  - id: jf-trickplay-info
+    resource: https://github.com/jellyfin/jellyfin/blob/877251bcaec3780d44b7657c54684dc28646b1c3/MediaBrowser.Model/Dto/TrickplayInfoDto.cs
+    title: Jellyfin server 10.11.0, TrickplayInfoDto (the fields of one width)
+  - id: jf-trickplay-manager
+    resource: https://github.com/jellyfin/jellyfin/blob/877251bcaec3780d44b7657c54684dc28646b1c3/Jellyfin.Server.Implementations/Trickplay/TrickplayManager.cs
+    title: Jellyfin server 10.11.0, TrickplayManager (manifest, tiles, ThumbnailCount)
+  - id: jf-trickplay-tile
+    resource: https://github.com/jellyfin/jellyfin/blob/877251bcaec3780d44b7657c54684dc28646b1c3/src/Jellyfin.Drawing.Skia/SkiaEncoder.cs
+    title: Jellyfin server 10.11.0, SkiaEncoder.CreateTrickplayTile (the order of the pictures in a tile)
   - id: phosh-rotation
     resource: https://gitlab.gnome.org/World/Phosh/phosh/-/blob/main/src/rotation-manager.c
     title: Phosh, rotation manager (orientation lock, monitor transform)
@@ -99,6 +111,56 @@ Code: `ephyra/seek_bar.py` (the bar and the time above it), `PlayerPage`
   phase: `GtkRange`'s own gestures claim the press, which ends any other
   gesture on the bar. The time is a label over the video, not a popover,
   so it turns with the player.
+
+## Preview picture
+
+Code: `ephyra/trickplay.py` (which picture belongs to a time, no GTK),
+`ephyra/seek_preview.py` (loading and drawing), `SeekBar` places it (#153).
+
+While the bar of a video is dragged, a picture of the target is above the
+time when the server has trickplay images: 160 px wide, at most 120 px
+high, kept inside the player's sides like the time.
+
+- **Only the time**, as before, without trickplay images, offline, for a
+  video the server does not know, and for music. Also while the bar is
+  touched but not moved: that would load a tile for nothing.
+- **One request at a time**: a tile that is not here yet leaves a black
+  frame. When its answer comes and the thumb is on another tile by then,
+  that one is asked for next, not the ones passed on the way. A tile the
+  server does not send is not asked for again during the same drag.
+- Three tiles stay in memory while the player is open (about 20 MB each
+  as a texture); nothing is written to the disk.
+- **Turned player** (360 px high): there are only 56 px between the round
+  buttons in the middle and the time's place, too few for a picture one
+  can recognise a scene in. The buttons fade out while the picture is
+  there and come back when the bar is let go. Upright and on the desktop
+  there is room for both.
+- The outermost pixels of a picture are left out: scaling mixes the
+  neighbours in the tile into them.
+
+What the server has (10.9 or newer, read in 10.9.0, `327f92bb`, and
+10.11.0, `877251bc`):
+
+- An item's field `Trickplay`: `{media source id: {width: info}}`, `{}`
+  without images. `GET /Items/{id}` sends it always, lists only when asked
+  with `fields=Trickplay`; so the player asks for the item once when a
+  video starts from a list, and not when it comes from its detail page.
+- `info`[^jf-trickplay-info]: `Width` and `Height` of one picture in
+  pixels, `TileWidth` and `TileHeight` in **pictures** per row and column
+  of a tile, `ThumbnailCount`, `Interval` in ms. The server's defaults are
+  320 px, 10 × 10 and 10 s. With several widths Ephyra takes the smallest
+  of at least 320 px (160 px on a HiDPI screen), else the largest.
+- The picture at a time is number ⌊ms / `Interval`⌋, counted from the left
+  and then down through a tile[^jf-trickplay-tile], then on in the next.
+  Every tile has the full size; what the last one does not fill is black.
+- `GET /Videos/{itemId}/Trickplay/{width}/{index}.jpg`[^jf-trickplay-controller]
+  is one tile. The token goes into the header, as for posters. The route
+  takes a `mediaSourceId` but does not use it, so the media source's id is
+  the item id in the path: every version of a film is an item of its own.
+- `ThumbnailCount` is the number of **tiles** when the server took over
+  tiles it found on the disk[^jf-trickplay-manager]. Ephyra uses it only
+  to repeat the last picture until the end of the video, and only when it
+  covers at least half of it.
 
 # End time, skipping and the next episode
 
@@ -385,12 +447,18 @@ touch-sized controls.
   test for Play Now's colour fails with 1.9 without the rule; 1.5 passes
   either way. Track names were made up from Jellyfin's source, not taken
   from a real server.
+- 2026-12-23, cloud container (#153, GTK 4.14, libadwaita 1.5):
+  `tests/test_seek_preview_ui.py` with a mouse pointer and tiles made by
+  the test. Looked at with 16:9, 4:3 and upright pictures at 360×720
+  upright and turned and at 1000×700, light and dark.
 
 # Open
 
 - On the phone, with a real server: changing the quality while a video
   stutters on mobile data, and how long the converted stream takes to go
   on.
+- The preview picture with a real server's tiles and on the phone: how
+  long a tile takes on mobile data, and whether drawing from it is smooth.
 - Dragging the seek bar with a finger on the phone: the tests have a mouse
   pointer only. Touch events from Chromium through GTK's Broadway backend
   dragged it with one jump (2026-12-23, by hand); a cancelled touch did not
@@ -411,5 +479,9 @@ touch-sized controls.
   `TOUCHSCREEN`.
 
 [^jf-mediastream]: Jellyfin server, MediaStream.DisplayTitle
+[^jf-trickplay-controller]: Jellyfin server, TrickplayController
+[^jf-trickplay-info]: Jellyfin server, TrickplayInfoDto
+[^jf-trickplay-manager]: Jellyfin server, TrickplayManager
+[^jf-trickplay-tile]: Jellyfin server, SkiaEncoder.CreateTrickplayTile
 [^phosh-rotation]: Phosh, rotation manager
 [^phosh-monitors]: Phosh, monitor manager
