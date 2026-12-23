@@ -223,9 +223,23 @@ class Jellyfin:
         """The resume position, as watched at `date`
         (ItemsController.UpdateItemUserData). `Played` stays as it is,
         as when the server counts a stopped playback itself."""
-        return self.post(f"/UserItems/{quote(item_id)}/UserData",
-                         {"PlaybackPositionTicks": ticks,
-                          "LastPlayedDate": date}, userId=self.user_id)
+        return self.set_user_data(item_id, {"PlaybackPositionTicks": ticks,
+                                            "LastPlayedDate": date})
+
+    def set_user_data(self, item_id, data):
+        """Write the fields in `data` (Played, PlaybackPositionTicks,
+        PlayCount, LastPlayedDate …), the others stay; the server ignores
+        a null (UserDataManager.SaveUserData)."""
+        return self.post(f"/UserItems/{quote(item_id)}/UserData", data,
+                         userId=self.user_id)
+
+    def episode_marks(self, parent_id):
+        """Every episode below a series or season with its user data, no
+        images: asked the way Folder.MarkPlayed finds the items it marks,
+        so without the specials a season's page may list as well."""
+        return self.get("/Items", userId=self.user_id, parentId=parent_id,
+                        recursive=True, includeItemTypes="Episode",
+                        enableImages=False, enableUserData=True)["Items"]
 
     def episodes_from(self, series_id, start_item_id=None, limit=None):
         """Episodes of a series in order across seasons, starting at

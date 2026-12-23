@@ -302,11 +302,33 @@ offline through the same outbox.
   `5xx`/`408`/`429` stops the run and keeps the rest.
 - Watched state sent with `datePlayed`, so the server records when it
   was watched, not when the phone came back.
+- Undo of a mark made offline puts back the entry that waited before, or
+  none; when the mark was sent meanwhile it tells the server (next section).
 - Nothing is sent to another server: the outbox is part of one
   server's downloads.
 - The local copy is also updated from the server's answers whenever
   pages load or smart downloads run, except for items with an entry
   still in the outbox: what waits for the server is newer.
+
+# Taking a mark back
+
+Undo after a played mark ([visual design](design.md) rule 6), from
+Jellyfin's source at v10.10.7[^marks]; tested with the demo server, which
+follows these rules, not with a real one:
+
+- `POST` and `DELETE /UserPlayedItems/{id}` of a series or season run
+  over every episode inside (`Folder.MarkPlayed`, `MarkUnplayed`). Played
+  sets the position to 0 and a missing `LastPlayedDate` to now; unplayed
+  clears position, date and `PlayCount`.
+- Before the mark Ephyra reads the episodes' `UserData` with
+  `GET /Items?parentId=…&recursive=true&includeItemTypes=Episode`, the
+  way the server looks for them. `/Shows/{id}/Episodes` also lists
+  specials that air within a season, which its mark leaves alone.
+- It reads them once per tap: `Router.call` sends a request again when
+  its answer got lost, and by then the mark may be set.
+- `POST /UserItems/{id}/UserData` writes them back, one request per
+  changed episode. It ignores nulls, so an episode without a date is
+  marked as unplayed first, which is the only way to clear the date.
 
 # Smart Downloads
 
@@ -351,5 +373,6 @@ data directory with downloads of the demo library (placeholder media);
 offline.
 
 [^issue-72]: https://github.com/nexumia-de/ephyra/issues/72, owner's decision of 2026-12-17 (same as nexumia-de/nauta#117).
+[^marks]: MediaBrowser.Controller `Folder.MarkPlayed`/`MarkUnplayed`, `BaseItem.MarkPlayed`/`MarkUnplayed`, `Season.GetItemsInternal`; Emby.Server.Implementations `UserDataManager.SaveUserData`; Jellyfin.Api `PlaystateController`, `ItemsController.UpdateItemUserData`
 [^jellyfin]: Jellyfin.Api `LibraryController.GetDownload`, `VideosController.GetVideoStreamByContainer`, `ItemsController.GetItemUserData`/`UpdateItemUserData`, `PlaystateController.MarkPlayedItem`, `TvShowsController`.
 [^toolkit-downloads]: phosh-toolkit `docs/downloads.md`, released as `v0.11.0`.

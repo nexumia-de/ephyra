@@ -71,7 +71,7 @@ def test_series_page_plays_next_up(app, demo, signed_in, monkeypatch):
     texts = labels(page)
     assert "Play S1:E4" in texts
     assert "Next Up" in texts   # the row stays
-    assert {"Mark as Played", "Add to Favorites"} <= set(tooltips(page))
+    assert {"Mark Show as Played", "Add to Favorites"} <= set(tooltips(page))
     played = []
     monkeypatch.setattr(window, "play", lambda item, start=0, **_:
                         played.append((item["Id"], start)))
@@ -101,7 +101,7 @@ def test_season_page_has_its_show_and_marks_the_season(app, demo, signed_in):
     run_until(lambda: backdrop_key(page) is not None)
     assert backdrop_key(page)[:2] == (SERIES, "Backdrop")
     toggle, = widgets_of(page, Gtk.ToggleButton)   # played, no favourite
-    assert toggle.get_tooltip_text() == "Mark as Played"
+    assert toggle.get_tooltip_text() == "Mark Season as Played"
     before = page.content.get_child()
     try:
         toggle.set_active(True)

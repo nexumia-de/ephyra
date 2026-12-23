@@ -32,6 +32,10 @@ class Window(Adw.ApplicationWindow):
         # new address (phosh-toolkit docs/shared-connection.md).
         self.proxy.follow(connection)
         self.main = None
+        # The toast of the last played mark, and the mark being written or
+        # taken back on the server (detail_marks.py).
+        self.mark_toast = None
+        self.marking = None
         # Downloads, watching and smart downloads of the signed-in server
         # (docs/downloads.md); made when the library opens.
         self.offline = None
