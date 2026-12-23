@@ -9,13 +9,15 @@ from gi.repository import Adw, Gdk, GLib, Gtk
 from phosh_toolkit import route
 from phosh_toolkit.media import Media
 
-from ephyra import audio_view, playback, text, widgets
+from ephyra import audio_view, connection_lost, playback, text, widgets
+from ephyra.connection import OFFLINE
 from ephyra.offline.local import stream_for
 from ephyra.videos.stream import stream_for as video_stream_for
 from ephyra.rotator import Rotator
 from ephyra.screen_off import ScreenOffPause
 from ephyra.sessions import Sessions
 from ephyra.skipper import Skipper
+from ephyra.stream_health import StallWatch, is_connection_error
 from ephyra.subtitle_view import SubtitleView
 from ephyra.taps import SeekBubbles, tap_action, tap_zone  # noqa: F401 (tests)
 from ephyra.settings_sheet import SettingsSheet
@@ -25,6 +27,7 @@ log = logging.getLogger("ephyra.player")
 REPORT_EVERY = 10      # seconds between progress reports
 HIDE_AFTER = 3         # seconds until the controls hide while playing
 SKIP_BACK, SKIP_FORWARD = 10, 30
+STALL_CHECK = 250      # ms between looks whether the stream runs
 RESTART_AFTER = 5      # seconds into a track: Previous Track restarts it
 
 
@@ -44,6 +47,14 @@ class PlayerPage(Adw.NavigationPage):
         self.media = None
         self.started = False
         self.stopped = False
+        # The person (or the screen turning off) paused: a stream asked
+        # for again then waits instead of playing.
+        self.paused = False
+        self.stall = StallWatch()
+        self.lost = connection_lost.ConnectionWait(self.conn, self._go_on)
+        # The stream being replaced, and what the server could not be told
+        # to stop because the connection was lost (_end_stream()).
+        self._replaced = self._left = None
         self._seeking = False
         self._timers = []
         self._hide_timeout = 0
@@ -362,6 +373,7 @@ class PlayerPage(Adw.NavigationPage):
     def prepare(self, replace=None):
         """Ask the server for a stream. `replace`: what _end_stream()
         returned for the stream being left, stopped on the server first."""
+        self._replaced = replace
         local = None if self.force_transcode else (
             video_stream_for(self.offline.videos, self.item)
             or stream_for(self.offline.downloads, self.item))
@@ -385,9 +397,15 @@ class PlayerPage(Adw.NavigationPage):
 
     def _on_stream(self, stream, error):
         if error is not None:
-            self._fail(str(error), getattr(error, "details", ""))
+            if is_connection_error(error):
+                # Not stopped either, and its media source is needed again.
+                self._left = self._replaced
+                self._show_connection_lost("The server can\u2019t be reached")
+            else:
+                self._fail(str(error), getattr(error, "details", ""))
             return
         self.stream = stream
+        self._left = None
         self.is_local = getattr(stream, "local", False)
         self.audio_index = stream.audio_index
         self.subtitle_index = stream.subtitle_index
@@ -414,6 +432,7 @@ class PlayerPage(Adw.NavigationPage):
             self._timers.append(GLib.timeout_add_seconds(REPORT_EVERY,
                                                          self._report_progress))
             self._timers.append(GLib.timeout_add_seconds(1, self._tick))
+            self._timers.append(GLib.timeout_add(STALL_CHECK, self._check_stall))
             if self.is_video:
                 self._load_extras()
         if not self._inhibit:
@@ -453,7 +472,7 @@ class PlayerPage(Adw.NavigationPage):
         self.stack.set_visible_child_name("video")
         self.converting.set_visible(stream.method == playback.TRANSCODE)
         self.waiting.set_visible(True)
-        self.media.play()
+        self.media.set_playing(not self.paused)
 
     def _reload(self):
         """Ask the server again (other audio in a converted stream, burned
@@ -465,8 +484,8 @@ class PlayerPage(Adw.NavigationPage):
         self.prepare(replace)
 
     def _fail(self, message, details=""):
-        """Error page; `details` (file and server answer, see
-        playback.describe) are behind a Details button, selectable so
+        """The file can't be played; `details` (file and server answer,
+        see playback.describe) are behind a Details button, selectable so
         they can be copied into an issue."""
         page = Adw.StatusPage(icon_name="dialog-error-symbolic",
                               title="Can\u2019t Play This", description=message)
@@ -483,6 +502,9 @@ class PlayerPage(Adw.NavigationPage):
             box.append(widgets.details_toggle(details))
             log.warning("playback details: %s", details)
         page.set_child(box)
+        self._show_error(page)
+
+    def _show_error(self, page):
         old = self.stack.get_child_by_name("error")
         if old:
             self.stack.remove(old)
@@ -494,9 +516,28 @@ class PlayerPage(Adw.NavigationPage):
             self.center.set_reveal_child(False)
         self.skipper.hide()
 
+    def _show_connection_lost(self, description):
+        self._show_error(connection_lost.page(description, self._try_again))
+        # Nothing plays: the phone may sleep until the person is back.
+        self._uninhibit()
+        self.lost.start()
+
+    def _try_again(self):
+        self.paused = False
+        self._go_on()
+
+    def _go_on(self):
+        """Ask for the stream again after the connection was lost, from
+        the position where it stopped."""
+        self.lost.stop()
+        self.stack.set_visible_child_name("loading")
+        self.view.set_reveal_bottom_bars(True)
+        self.prepare(self._left)
+
     def _retry_transcoded(self):
         replace = self._end_stream()
         self.force_transcode = True
+        self.paused = False
         self.stack.set_visible_child_name("loading")
         self.view.set_reveal_bottom_bars(True)
         self.prepare(replace)
@@ -521,6 +562,19 @@ class PlayerPage(Adw.NavigationPage):
             details = f"{self.stream.method} · {self.stream.details}" \
                 if self.stream else ""
             details = f"{details} · GStreamer: {gst_reason(message)}"
+            lost = not self.is_local and (
+                self.conn.stream_lost or self.conn.state == OFFLINE)
+            played = self.started
+            if played:
+                self.start = self.position()
+            if lost:
+                # The server learns of it when it can be reached again.
+                self._left = self._end_stream()
+                what = "video" if self.is_video else "music"
+                self._show_connection_lost(
+                    f"The {what} stopped because the server can\u2019t be reached"
+                    if played else "The server can\u2019t be reached")
+                return
             # Nothing plays any more: end the server's side now, not only
             # when the page is left.
             self._stop_stream()
@@ -529,9 +583,12 @@ class PlayerPage(Adw.NavigationPage):
                        details)
             return
         if name == "prepared" and media.is_prepared():
-            self.waiting.set_visible(False)
-            if self.start > 1:
-                media.seek(int(self.start * 1_000_000))
+            resumes = self.start > 1
+            self.stall.start(GLib.get_monotonic_time(),
+                             waiting=resumes and media.get_playing())
+            if resumes:
+                self._seek(self.start)
+            self._show_waiting(self.stall.stalled)
             if not self.started:
                 self._report("")
                 self.started = True
@@ -581,9 +638,31 @@ class PlayerPage(Adw.NavigationPage):
             return GLib.SOURCE_REMOVE
         if self.started and self.media is not None:
             self._update_ends()
-            if self.media.get_playing():
+            if self.media.get_playing() and not self.stall.stalled:
                 self.skipper.tick()
         return GLib.SOURCE_CONTINUE
+
+    def _check_stall(self):
+        """The spinner while the stream stands still: a slow server, or a
+        jump to a part that is still on its way."""
+        if self.started and self.media is not None:
+            stalled = self.stall.update(GLib.get_monotonic_time(),
+                                        self.media.position_now(),
+                                        self.media.get_playing())
+            if self.stall.ran:
+                self.lost.played()
+            if stalled != self.waiting.get_visible():
+                self._show_waiting(stalled)
+        return GLib.SOURCE_CONTINUE
+
+    def _show_waiting(self, waiting):
+        """The spinner in place of the buttons in the middle, once the
+        stream had started (before that: _start_media)."""
+        self.converting.set_visible(False)
+        self.waiting.set_visible(waiting)
+        if self.center is not None:
+            self.center.set_reveal_child(not waiting and
+                                         self.view.get_reveal_bottom_bars())
 
     def _on_extras(self):
         """Segments and the next episode arrived."""
@@ -648,32 +727,42 @@ class PlayerPage(Adw.NavigationPage):
             self.skipper.update(self.position(), self.duration())
 
     def _pause_for_screen_off(self):
+        if self.media is None:
+            # Still asked for, or the connection is lost: don't start by
+            # itself in a pocket.
+            self.paused = True
         if self.media and self.media.get_playing():
             log.info("screen off: pausing")
+            self.paused = True
             self.media.set_playing(False)
 
     # --- controls ------------------------------------------------------
 
     def toggle_play(self):
         if self.media:
-            self.media.set_playing(not self.media.get_playing())
+            self.paused = self.media.get_playing()
+            self.media.set_playing(not self.paused)
+
+    def _seek(self, seconds):
+        self.media.seek(int(seconds * 1_000_000))
+        self.stall.jumped(GLib.get_monotonic_time())
 
     def seek_to(self, seconds):
         if self.media and self.media.is_seekable():
             target = min(max(0, seconds), self.duration() or 1e9)
-            self.media.seek(int(target * 1_000_000))
+            self._seek(target)
         self._show_controls()
 
     def skip(self, seconds, show=True):
         if self.media and self.media.is_seekable():
             target = min(max(0, self.position() + seconds), self.duration() or 1e9)
-            self.media.seek(int(target * 1_000_000))
+            self._seek(target)
         if show:
             self._show_controls()
 
     def _on_scale(self, scale, scroll, value):
         if self.media and self.media.is_seekable():
-            self.media.seek(int(max(0, value) * 1_000_000))
+            self._seek(max(0, value))
         self._show_controls()
         return False
 
@@ -907,6 +996,11 @@ class PlayerPage(Adw.NavigationPage):
         self.conn.call(self.conn.jellyfin.report, done, "Stopped",
                        stream.stop_report(position))
 
+    def _uninhibit(self):
+        if self._inhibit:
+            self.window.get_application().uninhibit(self._inhibit)
+            self._inhibit = 0
+
     def _on_hidden(self, *_):
         if self.stopped:
             return
@@ -920,13 +1014,15 @@ class PlayerPage(Adw.NavigationPage):
         self.seek_bubbles.stop()
         self.subtitle_view.stop()
         self.screen_off.stop()
-        if self._inhibit:
-            self.window.get_application().uninhibit(self._inhibit)
+        self.lost.stop()
+        self._uninhibit()
         self.window.disconnect(self._fullscreen_handler)
         if self.window.is_fullscreen() and not self._keep_window:
             self.window.unfullscreen()
         # Answers still on the way are stopped when they arrive.
         self.sessions.close()
+        if self._left is not None:
+            self.sessions.stop(*self._left)
         self._stop_stream()
         self.window.after_playback(self.item)
 

@@ -71,6 +71,12 @@ class DemoServer:
         self.transcode = False
         self.hold = threading.Event()
         self.hold.set()
+        # A bad network: `down` ends every connection without an answer;
+        # `stall_after` bytes of a media file are sent, the rest (and any
+        # later part asked for) once `flow` is set.
+        self.down = False
+        self.stall_after = None
+        self.flow = threading.Event()
         self.sessions = 0
         self.requests = []     # (method, path, headers) seen
         self.media = bytes(range(256)) * 4096   # 1 MiB for range tests
@@ -188,6 +194,9 @@ class _Handler(BaseHTTPRequestHandler):
         query = {k.lower(): v[-1] for k, v in parse_qs(parts.query).items()}
         length = int(self.headers.get("Content-Length") or 0)
         body = self.rfile.read(length) if length else b""
+        if self.owner.down:
+            self.close_connection = True
+            return None
         self.owner.requests.append((method, parts.path, dict(self.headers)))
         lookup = "GET" if method == "HEAD" else method
         for m, pattern, fn in ROUTES:
@@ -228,7 +237,18 @@ class _Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Range", f"bytes {start}-{end}/{len(data)}")
         self.end_headers()
         if self.command != "HEAD":
-            self.wfile.write(data[start:end + 1])
+            self._send_media(data, start, end + 1)
+
+    def _send_media(self, data, start, end):
+        owner = self.owner
+        if data is owner.media and owner.stall_after is not None:
+            self.wfile.write(data[start:min(end, owner.stall_after)])
+            start = max(start, min(end, owner.stall_after))
+            while not owner.flow.wait(0.1):
+                if owner.down:
+                    self.close_connection = True
+                    return
+        self.wfile.write(data[start:end])
 
 
 @route("GET", r"/System/Info/Public")

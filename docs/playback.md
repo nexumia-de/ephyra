@@ -135,6 +135,51 @@ none · GStreamer: No decoder available for type 'video/x-h265'.`
 (`playback.describe`, `player.gst_reason`). The same line is logged as a
 warning.
 
+# Connection lost
+
+Code: `ephyra/stream_health.py` (rules, no GTK), `ephyra/connection_lost.py`
+(the page, waiting for the server), `player.py`.
+
+- **Whose fault an error is.** GStreamer only gets a `502` from the media
+  proxy and turns it into a text ("Bad Gateway"). So `Connection.forward`
+  hands the proxy a `WatchedClient`, which notes in `Connection.stream_lost`
+  whether the last request failed because the server was not reached
+  (network, TLS, a proxy's login) or a reverse proxy said so (502, 503,
+  504). With that, or without a route, an error of a streamed file shows
+  **Connection Lost** with **Try Again**; every other error stays
+  "Can’t Play This" with Convert on the Server. The same page shows when
+  PlaybackInfo can't be asked. A file on the phone never shows it.
+- **Going on**: Try Again asks for the stream again and goes on at the
+  last position, or where the person had just jumped to. While the page
+  is open it also goes on by itself once a route is found: the network's
+  changes start a search, and every 10 s the page starts one, as a
+  server that comes back is no change of the network. What was paused,
+  or whose screen turned off meanwhile (also while the stream is still
+  being asked for), comes back paused. Try Again and Convert on the
+  Server always play.
+- **No endless loop**: when the server answers but its stream keeps
+  failing, there is one try by itself until the picture ran again (a
+  stream that only started does not count) or the route was really
+  gone; then only Try Again.
+- The lost stream is stopped on the server when it is replaced or the
+  page is left, not at the error: the server could not hear it then.
+  The same holds when the connection turns out to be gone while another
+  audio track is asked for; the choice is kept for the next try.
+  The page does not keep the phone awake.
+
+**A stalled stream** shows the spinner in place of the buttons in the
+middle: `StallWatch` looks at the position every 250 ms and calls it
+stalled after 1 s without a step forward while playing, after a jump or
+a resume until the picture runs. A jump gets 0.5 s first, so that quick
+ones don't flash and the buttons stay for repeated taps. Nothing is
+paused (see `BUFFERING` [below](#player-playerpy-phosh_toolkitmedia)).
+The up-next countdown waits meanwhile.
+
+Tests: `tests/test_player_connection_ui.py` (the demo server stops
+answering, `down`, or sending, `stall_after`), `tests/test_stream_health.py`.
+Not covered: HLS, whose segments go through the same proxy, and a real
+phone network.
+
 # Stopping streams on the server (`sessions.py`)
 
 Seen on the owner's server (2026-11-04): four `jellyfin-ffmpeg` jobs
@@ -176,7 +221,9 @@ What Ephyra does:
 - Every stream the player chose is stopped on the server when it is
   left: page closed, reload (other audio in a converted stream, picture
   subtitle on or off), Convert on the Server, and the error page (right
-  when GStreamer fails, not only when the page is left). Also before
+  when GStreamer fails, not only when the page is left; after a
+  [lost connection](#connection-lost) once the server can hear it).
+  Also before
   `prepared`: then with `Failed: true` and the start position.
 - `Stopped` with the stream's `PlaySessionId`; for a converted stream
   also `DELETE /Videos/ActiveEncodings` with the device id and the
