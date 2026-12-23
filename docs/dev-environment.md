@@ -51,9 +51,9 @@ dbus-run-session -- xvfb-run -a /usr/bin/python3.12 -m pytest   # all tests, as 
 ../phosh-toolkit/scripts/screenshot.sh -e EPHYRA_DEMO=$PWD/tests/data/demo -e PYTHONPATH=$PYTHONPATH -o shot.png -- /usr/bin/python3.12 -m ephyra
 ```
 
-The tests find the shared package in the sibling checkout
-`../phosh-toolkit` by themselves; CI checks out phosh-toolkit at the
-commit the manifest pins (`tests.yml`).
+The tests take the shared package from `PYTHONPATH`; without it they
+fall back to the sibling checkout `../phosh-toolkit`. CI sets it to
+phosh-toolkit at the commit the manifest pins (`tests.yml`).
 
 `EPHYRA_DEBUG=1` logs the route, API calls and their answers, proxy
 requests and playback. A failing `test_setup_sign_in_browse_and_play`
