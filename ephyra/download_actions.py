@@ -68,6 +68,15 @@ def follow(downloads, widget, update):
     update()
 
 
+def retry_all(window, item_ids):
+    """Run several stopped downloads again. The question for a new name
+    comes for one at a time: two dialogs would cover each other."""
+    downloads = window.offline.downloads
+    taken = [i for i in item_ids if downloads.name_taken(i)]
+    for item_id in [i for i in item_ids if i not in taken] + taken[:1]:
+        retry(window, item_id)
+
+
 def retry(window, item_id):
     """Run a paused or failed download again, with its subtitles and
     images."""
@@ -101,27 +110,42 @@ def _ask_new_name(window, item_id):
     dialog.present(window)
 
 
-def status(window, item_id, jobs=None):
-    """The line under a download: size, progress or what is wrong."""
+def status(window, item_id, jobs=None, hint=True):
+    """The line under a download: size, progress or what is wrong; with
+    `hint` also what a tap on it does (on the Downloads page)."""
     from ephyra import text
     downloads = window.offline.downloads
     state, fraction = downloads.state(item_id, jobs)
     record = downloads.index.get(item_id)
-    percent = f"{int(fraction * 100)} %" if fraction else ""
+    # A no-break space: a narrow row must not put "%" on its own line.
+    percent = f"{int(fraction * 100)}\u00a0%" if fraction else ""
     if state == manager.READY:
         return text.size(record.size) if record and record.size else "On this phone"
     if state == manager.UNAVAILABLE:
         return ("Not available · the download folder is not there"
                 if downloads.index.folder_problem(record) else "Not available · file is missing")
     if state == manager.DOWNLOADING:
-        return f"Downloading · {percent}".rstrip(" ·")
+        return f"Downloading {percent}".rstrip()
     if state == manager.PAUSED_STATE:
-        return "Paused · tap to continue"
+        return "Paused" + (" · tap to continue" if hint else "")
     if state == manager.FAILED_STATE:
         if downloads.name_taken(item_id):
-            return "Failed: a file with this name is already there · tap to choose"
+            return ("Failed: a file with this name is already there"
+                    + (" · tap to choose" if hint else ""))
         problem = downloads.problem(item_id, jobs)
-        return f"Failed{': ' + problem if problem else ''} · tap to try again"
+        return (f"Failed{': ' + problem if problem else ''}"
+                + (" · tap to try again" if hint else ""))
     if not downloads.downloader.allowed:
         return "Waiting for a network that is allowed"
     return "Waiting"
+
+
+def short_status(window, item_id, jobs=None):
+    """The state of a download in the line of an episode row: "" when it
+    is not downloaded, "On this phone" when it is finished."""
+    state, _fraction = window.offline.downloads.state(item_id, jobs)
+    if state == manager.NONE:
+        return ""
+    if state == manager.READY:
+        return "On this phone"
+    return status(window, item_id, jobs, hint=False)

@@ -59,6 +59,7 @@ class Downloads(GObject.Object):
             self.folder, used=lambda: self.index.bytes_in(self.folder))
         self._handlers = []
         self._mover = None
+        self._adding = set()    # asked for by the user, details on their way
         self.smart = None       # set by smart_run.SmartRunner
         self.index.forget_orphans()
         for record in self.index.incomplete():
@@ -174,7 +175,7 @@ class Downloads(GObject.Object):
         from media_jobs() when asking for many."""
         record = self.index.get(item_id)
         if record is None:
-            return NONE, None
+            return (QUEUED if item_id in self._adding else NONE), None
         if self.index.playable(item_id) is not None:
             return READY, 1.0
         if record.complete:
@@ -281,9 +282,21 @@ class Downloads(GObject.Object):
                 done(None)
             return
 
+        if not smart:
+            self._adding.add(item_id)
+            self.emit("changed")
+
         def arrived(result, error):
+            if not smart:
+                if item_id not in self._adding:     # cancelled meanwhile
+                    if done:
+                        done(None)
+                    return
+                self._adding.discard(item_id)
             if error is not None:
                 log.info("download of %s: %s", item_id, error)
+                if not smart:
+                    self.emit("changed")
                 if done:
                     done(error)
                 return
@@ -357,9 +370,14 @@ class Downloads(GObject.Object):
 
     def remove(self, item_id, by_user=True):
         """Take a download away at once; returns a Removal for undo (its
-        files are deleted by commit())."""
+        files are deleted by commit()). One whose details are still on
+        their way is only not added."""
+        adding = item_id in self._adding
+        self._adding.discard(item_id)
         record = self.index.remove(item_id)
         if record is None:
+            if adding:
+                self.emit("changed")
             return None
         kept = self.taken_names().get(item_id, ())
         for job in self.downloader.jobs():

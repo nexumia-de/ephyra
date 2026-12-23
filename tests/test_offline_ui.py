@@ -83,7 +83,7 @@ def test_download_a_movie_see_it_on_the_downloads_page_and_remove_it(app, demo, 
     button = by_label(page, "Download").get_parent()
     button.emit("clicked")
     run_until(lambda: window.offline.downloads.state(MOVIE)[0] == manager.READY)
-    assert by_label(page, "Downloaded") is not None
+    assert by_label(page, "Remove Download") is not None
     # The page lists it, with its size, under Movies.
     window.nav.pop()
     window.main.show("downloads")
@@ -133,7 +133,7 @@ def test_without_the_server_the_app_opens_on_the_downloads_and_goes_on_when_it_i
     detail = window.nav.get_visible_page()
     run_until(lambda: detail.stack.get_visible_child_name() == "content")
     assert "Harbour Tales" in labels(detail)
-    assert by_label(detail, "Downloaded") is not None
+    assert by_label(detail, "Remove Download") is not None
     window.nav.pop()
     window.show_item({"Id": episode["SeriesId"], "Type": "Series", "Name": "Harbour Tales"})
     series = window.nav.get_visible_page()

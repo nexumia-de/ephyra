@@ -164,7 +164,8 @@ engine part is the toolkit's `external` download root
   nothing is created on the phone. Finished downloads there count as
   not downloaded (state `unavailable`, "Not available · the download
   folder is not there", not listed offline, no Play); the detail page
-  button reads "Not on This Phone Now" and removes the record. When a
+  button reads "Remove Download" with that line below it and removes the
+  record. When a
   drive is mounted (`Gio.VolumeMonitor`) a blocked queue goes on by
   itself, otherwise Try Again does it.
 - **Not verified** on a real microSD card (FAT/exFAT, portal path):
@@ -184,6 +185,34 @@ engine part is the toolkit's `external` download root
   gone). Space limit: none by default, or 5–100 GB; a download never
   starts when it would leave less than 500 MB free.
 
+# A movie, an episode
+
+The button on the page (`detail_downloads.item_controls`) names what a tap
+does: "Download", "Downloading 35 %" (cancels), "Download Stopped · Try
+Again", "Remove Download". Under the last one a dimmed line says what is
+there: "On this phone · 1.2 GB" (#113; before, the button read
+"Downloaded" and one tap removed the file).
+
+# A season
+
+`offline/summary.py` turns the states of the episodes into one, for the
+season button and for a series on the Downloads page (#113):
+
+| Episodes | Button | Tap |
+|---|---|---|
+| at least one not asked for | Download Season | downloads the missing ones; an error is shown once |
+| one waits or runs | Downloading 2 of 6 (2 are finished) | takes away those not finished, with Undo |
+| the rest stopped | Download Stopped · Try Again | tries the stopped ones again; the question for a new name comes for one at a time |
+| all finished | Remove Season Downloads | removes them, with Undo |
+
+A download the user asked for counts as waiting from the tap on, while the
+server is still asked for its details (`Downloads._adding`); removing it
+then only stops it from being added. Each episode row, also in Next Up on
+the series page, has its state after the run time ("43 min · On this
+phone", "43 min · Downloading 40 %", "43 min · Waiting"), from
+`download_actions.status` like the rows of the Downloads page but without
+"tap to …": a tap opens the episode here.
+
 # The Downloads page
 
 Uploads in the queue are listed above the downloads ([uploads](uploads.md)).
@@ -191,10 +220,11 @@ Uploads in the queue are listed above the downloads ([uploads](uploads.md)).
 Home, Downloads and the libraries are in the sidebar (Ctrl+D opens
 Downloads). Movies are listed under "Movies", series with their episodes
 under "Shows", both sorted by name; a heading without downloads is left
-out. Each has size or progress ("Downloading · 35 %", "Waiting for a
+out. Each has size or progress ("Downloading 35 %", "Waiting for a
 network that is allowed", "Failed: … · tap to try again"); smart
 downloads are marked "Smart" and a series with Smart Downloads shows "3
-of 3 kept". A banner says when the queue waits for a sign-in or when
+of 3 kept". Until all its downloads are finished a series says instead
+"4 episodes · 1 of 4 done", with "· 1 stopped" for failed or paused ones. A banner says when the queue waits for a sign-in or when
 smart downloads paused because the space limit was reached.
 
 With a download folder (toolkit `v0.13.1`) a finished file is never put
@@ -304,7 +334,9 @@ conflicts, index, catalog), `tests/test_downloads.py` (engine against
 the demo server: headers, network condition, converted copies, policy
 fallback, undo, restart, watching offline, smart downloads),
 `tests/test_offline_ui.py` (button, page, preferences, offline start,
-playing and reconnecting), `tests/test_download_folder.py` (names, the
+playing and reconnecting), `tests/test_season_downloads_ui.py` (season button, episode rows, series
+row; states between waiting and finished are set by the test, not by a slow
+server), `tests/test_download_folder.py` (names, the
 folder, collisions, removal, a folder that is gone, changing the folder,
 Move Downloads). `EPHYRA_DEMO_DOWNLOADS=1` fills a temporary
 data directory with downloads of the demo library (placeholder media);

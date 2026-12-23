@@ -1,44 +1,56 @@
 """The download controls of the detail pages: a button per movie or
-episode, one per season, and the Smart Downloads switch of a series
-(docs/downloads.md)."""
-from gi.repository import Adw, Gtk
+episode, one per season with the state of its episode rows, and the
+Smart Downloads switch of a series (docs/downloads.md)."""
+from gi.repository import Adw, GLib, Gtk
 
-from ephyra import download_actions
-from ephyra.offline import manager, smart
+from ephyra import download_actions, text
+from ephyra.offline import manager, smart, summary
 
 NOT_OFFLINE = "Not available offline"
 
 
-def item_button(window, item):
-    """Download, progress with Cancel, Downloaded with Remove, or Retry:
-    a pill of its own, below the play buttons."""
+def _pill():
+    """(button, show(label, icon, tip=None, active=True))"""
     button = Gtk.Button(halign=Gtk.Align.START)
     button.add_css_class("pill")
-    content = Adw.ButtonContent()
+    content = Adw.ButtonContent(can_shrink=True)
     button.set_child(content)
-    offline = window.offline
-    item_id = item["Id"]
 
-    def show(label, icon, tip=None):
+    def show(label, icon, tip=None, active=True):
         content.set_label(label)
         content.set_icon_name(icon)
         button.set_tooltip_text(tip)
+        button.set_sensitive(active)
+    return button, show
+
+
+def item_controls(window, item):
+    """Download, progress with Cancel, Remove, or Try Again: a pill of
+    its own below the play buttons, and under it what is on the phone."""
+    button, show = _pill()
+    line = Gtk.Label(xalign=0, wrap=True)
+    line.add_css_class("caption")
+    line.add_css_class("dimmed")
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+    box.append(button)
+    box.append(line)
+    offline = window.offline
+    item_id = item["Id"]
 
     def update():
         state, fraction = offline.downloads.state(item_id)
         percent = f" {int(fraction * 100)} %" if fraction else ""
-        button.set_sensitive(True)
+        there = state in (manager.READY, manager.UNAVAILABLE)
+        line.set_visible(there)
         if state == manager.NONE:
+            gone = offline.offline
             show("Download", "folder-download-symbolic",
-                 NOT_OFFLINE if offline.offline else None)
-            button.set_sensitive(not offline.offline)
-        elif state == manager.READY:
-            show("Downloaded", "checkbox-checked-symbolic", "Remove Download")
-        elif state in (manager.FAILED_STATE, manager.PAUSED_STATE):
+                 NOT_OFFLINE if gone else None, not gone)
+        elif there:
+            show("Remove Download", "user-trash-symbolic")
+            line.set_label(_on_phone(window, item_id, state))
+        elif state in summary.STOPPED:
             show("Download Stopped · Try Again", "view-refresh-symbolic")
-        elif state == manager.UNAVAILABLE:
-            show("Not on This Phone Now", "dialog-warning-symbolic",
-                 "The download folder is not there. Tap to remove the download.")
         else:
             show(f"Downloading{percent}", "process-stop-symbolic", "Cancel Download")
 
@@ -47,7 +59,7 @@ def item_button(window, item):
         if state == manager.NONE:
             offline.downloads.add(item, done=lambda error: error is not None
                                   and window.toast(f"Can\u2019t download: {error}"))
-        elif state in (manager.FAILED_STATE, manager.PAUSED_STATE):
+        elif state in summary.STOPPED:
             download_actions.retry(window, item_id)
         elif state in (manager.READY, manager.UNAVAILABLE):
             download_actions.remove(window, [item_id], f"Removed “{item.get('Name', 'download')}”")
@@ -55,44 +67,88 @@ def item_button(window, item):
             offline.downloads.cancel(item_id)
 
     button.connect("clicked", clicked)
-    download_actions.follow(window.offline.downloads, button, update)
-    return button
+    download_actions.follow(offline.downloads, box, update)
+    return box
+
+
+def _on_phone(window, item_id, state):
+    """"On this phone · 1.2 GB", or why a finished download is not there."""
+    if state == manager.UNAVAILABLE:
+        return download_actions.status(window, item_id)
+    record = window.offline.index.get(item_id)
+    size = text.size(record.size) if record and record.size else ""
+    return " · ".join(part for part in ("On this phone", size) if part)
 
 
 def season_button(window, episodes):
-    """Download every episode of a season, or remove them again."""
-    button = Gtk.Button(halign=Gtk.Align.START)
-    button.add_css_class("pill")
-    content = Adw.ButtonContent(icon_name="folder-download-symbolic",
-                                label="Download Season")
-    button.set_child(content)
+    """Download every episode of a season, how far that is (a tap cancels
+    what is not finished), Try Again, or remove them again."""
+    button, show = _pill()
     offline = window.offline
+    downloads = offline.downloads
     ids = [e["Id"] for e in episodes]
 
-    def all_there():
-        return all(offline.downloads.state(i)[0] != manager.NONE for i in ids)
+    def states():
+        jobs = downloads.media_jobs()
+        return {i: downloads.state(i, jobs)[0] for i in ids}
 
     def update():
-        if all_there():
-            content.set_label("Remove Season Downloads")
-            content.set_icon_name("user-trash-symbolic")
-            button.set_sensitive(True)
+        season = summary.summary(states().values())
+        if season.state == manager.NONE:
+            gone = offline.offline
+            show("Download Season", "folder-download-symbolic",
+                 NOT_OFFLINE if gone else None, not gone)
+        elif season.state == manager.DOWNLOADING:
+            show(f"Downloading {season.done} of {season.total}",
+                 "process-stop-symbolic", "Cancel Download")
+        elif season.state == manager.FAILED_STATE:
+            show("Download Stopped · Try Again", "view-refresh-symbolic")
         else:
-            content.set_label("Download Season")
-            content.set_icon_name("folder-download-symbolic")
-            button.set_sensitive(not offline.offline)
-            button.set_tooltip_text(NOT_OFFLINE if offline.offline else None)
+            show("Remove Season Downloads", "user-trash-symbolic")
+
+    def download():
+        told = []
+
+        def done(error):
+            # Without the server every episode fails: say it once.
+            if error is not None and not told:
+                told.append(error)
+                window.toast(f"Can\u2019t download: {error}")
+        for episode in episodes:
+            downloads.add(episode, done=done)
 
     def clicked(*_):
-        if all_there():
-            download_actions.remove(window, ids, "Season downloads removed")
+        now = states()
+        state = summary.summary(now.values()).state
+        if state == manager.NONE:
+            download()
+        elif state == manager.DOWNLOADING:
+            download_actions.remove(
+                window, [i for i in ids if now[i] in summary.UNFINISHED + summary.STOPPED],
+                "Season download cancelled")
+        elif state == manager.FAILED_STATE:
+            download_actions.retry_all(window, [i for i in ids if now[i] in summary.STOPPED])
         else:
-            for episode in episodes:
-                offline.downloads.add(episode)
+            download_actions.remove(window, ids, "Season downloads removed")
 
     button.connect("clicked", clicked)
-    download_actions.follow(window.offline.downloads, button, update)
+    download_actions.follow(downloads, button, update)
     return button
+
+
+def show_states(window, listbox, rows):
+    """Keep the download state in the subtitles of episode rows: "43 min ·
+    On this phone". `rows`: (episode, its AdwActionRow in `listbox`)."""
+    downloads = window.offline.downloads
+
+    def update():
+        jobs = downloads.media_jobs()
+        for episode, row in rows:
+            parts = (text.duration(episode.get("RunTimeTicks")),
+                     download_actions.short_status(window, episode["Id"], jobs))
+            row.set_subtitle(GLib.markup_escape_text(" · ".join(p for p in parts if p)))
+
+    download_actions.follow(downloads, listbox, update)
 
 
 def smart_group(window, series):
