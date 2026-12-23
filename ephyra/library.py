@@ -197,7 +197,9 @@ class LibraryView(Fresh, Gtk.Stack):
         grid.set_margin_end(12)
         self.scrolled = Gtk.ScrolledWindow(
             child=grid, hscrollbar_policy=Gtk.PolicyType.NEVER)
-        self.scrolled.connect("edge-reached", self._on_edge)
+        # Weakly: a genre's page is closed (docs/closed-pages.md).
+        self._me = me = self.weak_ref()
+        self.scrolled.connect("edge-reached", lambda _s, where: me()._on_edge(where))
         self.add_named(widgets.loading_page(), "loading")
         self.add_named(self.scrolled, "content")
         self.load_more()
@@ -218,7 +220,7 @@ class LibraryView(Fresh, Gtk.Stack):
         self.set_visible_child_name("loading")
         self.load_more()
 
-    def _on_edge(self, scrolled, position):
+    def _on_edge(self, position):
         if position == Gtk.PositionType.BOTTOM:
             self._more = self._refreshing
             self.load_more()
@@ -271,8 +273,9 @@ class LibraryView(Fresh, Gtk.Stack):
             self.answered(error, done=done)
             if self.store.get_n_items():
                 return          # What is there stays.
+            me = self._me
             widgets.show_load_error(self, "Can\u2019t Load the Library", error,
-                                    self.load_more)
+                                    lambda: me().load_more())
             return
         self.total = result.get("TotalRecordCount", 0)
         items = result.get("Items", [])

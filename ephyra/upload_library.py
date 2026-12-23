@@ -34,7 +34,8 @@ class LibraryDialog(Adw.Dialog):
     def __init__(self, window, kind, done, action="Save"):
         super().__init__(title=TITLES[kind], content_width=420)
         self.uploads, self.kind, self.done = window.offline.uploads, kind, done
-        self._closed = False
+        # Not `_closed`, by which the toolkit marks an emptied dialog.
+        self.dismissed = False
         self.connect("closed", self._on_closed)
         self.libraries = libraries(window, kind)
         self._folders = {}
@@ -94,12 +95,12 @@ class LibraryDialog(Adw.Dialog):
 
     def _on_folders(self, folders, error):
         # Not an administrator (403) or no answer: the names have to do.
-        if error is None:
+        if error is None and not self.dismissed:
             self._folders = folders
             self._suggest()
 
     def _on_closed(self, *_):
-        self._closed = True
+        self.dismissed = True
 
     def _on_save(self, *_):
         try:
@@ -110,7 +111,7 @@ class LibraryDialog(Adw.Dialog):
         self.button.set_sensitive(False)
 
         def saved(error):
-            if self._closed:
+            if self.dismissed:
                 return      # dismissed meanwhile: nothing is uploaded
             self.button.set_sensitive(True)
             if error is None:

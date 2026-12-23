@@ -1,5 +1,7 @@
 """The home network on the first page: optional, so it is one row that
 unfolds the connection form's group below it (docs/connection.md)."""
+import weakref
+
 from gi.repository import Adw, GLib, Gtk
 
 
@@ -15,14 +17,22 @@ class HomeNetworkSection:
             subtitle="Optional, can be set later in Preferences")
         self.arrow = Gtk.Image()
         self.row.add_suffix(self.arrow)
-        self.row.connect("activated", self._on_activated)
+        # The rows know it only weakly, as it holds them
+        # (docs/closed-pages.md).
+        me = weakref.ref(self)
+        self.row.connect("activated", lambda *_: me()._on_activated())
         header = Adw.PreferencesGroup()
         header.add(self.row)
         # The row above is its heading.
         form.home.set_title("")
         self.groups = [header, form.home]
         self.set_expanded(bool(form.local.get_text() or form.networks))
-        form.local.connect("notify::css-classes", self._on_local_marked)
+
+        def marked(*_):
+            section = me()
+            if section is not None:     # the page may be going
+                section._on_local_marked()
+        form.local.connect("notify::css-classes", marked)
 
     @property
     def expanded(self):
@@ -35,11 +45,11 @@ class HomeNetworkSection:
         # An int: the state is true, false or undefined.
         self.row.update_state([Gtk.AccessibleState.EXPANDED], [int(expanded)])
 
-    def _on_local_marked(self, *_):
+    def _on_local_marked(self):
         if self.form.local.has_css_class("error") and not self.expanded:
             self.set_expanded(True)
 
-    def _on_activated(self, *_):
+    def _on_activated(self):
         self.set_expanded(not self.expanded)
         if self.expanded:
             # Most of it would unfold below the screen's edge.

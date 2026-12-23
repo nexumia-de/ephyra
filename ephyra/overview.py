@@ -26,11 +26,15 @@ class Overview(Gtk.Widget):
                                  lines=LINES, ellipsize=Pango.EllipsizeMode.END)
         self.button = Gtk.Button(halign=Gtk.Align.START)
         self.button.add_css_class("ephyra-show-more")
-        self.button.connect("clicked", lambda *_: self.set_expanded(not self.expanded))
+        me = self.weak_ref()    # docs/closed-pages.md
+        self.button.connect("clicked", lambda *_: me().toggle())
         for child in (self.label, self.preview, self.button):
             child.set_parent(self)
         unparent_children_on_destroy(self)
         self.set_expanded(False)
+
+    def toggle(self):
+        self.set_expanded(not self.expanded)
 
     def set_expanded(self, expanded):
         self.expanded = expanded

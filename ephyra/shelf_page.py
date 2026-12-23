@@ -3,6 +3,7 @@ with all of a Home section's cards (docs/design.md, rule 4)."""
 import json
 
 from gi.repository import Adw, Gio, Gtk
+from phosh_toolkit import closing
 
 from ephyra import download_actions, widgets
 from ephyra.refresh import Fresh
@@ -75,7 +76,7 @@ class ShelfPage(Fresh, Adw.NavigationPage):
 
     def _on_loaded(self, items, error, request, done):
         offline = self.window.offline
-        if request != self._requests or offline is None:
+        if request != self._requests or offline is None or closing.closed(self):
             return
         if error is None:
             offline.watching.learn(items)

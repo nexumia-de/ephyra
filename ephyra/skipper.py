@@ -2,6 +2,7 @@
 Intro / Skip Credits button and the up-next card with its countdown, in
 the bottom right corner over the video (docs/player-controls.md)."""
 import logging
+import weakref
 
 from gi.repository import Gtk
 
@@ -33,7 +34,8 @@ class Skipper:
         self.button = Gtk.Button(label="")
         self.button.add_css_class("pill")
         self.button.add_css_class("suggested-action")
-        self.button.connect("clicked", lambda *_: self.skip())
+        me = weakref.ref(self)      # docs/closed-pages.md
+        self.button.connect("clicked", lambda *_: me().skip())
         self.skip_revealer = Gtk.Revealer(
             child=self.button, reveal_child=False, can_target=False,
             transition_type=Gtk.RevealerTransitionType.CROSSFADE,

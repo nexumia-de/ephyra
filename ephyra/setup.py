@@ -4,6 +4,7 @@ then Connect; the home network is optional and folded away below it
 (phosh_toolkit.connection_form) is also the "Connection" page of the
 preferences."""
 from gi.repository import Adw, GLib, Gtk
+from phosh_toolkit import closing
 from phosh_toolkit.connection_form import ConnectionForm, describe_error
 from phosh_toolkit.form_message import FormMessage
 
@@ -72,7 +73,9 @@ class SetupPage(Adw.NavigationPage):
         view = Adw.ToolbarView(content=page)
         view.add_top_bar(_header_bar(show_title=False))
         self.set_child(view)
-        self.form.remote.connect("entry-activated", self._on_connect)
+        # Weakly: the page holds the form (docs/closed-pages.md).
+        me = self.weak_ref()
+        self.form.remote.connect("entry-activated", lambda *_: me()._on_connect())
         self.connect("map", lambda *_: GLib.idle_add(self._unfocus))
 
     def _unfocus(self):
@@ -85,6 +88,8 @@ class SetupPage(Adw.NavigationPage):
 
     def _on_connect(self, *_):
         def done(answers, http):
+            if closing.closed(self):
+                return      # signed in meanwhile
             self.button.set_sensitive(True)
             if answers is None:
                 return
@@ -137,9 +142,10 @@ class SignInPage(Adw.NavigationPage):
         self.button.set_sensitive(False)
 
         def done(result, error):
-            self.button.set_sensitive(True)
             if error is not None:
-                self.message.show(describe_error(error), self.password)
+                if not closing.closed(self):    # went back meanwhile
+                    self.button.set_sensitive(True)
+                    self.message.show(describe_error(error), self.password)
                 return
             self.form.apply(conn.account)
             conn.save()
