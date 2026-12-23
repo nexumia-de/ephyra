@@ -1,5 +1,7 @@
 """Search results under a heading per kind (issue #116): two lines of
 each, episodes with their whole picture, and Show All. Needs a display."""
+import threading
+
 import pytest
 
 from conftest import run_until
@@ -34,8 +36,9 @@ def results(app, demo, monkeypatch, term, width=360):
     run_until(lambda: conn.state == REMOTE and window.main is not None)
     window.show_search()
     page = window.nav.get_visible_page()
+    # The entry's own signal starts the search, 150 ms later; calling
+    # _on_changed() too would search twice and replace page.groups.
     page.entry.set_text(term)
-    page._on_changed()
     run_until(lambda: page.stack.get_visible_child_name() == "results", 10)
     run_until(lambda: all(f.get_width() > 0 for f in flows(page).values()))
     return window, page
@@ -111,6 +114,28 @@ def test_show_all_keeps_its_cards_without_an_answer(app, full, monkeypatch):
     window.destroy()
 
 
+def test_the_kinds_are_asked_for_at_the_same_time(app, full, monkeypatch):
+    window, conn = window_for(app, full, monkeypatch)
+    run_until(lambda: conn.state == REMOTE and window.main is not None)
+    answering = conn.jellyfin.items
+    # Lets nobody through before all six are there (issue #137).
+    together = threading.Barrier(len(search_groups.KINDS), timeout=5)
+
+    def items(**query):
+        if query.get("search") and "," not in query["types"]:
+            together.wait()
+        return answering(**query)
+    monkeypatch.setattr(conn.jellyfin, "items", items)
+    window.show_search()
+    page = window.nav.get_visible_page()
+    page.entry.set_text("tide")
+    run_until(lambda: page.stack.get_visible_child_name() == "results", 10)
+    assert not together.broken
+    assert [(g.title, g.total) for g in page.groups] == [
+        ("Movies", 1), ("Episodes", 130), ("Albums", 1)]
+    window.destroy()
+
+
 def test_a_connection_lost_on_the_way_keeps_the_hits(app, full, monkeypatch):
     window, conn = window_for(app, full, monkeypatch)
     run_until(lambda: conn.state == REMOTE and window.main is not None)
@@ -121,7 +146,6 @@ def test_a_connection_lost_on_the_way_keeps_the_hits(app, full, monkeypatch):
     window.show_search()
     page = window.nav.get_visible_page()
     page.entry.set_text("tide")
-    page._on_changed()
     run_until(lambda: told and page.stack.get_visible_child_name() == "results", 10)
     # From the first answer, 60 hits of all kinds.
     assert [g.title for g in page.groups] == ["Movies", "Episodes", "Albums"]
