@@ -142,6 +142,10 @@ widgets. Decision and trade-offs: [Jellyfin look](decisions/jellyfin-style.md).
    its text selected and the on-screen keyboard over the page.
    `PreferencesDialog` clears such a focus and the text selection on
    `notify::visible-page` (#51).
+   Preferences save at once; what can't (Connection, a wrong upload
+   address) is never dropped silently: `PreferencesDialog` sets
+   `can-close` to false while something is unsaved and asks on
+   `close-attempt`, since undo is not possible there (#117).
    One Retry per error: while the content shows an error page with its
    own Retry, the "Can’t reach the server" banner hides (`MainPage.
    _update_banner`); the page's Retry also looks for the server again.

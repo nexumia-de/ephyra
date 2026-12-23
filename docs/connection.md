@@ -137,6 +137,18 @@ first connect in setup works too. `Window._on_proxy_login` passes the
 account's list as `certificate_hosts_extra` (#33; test
 `test_proxy_login_opens_the_login_page`).
 
+# Changing it in the preferences
+
+Preferences → Connection (`preferences_connection.py`) shows the account,
+then the setup form. It is the one page that does not save at once: the
+server is asked first, and another server than the signed-in one is
+refused. While something differs from what is saved, a bar with **Save
+and Reconnect** is in view at the bottom of the page, and closing the
+dialog asks "Save Changes?" (Cancel, Discard, Save; #117). A Wi-Fi name
+typed but not added counts as a change and is added on saving. Save in
+the question closes the dialog only when the server answered; otherwise
+the page shows why. Discard while the server is asked saves nothing.
+
 # Sign-in and secrets
 
 `POST /Users/AuthenticateByName` with the `Authorization: MediaBrowser

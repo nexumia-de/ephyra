@@ -21,7 +21,7 @@ def summary(videos):
     return " · ".join(parts)
 
 
-def build(window):
+def build(window, upload_folder):
     page = Adw.PreferencesPage(title="Library", icon_name="folder-videos-symbolic")
     conn = window.connection
     account = conn.account
@@ -46,5 +46,5 @@ def build(window):
     found.add(row)
     download_actions.follow(videos, row, lambda: row.set_subtitle(summary(videos)))
     page.add(found)
-    page.add(preferences_uploads.library_group(window))
+    page.add(preferences_uploads.library_group(window, upload_folder))
     return page

@@ -417,7 +417,7 @@ def test_connection_tab_opens_without_a_focused_text_field(app, demo,
     general_page = dialog.style_row.get_ancestor(Adw.PreferencesPage)
     run_until(lambda: dialog.get_focus() is not None
               and dialog.get_focus().is_ancestor(general_page))
-    connection_page = dialog.save.get_ancestor(Adw.PreferencesPage)
+    connection_page = dialog.connection_page
     dialog.set_visible_page(connection_page)
     run_until(lambda: connection_page.get_mapped())
     assert not isinstance(dialog.get_focus(), Gtk.Editable)
