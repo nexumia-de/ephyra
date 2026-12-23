@@ -16,9 +16,8 @@ import gi  # noqa: E402
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gtk  # noqa: E402
-from phosh_toolkit import upload_channel  # noqa: E402
 
-from ephyra import keyring, settings  # noqa: E402
+from ephyra import settings  # noqa: E402
 from ephyra.preferences import PreferencesDialog  # noqa: E402
 from ephyra.upload_library import LibraryDialog  # noqa: E402
 from ephyra.videos import uploads  # noqa: E402
@@ -136,27 +135,14 @@ def test_without_an_address_the_button_leads_to_the_preferences(window):
     window.get_visible_dialog().emit("response", "open")
     run_until(lambda: isinstance(window.get_visible_dialog(), PreferencesDialog))
     dialog = window.get_visible_dialog()
-    assert dialog.get_visible_page() is dialog.connection_page
+    assert dialog.get_visible_page() is dialog.library_page
+    run_until(dialog.upload_folder.form.address.get_mapped)
 
 
-def test_the_upload_folder_is_saved_with_the_connection(window, webdav):
+def test_the_libraries_are_chosen_in_the_preferences(window):
     dialog = PreferencesDialog(window)
-    dialog.show_uploads()
+    dialog.set_visible_page(dialog.library_page)
     dialog.present(window)
-    form = dialog.upload_folder.form
-    assert form.address.get_text() == webdav.url
-    form.address.set_text("ftp://nowhere")
-    dialog.save.emit("clicked")
-    assert form.message.text and dialog.save.get_sensitive()
-    form.address.set_text(webdav.url + "/movies")
-    form.user.set_text("me")
-    form.password.set_text("secret")
-    dialog.save.emit("clicked")
-    account = window.connection.account
-    run_until(lambda: account.upload_url == webdav.url + "/movies")
-    assert settings.Store().load().upload_url == webdav.url + "/movies"
-    assert upload_channel.Credentials(keyring.KEYRING).get() == ("me", "secret")
-    assert window.offline.uploads.uploader.send.url == webdav.url + "/movies/"
     # The library's dialog above the preferences saves too.
     row = next(w for w in walk(dialog) if isinstance(w, Adw.ActionRow)
                and w.get_title() == "Film Library")

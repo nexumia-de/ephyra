@@ -1,16 +1,12 @@
-"""Preferences: connection (the setup form and the proxy login's extra
-certificate hosts, the upload folder), playback quality per route,
-playback behaviour and the account."""
+"""Preferences: playback quality per route, playback behaviour and the
+question about unsaved changes; the other pages are in the modules
+preferences_*.py."""
 from gi.repository import Adw, GLib, Gtk
 from phosh_toolkit.style import style_row
 
-from ephyra import (
-    preferences_downloads,
-    preferences_library,
-    preferences_uploads,
-    settings,
-)
-from ephyra.setup import connection_form
+from ephyra import preferences_downloads, preferences_library, settings
+from ephyra.preferences_connection import ConnectionPage
+from ephyra.preferences_uploads import UploadFolder
 
 
 class PreferencesDialog(Adw.PreferencesDialog):
@@ -20,24 +16,8 @@ class PreferencesDialog(Adw.PreferencesDialog):
         conn = window.connection
         account = conn.account
 
-        connection_page = Adw.PreferencesPage(
-            title="Connection", icon_name="network-server-symbolic")
-        self.form = connection_form(window, account)
-        for group in self.form.groups:
-            connection_page.add(group)
-        self.upload_folder = preferences_uploads.UploadFolder(window)
-        for group in self.upload_folder.groups:
-            connection_page.add(group)
-        self.connection_page = connection_page
-        actions = Adw.PreferencesGroup()
-        self.save = Gtk.Button(label="Save and Reconnect",
-                               halign=Gtk.Align.CENTER)
-        self.save.add_css_class("pill")
-        self.save.add_css_class("suggested-action")
-        self.save.connect("clicked", self._on_save)
-        actions.add(self.save)
-        connection_page.add(actions)
-        self.add(connection_page)
+        self.closed = False
+        self._question = None
 
         general_page = Adw.PreferencesPage(
             title="General", icon_name="preferences-system-symbolic")
@@ -77,26 +57,19 @@ class PreferencesDialog(Adw.PreferencesDialog):
         general_page.add(playing)
         # General first: style and quality change more often than the
         # connection.
-        self.remove(connection_page)
         self.add(general_page)
         self.add(preferences_downloads.build(window, self))
-        self.add(preferences_library.build(window))
-        self.add(connection_page)
+        self.upload_folder = UploadFolder(window, self)
+        self.library_page = preferences_library.build(window, self.upload_folder)
+        self.add(self.library_page)
+        self.connection_page = ConnectionPage(window, self, self._on_sign_out)
+        self.form = self.connection_page.form
+        self.add(self.connection_page)
+        self.connect("close-attempt", self._on_close_attempt)
+        self.connect("closed", self._on_closed)
+        self.connect("notify::visible-page", self.drop_text_focus)
 
-        account_group = Adw.PreferencesGroup(title="Account")
-        user = Adw.ActionRow(
-            title=GLib.markup_escape_text(account.user_name or "Not signed in"),
-            subtitle=GLib.markup_escape_text(account.server_name or ""))
-        user.add_prefix(Gtk.Image(icon_name="avatar-default-symbolic"))
-        sign_out = Gtk.Button(label="Sign Out", valign=Gtk.Align.CENTER)
-        sign_out.add_css_class("destructive-action")
-        sign_out.connect("clicked", self._on_sign_out)
-        user.add_suffix(sign_out)
-        account_group.add(user)
-        connection_page.add(account_group)
-        self.connect("notify::visible-page", self._on_page_changed)
-
-    def _on_page_changed(self, *_):
+    def drop_text_focus(self, *_):
         # When the focus was inside the page left behind, the view stack
         # moves it to the first widget of the new page: on Connection the
         # Server Address, with its text selected and the on-screen
@@ -109,8 +82,9 @@ class PreferencesDialog(Adw.PreferencesDialog):
             focus.select_region(position, position)
 
     def show_uploads(self):
-        """Open at the page with the upload folder."""
-        self.set_visible_page(self.connection_page)
+        """Open at the page of the upload folder."""
+        self.set_visible_page(self.library_page)
+        self.upload_folder.open()
 
     def toast(self, message):
         self.add_toast(Adw.Toast(title=GLib.markup_escape_text(message)))
@@ -127,37 +101,73 @@ class PreferencesDialog(Adw.PreferencesDialog):
         setattr(self.window.connection.account, attr, row.get_active())
         self.window.connection.save()
 
-    def _on_save(self, *_):
-        conn = self.window.connection
+    # --- unsaved changes (docs/design.md) ----------------------------
 
-        def done(answers, http):
-            self.save.set_sensitive(True)
-            if answers is None:
-                return
-            ids = {a["Id"] for a in answers.values() if isinstance(a, dict)}
-            if conn.account.server_id and conn.account.server_id not in ids:
-                self.form.server_message.show(
-                    "That is a different server. Sign out first to use it.",
-                    self.form.remote)
-                return
-            if not self.upload_folder.valid():
-                return      # edited while the server was asked
-            self.form.apply(conn.account)
-            self.upload_folder.apply()
-            conn.save()
-            conn.load_certificate()
-            conn.jellyfin.base_url = ""
-            conn.resolve()
-            self.toast("Saved")
+    def update_can_close(self):
+        self.set_can_close(not (self.connection_page.unsaved
+                                or self.upload_folder.unsaved))
+        if self._question is not None and self.get_can_close():
+            # The server answered while the question was open: everything
+            # is saved, so Discard would be a lie.
+            question, self._question = self._question, None
+            question.force_close()
+            self.force_close()
 
-        if self.upload_folder.valid() and self.form.check(done):
-            self.save.set_sensitive(False)
+    def _on_closed(self, *_):
+        self.closed = True
+
+    def _on_close_attempt(self, *_):
+        # The upload folder saves by itself, unless its address is wrong.
+        if self.upload_folder.save() and not self.connection_page.unsaved:
+            self.force_close()
+            return
+        if self._question is not None:
+            return
+        self._question = dialog = Adw.AlertDialog(
+            heading="Save Changes?",
+            body="Changes to the connection are not saved yet."
+            if self.connection_page.unsaved else
+            "Changes to the upload folder are not saved yet.")
+        dialog.add_response("cancel", "Cancel")
+        dialog.add_response("discard", "Discard")
+        dialog.set_response_appearance("discard",
+                                       Adw.ResponseAppearance.DESTRUCTIVE)
+        dialog.add_response("save", "Save")
+        dialog.set_response_appearance("save", Adw.ResponseAppearance.SUGGESTED)
+        dialog.set_default_response("save")
+        dialog.set_close_response("cancel")
+        dialog.connect("response", self._on_close_response)
+        dialog.present(self)
+
+    def _on_close_response(self, _dialog, response):
+        if self.closed:
+            return
+        self._question = None
+        if response == "discard":
+            self.force_close()
+        elif response == "save":
+            if not self.upload_folder.save():
+                self.show_uploads()
+            elif self.connection_page.unsaved:
+                self.connection_page.save(self._on_saved_to_close)
+            else:
+                self.force_close()
+
+    def _on_saved_to_close(self, saved):
+        if saved:
+            self.force_close()
+        else:
+            # The reason is in the form.
+            self.pop_subpage()
+            self.set_visible_page(self.connection_page)
 
     def _on_sign_out(self, *_):
         dialog = Adw.AlertDialog(
             heading="Sign Out?",
             body="Home Cinema forgets your access token. The server address, "
                  "certificate and upload folder stay.")
+        if self.connection_page.unsaved:
+            dialog.set_body(dialog.get_body() + " Unsaved changes are discarded.")
         dialog.add_response("cancel", "Cancel")
         offline = self.window.offline
         if offline is not None and offline.downloads.has_downloads():
@@ -182,6 +192,6 @@ class PreferencesDialog(Adw.PreferencesDialog):
             for removal in downloads.remove_all():
                 downloads.commit(removal)
         self.window.connection.sign_out()
-        self.close()
+        self.force_close()
         self.window.show_setup()
 
