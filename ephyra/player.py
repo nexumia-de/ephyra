@@ -4,7 +4,7 @@ reported to the server."""
 import logging
 from datetime import datetime
 
-from gi.repository import Adw, Gdk, GLib, Gtk
+from gi.repository import Adw, Gdk, GLib, GObject, Gtk
 
 from phosh_toolkit import route
 from phosh_toolkit.media import Media
@@ -557,6 +557,15 @@ class PlayerPage(Adw.NavigationPage):
             button.add_css_class("suggested-action")
             button.connect("clicked", lambda *_: self._retry_transcoded())
             box.append(button)
+        if self.is_video:
+            # The bar with Next Episode is hidden now.
+            following = Gtk.Button(label="Next Episode",
+                                   halign=Gtk.Align.CENTER)
+            following.add_css_class("pill")
+            following.connect("clicked", lambda *_: self.play_next())
+            self.next_button.bind_property("visible", following, "visible",
+                                           GObject.BindingFlags.SYNC_CREATE)
+            box.append(following)
         if details:
             box.append(widgets.details_toggle(details))
             log.warning("playback details: %s", details)

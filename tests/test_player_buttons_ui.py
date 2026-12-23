@@ -111,6 +111,26 @@ def test_a_subtitle_fits_between_the_buttons_and_the_bar_of_a_turned_phone(playe
 
 
 @pytest.mark.parametrize("player", [(360, 720)], indirect=True)
+def test_a_video_that_cannot_be_played_still_offers_the_next_episode(player):
+    """The bar with the button is hidden then."""
+    following = player.skipper.next_episode
+    player._fail("Broken", "details")
+    page = player.stack.get_visible_child()
+    button = next(w for w in walk(page) if isinstance(w, Gtk.Button)
+                  and w.get_label() == "Next Episode")
+    assert button.get_visible() and not player.view.get_reveal_bottom_bars()
+    player.next_button.set_visible(False)       # as for the last episode
+    assert not button.get_visible()
+    player.next_button.set_visible(True)
+    window = player.window
+    button.emit("clicked")
+    after = visible(window)
+    assert after is not player and after.item["Id"] == following["Id"]
+    window.nav.pop()
+    run_until(lambda: after.stopped)
+
+
+@pytest.mark.parametrize("player", [(360, 720)], indirect=True)
 def test_the_skip_buttons_show_their_seconds(player):
     back, forward = (player.transport.get_first_child(), player.transport.get_last_child())
     assert labels(back) == ["10"] and labels(forward) == ["30"]

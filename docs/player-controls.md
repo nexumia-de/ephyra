@@ -116,6 +116,8 @@ shows when), `ephyra/upnext.py` (the card), `Window.play_instead`.
   it was hit by mistake. Its room is kept for every episode, so the seek
   bar does not move when the answer arrives; its 44 px reach over the
   edges of its 26 px row (`.ephyra-next`).
+  The bar is hidden on the "Can't Play This" page, so that page has a
+  Next Episode button of its own.
   The next one comes from `GET /Shows/{seriesId}/Episodes?startItemId=…
   &isMissing=false&limit=2`: the server skips the list up to the given
   episode, so the second item is the next one, across seasons[^jf-tvshows].
