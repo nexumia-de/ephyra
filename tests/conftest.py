@@ -137,13 +137,16 @@ def signed_in(demo, tmp_path):
 
 
 @pytest.fixture(scope="session")
-def app():
+def app(tmp_path_factory):
     """One application for all UI tests: a second one with the same id
-    can't register on the session bus."""
+    can't register on the session bus. It keeps the file of What's New in
+    the data directory of its start, so that one is private."""
     from gi.repository import Adw
 
     from ephyra.main import Application
-    application = Application()
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv("XDG_DATA_HOME", str(tmp_path_factory.mktemp("app-data")))
+        application = Application()
     application.register(None)
     Adw.init()
     yield application

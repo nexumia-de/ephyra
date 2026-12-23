@@ -8,7 +8,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
-from phosh_toolkit import feedback, release_notes  # noqa: E402
+from phosh_toolkit import feedback, release_notes, whats_new  # noqa: E402
 
 from ephyra import (APP_ID, NAME, NIGHTLY, REPO_URL, SUPPORT_URL,  # noqa: E402
                     VERSION, VERSION_LABEL)
@@ -63,6 +63,8 @@ class Application(Adw.Application):
         # Jellyfin client stays out of it: it carries the server's cookies.
         feedback.install(self, repo=REPO, app_name=NAME,
                          version=VERSION_LABEL, keyring=KEYRING)
+        # app.whats-new (docs/release-channels.md#whats-new-in-the-app).
+        self.whats_new = whats_new.install(self, source=SOURCE_METAINFO)
         for name, callback in (("about", self._on_about),
                                ("preferences", self._on_preferences),
                                ("search", self._on_search),
@@ -126,6 +128,9 @@ class Application(Adw.Application):
                 # libadwaita's striped header bar for development builds.
                 window.add_css_class("devel")
         window.present()
+        # The demo stores nothing, and its screenshots show no toast.
+        if not os.environ.get("EPHYRA_DEMO"):
+            self.whats_new.announce(window.toasts.add_toast)
 
     def _on_show_view(self, action, index):
         if self.props.active_window:

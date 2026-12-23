@@ -30,12 +30,25 @@ window gets the striped `devel` header bar.
 # Release
 
 Every pull request users notice adds a fragment to `changelog.d/`;
-the weekly release pull request writes them into the metainfo. The About
-dialog shows the newest `<release>` as "What's New", read from the
-installed metainfo by `phosh_toolkit.release_notes` (from a source tree
-it reads `data/de.nexumia.Ephyra.metainfo.xml`). The first
+the weekly release pull request writes them into the metainfo. An entry
+has at most 120 characters; the *Changelog* check fails a pull request
+whose own fragments are longer. The first
 release, 0.1.0, is in the metainfo already: push the tag `v0.1.0` after
 merging the first pull request, then add the repository to phosh-apps.
+
+# What's New in the app
+
+phosh-toolkit's [`whats_new`](../../phosh-toolkit/docs/shared-connection.md#after-an-update-whats_new)
+reads the installed metainfo (from a source tree
+`data/de.nexumia.Ephyra.metainfo.xml`): on the first start after an
+update that brought a feature a toast says "Updated to 0.8" with the
+button What's New. The menu entry **What's New** (`app.whats-new`, also
+on the pages before the sign-in) opens the notes of the missed releases,
+else of the last five. The last version is kept in `whats-new.json` in
+the app's data directory. The About dialog shows the notes of the newest
+release (`release_notes.add_to`). The demo (`EPHYRA_DEMO`) shows no toast
+and stores no version, so the screenshots stay as they are. Tests:
+`tests/test_whats_new.py`.
 
 # Screenshots
 

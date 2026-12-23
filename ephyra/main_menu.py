@@ -13,6 +13,7 @@ def main_menu_button(preferences=True):
         menu.append("_Refresh", "app.refresh")
         menu.append("_Preferences", "app.preferences")
     menu.append("_Report a Problem…", "app.report-problem")
+    menu.append("_What's New", "app.whats-new")
     menu.append(f"_About {NAME}", "app.about")
     button = Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu,
                             primary=True, tooltip_text="Main Menu")

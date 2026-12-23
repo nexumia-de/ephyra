@@ -123,9 +123,10 @@ def test_an_error_at_the_local_address_is_not_hidden(start, remote, local):
 
 def test_report_a_problem_is_offered_before_and_at_sign_in(start, demo):
     window, page = start()
-    assert menu_actions(page) == ["app.report-problem", "app.about"]
+    assert menu_actions(page) == ["app.report-problem", "app.whats-new",
+                                  "app.about"]
     page.form.remote.set_text(demo.url)
     page.button.emit("clicked")
     run_until(lambda: isinstance(window.nav.get_visible_page(), setup.SignInPage))
     assert menu_actions(window.nav.get_visible_page()) == [
-        "app.report-problem", "app.about"]
+        "app.report-problem", "app.whats-new", "app.about"]
