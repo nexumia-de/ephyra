@@ -47,7 +47,9 @@ Video and Jellyfin's own Android app, within libadwaita's look:
 - **Big buttons in the middle** (video only): back, play/pause and
   forward as round `osd` buttons (56 and 72 px), shown and hidden
   together with the header and the seek bar. Music has its buttons in
-  the bottom bar instead ([albums](#albums)).
+  the bottom bar instead ([albums](#albums)). While the stream stands
+  still a spinner takes their place
+  ([stalled stream](playback.md#connection-lost)).
 - **Seek feedback**: a double tap hides the controls and shows a round
   bubble on the tapped side with an arrow and the seconds skipped so far
   ("20 s"); it fades after 0.8 s.

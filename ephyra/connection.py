@@ -11,6 +11,7 @@ from phosh_toolkit.router import CONNECTING, OFFLINE, Router  # noqa: F401
 
 from ephyra import keyring, settings
 from ephyra.api import Jellyfin
+from ephyra.stream_health import WatchedClient
 
 log = logging.getLogger("ephyra.connection")
 
@@ -28,6 +29,9 @@ class Connection(Router):
         self.account = self.store.load()
         self.jellyfin = Jellyfin(device_id=self.account.device_id)
         self.certificate_error = None
+        # The last request for a stream failed because the server could
+        # not be reached; set in the media proxy's threads.
+        self.stream_lost = False
         if self.account.signed_in:
             self.jellyfin.token = keyring.lookup(keyring.TOKEN) or ""
             self.jellyfin.user_id = self.account.user_id
@@ -118,8 +122,12 @@ class Connection(Router):
         with the token as header (phosh_toolkit.proxy)."""
         if not self.jellyfin.base_url:
             raise HttpError(NETWORK, "Not connected")
-        return (self.jellyfin.http, self.jellyfin.base_url + path,
+        return (WatchedClient(self.jellyfin.http, self._stream_answered),
+                self.jellyfin.base_url + path,
                 {"Authorization": self.jellyfin.authorization()})
+
+    def _stream_answered(self, lost):
+        self.stream_lost = lost
 
 
 def probe_through(http, url, timeout):
