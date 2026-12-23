@@ -297,7 +297,7 @@ class MainPage(Adw.NavigationPage):
                                 error, retry)
 
     def _showing_error(self):
-        """Whether the content is an error page with its own Retry."""
+        """Whether the content is an error page with its own Try Again."""
         if self.stack.get_visible_child_name() == "error":
             return True
         page = self.stack.get_visible_child()

@@ -3,7 +3,7 @@ type: Playbook
 title: Development environment
 description: Hosts the cloud environment needs, host packages, and how to run, test, screenshot and build Ephyra.
 tags: [development, environment, hosts, testing]
-generated: { by: claude-code/2.1.317, at: 2026-11-03T23:30:00Z }
+generated: { by: claude-code/2.1.357, at: 2026-12-23T13:30:00Z }
 ---
 
 # Hosts
@@ -31,18 +31,37 @@ Workaround used: the Jellyfin sources are cloned with git
 
 # Host packages (Ubuntu 24.04)
 
-After `bash ../phosh-toolkit/setup.sh`:
+`scripts/check.sh` installs what the app and its tests need (the list
+`packages` in it); `libxtst6` there moves the real pointer of the seek
+bar tests (`tests/pointer.py`), without it they are skipped.
+`bash ../phosh-toolkit/setup.sh` adds the screenshot and build tools.
+Only for more media formats and for `build-aux/make-demo-data.py`:
 
 ```sh
-sudo apt-get install gir1.2-soup-3.0 gir1.2-secret-1 gir1.2-gstreamer-1.0 \
-  gstreamer1.0-plugins-good gstreamer1.0-libav python3-pytest python3-cairo xvfb libxtst6
+sudo apt-get install gstreamer1.0-libav python3-cairo
 ```
-
-`libxtst6` moves the real pointer of the seek bar tests
-(`tests/pointer.py`); without it they are skipped.
 
 The cloud image's default `python3` (3.13) has no `gi`; use
 `/usr/bin/python3.12`.
+
+# Check
+
+```sh
+scripts/check.sh
+```
+
+The `test` job's command, to run before every push: installs missing
+packages, fetches phosh-toolkit at the commit the manifest pins into
+`.phosh-toolkit/` (ignored by Git), validates the metadata and runs all
+tests in a session of their own (the pinned toolkit's
+`scripts/test-session.sh`: session bus, virtual display and an empty
+private `XDG_RUNTIME_DIR`), so it can also run inside a real desktop or
+Phosh session. Arguments go to pytest
+(`scripts/check.sh tests/test_ui.py -k header`). The whole run took five
+minutes in a cloud session (2026-12-23); runs with different test files
+can go side by side (four at once: 90 seconds). Never start the tests with `dbus-run-session` alone
+inside a real session: the user's document portal may be unmounted
+([why](../../phosh-toolkit/docs/check-command.md#the-session-of-the-tests)).
 
 # Run, test, screenshot
 
@@ -53,27 +72,18 @@ EPHYRA_DEMO=$PWD/tests/data/demo /usr/bin/python3.12 -m ephyra   # demo library
 ../phosh-toolkit/scripts/screenshot.sh -e EPHYRA_DEMO=$PWD/tests/data/demo -e PYTHONPATH=$PYTHONPATH -o shot.png -- /usr/bin/python3.12 -m ephyra
 ```
 
-All tests as in CI, against phosh-toolkit at the commit the manifest pins
-(`tests.yml`); `.phosh-toolkit/` is ignored by Git:
-
-```sh
-[ -d .phosh-toolkit ] || git clone -q ../phosh-toolkit .phosh-toolkit
-git -C .phosh-toolkit fetch -q
-git -C .phosh-toolkit checkout -q "$(sed -n '/- name: phosh-toolkit/,/commit:/s/^ *commit: *//p' de.nexumia.Ephyra.yml)"
-PYTHONPATH=.phosh-toolkit/lib dbus-run-session -- xvfb-run -a /usr/bin/python3.12 -m pytest
-```
-
-The tests take the shared package from `PYTHONPATH`; without it they
-fall back to the sibling checkout `../phosh-toolkit`.
+A plain pytest run takes the shared package from `PYTHONPATH`, without it
+from the sibling checkout `../phosh-toolkit`, to try a toolkit change
+before it is released; [`scripts/check.sh`](#check) uses the pinned
+commit.
 
 `EPHYRA_DEBUG=1` logs the route, API calls and their answers, proxy
 requests and playback. A failing `test_setup_sign_in_browse_and_play`
 shows the same lines with times under "Captured log call".
 `EPHYRA_KEYRING=memory` keeps secrets in memory (tests, screenshots).
-CI has a session bus, so the UI tests share one application (a second
-one with the same id can't register); run them under `dbus-run-session`
-to match. The tests make their own CA and certificates with `openssl` and run the
-demo server behind mutual TLS.
+The UI tests share one application (a second one with the same id can't
+register on the session bus). The tests make their own CA and
+certificates with `openssl` and run the demo server behind mutual TLS.
 Tests that play media own GLib's default context while they do, as
 the app's main loop does: the `main_context` fixture for whole tests,
 `owning_main_context()` around the player parts of the UI test. Without
