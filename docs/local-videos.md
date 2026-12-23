@@ -4,7 +4,7 @@ title: Videos from folders on the phone
 description: How Ephyra finds films and series that are files in a video folder (names, .nfo files, posters, subtitles), matches them to the server's items, shows the rest on Home under On This Phone and in search, plays them and keeps their watched state on the phone until the server has them.
 tags: [local-videos, folders, scanner, nfo, offline, matching]
 resource: ../ephyra/videos/
-generated: { by: claude-code/5.5, at: 2026-12-22T18:00:00Z }
+generated: { by: claude-code/5.6, at: 2026-12-23T05:00:00Z }
 sources:
   - id: issue-73
     resource: https://github.com/nexumia-de/ephyra/issues/73
@@ -26,11 +26,20 @@ add), `preferences_library.py`.
 
 # What is there
 
-- **Preferences → Library → Video Folders**: `phosh_toolkit.folder_group`
-  with `~/Videos` (switchable) and folders added through the file chooser
-  portal; saved as `video_folders` and `video_default_on` in the account
-  file. The manifest has `--filesystem=xdg-videos:ro` for `~/Videos`
-  only; chosen folders are portal paths and need no permission
+- **Preferences → Library → Video Folders** (`video_folder_group.py`, on
+  `phosh_toolkit.folder_group`): `~/Videos` and folders added through the
+  file chooser portal, each with a switch and a remove button (Undo in a
+  toast). `~/Videos` is listed at first and removed like any other, so
+  the list can be empty; adding it again lists it again. Choosing only
+  folders that are listed already says "Already in the list" (#121).
+  `VideoFolders` (`videos/folders.py`) is the list; the account file keeps
+  `video_folders`, `video_folders_off` (those switched off),
+  `video_default_on` and `video_default_listed` (`~/Videos`). A file from
+  before #121 opens with the folders it had. The switches are here and
+  not in the toolkit until a second app wants them. A folder inside
+  another listed one is still scanned with that one when it is switched
+  off or removed. The manifest has `--filesystem=xdg-videos:ro` for
+  `~/Videos` only; chosen folders are portal paths and need no permission
   ([downloads](downloads.md#a-folder-of-your-own)). A "Found" row says
   "3 films · 2 series".
 - **Scan** (`scanner.py`, `names.py`, `nfo.py`): a plain `os.walk` in a
@@ -50,7 +59,8 @@ add), `preferences_library.py`.
   hash of title and year (series, season, number), so the same film in
   two folders counts once and state survives a rescan. Entries of a
   folder that is listed but missing (card out) are kept and listed
-  again when it is back; entries of removed folders go.
+  again when it is back; entries of folders that were removed or switched
+  off go (their watched state stays).
 - **Pages**: `items.py` makes the server's item dicts (`LocalOnly`,
   ids start with `local-`), `catalog.py` answers like the downloads'
   catalog; Home gets **On This Phone** (started films and next
@@ -139,7 +149,8 @@ the real library are on the [owner checks](owner-checks.md#local-videos-on-the-p
 `tests/test_local_videos.py` (names, nfo, scan, library, catalog, state,
 stream), `tests/test_video_matching.py` (matching, hand-over against the
 demo server, the row without matched videos, Home rows),
-`tests/test_local_videos_ui.py` (Home row, pages, offline start,
+`tests/test_video_folders.py` (the folder list, its account file and its
+rows), `tests/test_local_videos_ui.py` (Home row, pages, offline start,
 preferences, playing a clip without server requests, a server episode
 playing its file on the phone and reporting to the server, search
 online and offline); `test_search_finds_the_videos_only_on_the_phone_and_offline_the_downloads`
