@@ -47,13 +47,21 @@ The cloud image's default `python3` (3.13) has no `gi`; use
 export PYTHONPATH=$PWD/../phosh-toolkit/lib                     # shared package
 EPHYRA_DEMO=$PWD/tests/data/demo /usr/bin/python3.12 -m ephyra   # demo library
 /usr/bin/python3.12 -m ephyra                                    # real server
-dbus-run-session -- xvfb-run -a /usr/bin/python3.12 -m pytest   # all tests, as in CI
 ../phosh-toolkit/scripts/screenshot.sh -e EPHYRA_DEMO=$PWD/tests/data/demo -e PYTHONPATH=$PYTHONPATH -o shot.png -- /usr/bin/python3.12 -m ephyra
 ```
 
+All tests as in CI, against phosh-toolkit at the commit the manifest pins
+(`tests.yml`); `.phosh-toolkit/` is ignored by Git:
+
+```sh
+[ -d .phosh-toolkit ] || git clone -q ../phosh-toolkit .phosh-toolkit
+git -C .phosh-toolkit fetch -q
+git -C .phosh-toolkit checkout -q "$(sed -n '/- name: phosh-toolkit/,/commit:/s/^ *commit: *//p' de.nexumia.Ephyra.yml)"
+PYTHONPATH=.phosh-toolkit/lib dbus-run-session -- xvfb-run -a /usr/bin/python3.12 -m pytest
+```
+
 The tests take the shared package from `PYTHONPATH`; without it they
-fall back to the sibling checkout `../phosh-toolkit`. CI sets it to
-phosh-toolkit at the commit the manifest pins (`tests.yml`).
+fall back to the sibling checkout `../phosh-toolkit`.
 
 `EPHYRA_DEBUG=1` logs the route, API calls and their answers, proxy
 requests and playback. A failing `test_setup_sign_in_browse_and_play`
