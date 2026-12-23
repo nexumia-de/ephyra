@@ -24,8 +24,7 @@ def button(widget, text):
 
 
 def again(page):
-    """Try Again; the pinned toolkit still calls it Retry (#143)."""
-    return button(page, "Try Again") or button(page, "Retry")
+    return button(page, "Try Again")
 
 
 def revealed(widget, text):
