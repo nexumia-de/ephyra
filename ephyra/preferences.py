@@ -17,7 +17,7 @@ class PreferencesDialog(Adw.PreferencesDialog):
         account = conn.account
 
         self.closed = False
-        self._asking = False
+        self._question = None
 
         general_page = Adw.PreferencesPage(
             title="General", icon_name="preferences-system-symbolic")
@@ -106,6 +106,12 @@ class PreferencesDialog(Adw.PreferencesDialog):
     def update_can_close(self):
         self.set_can_close(not (self.connection_page.unsaved
                                 or self.upload_folder.unsaved))
+        if self._question is not None and self.get_can_close():
+            # The server answered while the question was open: everything
+            # is saved, so Discard would be a lie.
+            question, self._question = self._question, None
+            question.force_close()
+            self.force_close()
 
     def _on_closed(self, *_):
         self.closed = True
@@ -115,10 +121,9 @@ class PreferencesDialog(Adw.PreferencesDialog):
         if self.upload_folder.save() and not self.connection_page.unsaved:
             self.force_close()
             return
-        if self._asking:
+        if self._question is not None:
             return
-        self._asking = True
-        dialog = Adw.AlertDialog(
+        self._question = dialog = Adw.AlertDialog(
             heading="Save Changes?",
             body="Changes to the connection are not saved yet."
             if self.connection_page.unsaved else
@@ -135,7 +140,9 @@ class PreferencesDialog(Adw.PreferencesDialog):
         dialog.present(self)
 
     def _on_close_response(self, _dialog, response):
-        self._asking = False
+        if self.closed:
+            return
+        self._question = None
         if response == "discard":
             self.force_close()
         elif response == "save":

@@ -147,7 +147,9 @@ and Reconnect** is in view at the bottom of the page, and closing the
 dialog asks "Save Changes?" (Cancel, Discard, Save; #117). A Wi-Fi name
 typed but not added counts as a change and is added on saving. Save in
 the question closes the dialog only when the server answered; otherwise
-the page shows why. Discard while the server is asked saves nothing.
+the page shows why. Discard while the server is asked saves nothing; when
+the server answers while the question is open, everything is saved and
+both close.
 
 # Sign-in and secrets
 

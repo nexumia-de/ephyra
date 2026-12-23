@@ -86,6 +86,32 @@ def test_save_in_the_question_saves_and_closes(window, dialog, demo):
     assert saved().home_networks == ["Home"] and saved().remote_url == demo.url
 
 
+@pytest.mark.parametrize("by_button", (True, False))
+def test_a_save_that_ends_under_the_question_closes_both(window, dialog, by_button):
+    probe, go_on = dialog.form.probe, threading.Event()
+
+    def slow(http):
+        def ask(url, timeout):
+            go_on.wait(10)
+            return probe(http)(url, timeout)
+        return ask
+    dialog.form.probe = slow
+    dialog.form.home_networks.add("Home")
+    if by_button:
+        dialog.connection_page.save_button.emit("clicked")
+    else:
+        dialog.close()
+        answer(asked(window), "save")
+        run_until(lambda: window.get_visible_dialog() is dialog)
+    dialog.close()
+    asked(window)
+    wait(0.3)
+    go_on.set()
+    # Not left behind with a Discard that discards nothing.
+    run_until(lambda: window.get_visible_dialog() is None)
+    assert saved().home_networks == ["Home"] and dialog.closed
+
+
 def test_a_save_that_fails_keeps_the_dialog_and_says_why(window, dialog, demo):
     dialog.form.remote.set_text("http://127.0.0.1:9")
     dialog.set_visible_page(dialog.library_page)
