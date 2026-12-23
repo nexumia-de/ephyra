@@ -1,20 +1,17 @@
-"""The library: a sidebar with Home and the user's libraries, the home
-sections and library grids."""
-import logging
-
+"""The library: a sidebar with Home, Downloads and the user's libraries,
+and the page of the chosen one."""
 from gi.repository import Adw, Gio, Gtk, Pango
 
 from phosh_toolkit import route
 
-from ephyra import NAME, download_actions, widgets
+from ephyra import NAME, widgets
 from ephyra.connection import CONNECTING, OFFLINE
 from ephyra.downloads_page import DownloadsPage
-from ephyra.library import LibraryView, SortActions, filtered, sort_menu
+from ephyra.home import HomeView
+from ephyra.library import LATEST, LibraryView, SortActions, options, sort_menu
 
 NOT_OFFLINE = "Not available offline"
 SORT_AND_FILTER = "Sort and Filter"
-
-log = logging.getLogger("ephyra.browse")
 
 
 def state_text(conn):
@@ -171,13 +168,18 @@ class MainPage(Adw.NavigationPage):
         self.show(row.key)
         self.split.set_show_content(True)
 
-    def show(self, key):
-        """Show "home", "downloads" or a library by id."""
+    def show(self, key, latest=False):
+        """Show "home", "downloads" or a library by id; with `latest`
+        ("Show All" of its newest items on Home) the newest first and
+        unfiltered, for this visit only: its own order is kept."""
         keys = ["home", "downloads"] + [v["Id"] for v in self.views]
         for i, name in enumerate(keys):
             row = self.sidebar_list.get_row_at_index(i)
             if row and name == key:
                 self.sidebar_list.select_row(row)
+        library = key not in ("home", "downloads")
+        if library:
+            opts = LATEST if latest else options(self.conn.account, key)
         if key not in self.content_pages:
             if key == "home":
                 page = HomeView(self.window, self)
@@ -185,24 +187,25 @@ class MainPage(Adw.NavigationPage):
                 page = DownloadsPage(self.window)
             else:
                 view = next(v for v in self.views if v["Id"] == key)
-                page = LibraryView(self.window, view)
+                page = LibraryView(self.window, view, opts)
             self.content_pages[key] = page
             self.stack.add_named(page, key)
             if isinstance(page, Gtk.Stack):
                 page.connect("notify::visible-child", self._update_banner)
+        elif library:
+            self.content_pages[key].show_options(opts)
         self.stack.set_visible_child_name(key)
-        library = key not in ("home", "downloads")
         self.sort_button.set_visible(library)
         if library:
-            self.sort_actions.show(key)
-            self._update_sort_button(key)
+            self.sort_actions.show(key, opts)
+            self._update_sort_button(opts)
         names = {"home": "Home", "downloads": "Downloads"}
         self.content.set_title(names.get(key) or next(
             v["Name"] for v in self.views if v["Id"] == key))
 
-    def _update_sort_button(self, key):
+    def _update_sort_button(self, opts):
         """The sort button stands out while a Show Only filter is on."""
-        on = filtered(self.conn.account, key)
+        on = bool(opts["filters"])
         if on:
             self.sort_button.add_css_class("accent")
         else:
@@ -211,11 +214,11 @@ class MainPage(Adw.NavigationPage):
         self.sort_button.set_tooltip_text(tip)
         self.sort_button.update_property([Gtk.AccessibleProperty.LABEL], [tip])
 
-    def _on_sort_changed(self, key):
-        self._update_sort_button(key)
+    def _on_sort_changed(self, key, opts):
+        self._update_sort_button(opts)
         page = self.content_pages.get(key)
         if page is not None:
-            page.reload()
+            page.show_options(opts)
 
     def refresh(self):
         """After playback: reload what shows progress."""
@@ -266,99 +269,3 @@ class MainPage(Adw.NavigationPage):
         if not offline:
             if self.conn.state != CONNECTING and (not self.views or self.offline_mode):
                 self.reload()
-
-
-class HomeView(Gtk.Stack):
-    """Continue Watching, Next Up and the newest items of each library."""
-
-    def __init__(self, window, main):
-        super().__init__(transition_type=Gtk.StackTransitionType.CROSSFADE)
-        self.window, self.main = window, main
-        self.add_named(widgets.loading_page(), "loading")
-        self._requests = 0
-        self._phone = []
-        self.load()
-        # A scan of the video folders that ends later adds its row.
-        download_actions.follow(window.offline.videos, self, self._on_videos)
-
-    def _on_videos(self):
-        catalog = self.window.offline.video_catalog
-        if [i["Id"] for i in catalog.row()] != self._phone and self.get_mapped():
-            self.load()
-
-    def load(self):
-        jellyfin = self.window.connection.jellyfin
-        views = self.main.views
-        self._requests += 1
-        request = self._requests
-        log.debug("home: request %d for %d libraries", request, len(views))
-        offline = self.window.offline
-        if offline.offline and offline.has_local():
-            # Nothing to ask: what is on the phone. Without downloads the
-            # request fails and the error page offers to try again.
-            self._on_loaded([], None, request)
-            return
-
-        def fetch():
-            sections = [("Continue Watching", jellyfin.resume(), "landscape", None),
-                        ("Next Up", jellyfin.next_up(), "landscape", None)]
-            for view in views:
-                if view.get("CollectionType") in ("movies", "tvshows", "music"):
-                    sections.append((f"Latest {view['Name']}",
-                                     jellyfin.latest(view["Id"]), "poster",
-                                     view["Id"]))
-            return sections
-
-        self.window.connection.call(
-            fetch, lambda sections, error: self._on_loaded(sections, error,
-                                                           request))
-
-    def _on_loaded(self, sections, error, request=0):
-        log.debug("home: answer %d: %s", request,
-                  "error" if error is not None else f"{len(sections)} sections")
-        if request and request != self._requests:
-            return
-        offline = self.window.offline
-        local = offline.catalog.row() if offline.downloads.has_downloads() else []
-        phone = offline.video_catalog.row() if offline.videos.has_videos() else []
-        if error is not None and (local or phone) and offline.offline:
-            sections, error = [], None
-        elif error is None:
-            offline.watching.learn([i for _t, items, *_ in sections for i in items])
-            sections = offline.video_catalog.with_home(sections)
-        if (local or phone) and error is None:
-            sections = ([("Downloaded", local, "landscape", None)] if local else []) + (
-                [("On This Phone", phone, "poster", None)] if phone else []) + list(sections)
-        self._phone = [i["Id"] for i in phone]
-        for name in ("content", "error"):
-            old = self.get_child_by_name(name)
-            if old:
-                self.remove(old)
-        if error is not None:
-            self.add_named(widgets.error_page("Can\u2019t Load Home", str(error),
-                                              self.load), "error")
-            self.set_visible_child_name("error")
-            return
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=30,
-                      margin_top=18, margin_bottom=24, margin_start=12,
-                      margin_end=12)
-        shown = 0
-        for title, items, shape, view_id in sections:
-            if not items:
-                continue
-            shown += 1
-            flow = widgets.card_box(self.window.images, items,
-                                    self.window.show_item, shape)
-            action = (lambda v=view_id: self.main.show(v)) if view_id else None
-            box.append(widgets.section(title, flow, action))
-        if not shown:
-            page = Adw.StatusPage(icon_name="folder-videos-symbolic",
-                                  title="Nothing Here Yet",
-                                  description="Add media to your Jellyfin "
-                                              "libraries to see it here")
-            self.add_named(page, "content")
-        else:
-            clamp = Adw.Clamp(maximum_size=1400, child=box)
-            self.add_named(Gtk.ScrolledWindow(
-                child=clamp, hscrollbar_policy=Gtk.PolicyType.NEVER), "content")
-        self.set_visible_child_name("content")

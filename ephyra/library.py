@@ -18,6 +18,9 @@ SORTS = (("SortName", "Name", "Ascending"),
 # Jellyfin's ItemFilter values with the menu label.
 FILTERS = (("IsUnplayed", "Unplayed"), ("IsFavorite", "Favorites"))
 DEFAULT = {"sort": "SortName", "order": "Ascending", "filters": []}
+# "Show All" of a "Latest …" section on Home: the same items first,
+# without the library's own filters. Never saved by itself.
+LATEST = {"sort": "DateCreated", "order": "Descending", "filters": []}
 
 
 def options(account, view_id):
@@ -62,20 +65,17 @@ def sort_menu():
     return menu
 
 
-def filtered(account, view_id):
-    """Whether a Show Only filter is on in the library `view_id`."""
-    return bool(options(account, view_id)["filters"])
-
-
 class SortActions(Gio.SimpleActionGroup):
     """library.sort, library.order, one toggle per filter and
     library.show-all (all filters off), for the library on screen
-    (`view_id`). Changes are saved and reload it."""
+    (`view_id`). A change is saved together with the rest of what the
+    menu shows (`opts`), then on_changed(view_id, opts)."""
 
     def __init__(self, conn, on_changed):
         super().__init__()
         self.conn, self.on_changed = conn, on_changed
         self.view_id = None
+        self.opts = DEFAULT
         self._setting = False
         string = GLib.VariantType("s")
         for name in ("sort", "order"):
@@ -92,10 +92,9 @@ class SortActions(Gio.SimpleActionGroup):
         show_all.connect("activate", lambda *_: self._show_all())
         self.add_action(show_all)
 
-    def show(self, view_id):
-        """Show the options of `view_id` in the menu."""
-        self.view_id = view_id
-        opts = options(self.conn.account, view_id)
+    def show(self, view_id, opts):
+        """Show `opts`, the options of `view_id`, in the menu."""
+        self.view_id, self.opts = view_id, opts
         self._setting = True
         self.lookup_action("sort").set_state(GLib.Variant("s", opts["sort"]))
         self.lookup_action("order").set_state(GLib.Variant("s", opts["order"]))
@@ -107,7 +106,7 @@ class SortActions(Gio.SimpleActionGroup):
     def _on_change(self, action, value):
         if self._setting or self.view_id is None:
             return
-        opts = options(self.conn.account, self.view_id)
+        opts = dict(self.opts)
         name = action.get_name()
         if name == "sort":
             opts["sort"] = value.get_string()
@@ -124,23 +123,24 @@ class SortActions(Gio.SimpleActionGroup):
     def _show_all(self):
         if self.view_id is None:
             return
-        opts = options(self.conn.account, self.view_id)
+        opts = dict(self.opts)
         opts["filters"] = []
         self._save(opts)
 
     def _save(self, opts):
         self.conn.account.library_options[self.view_id] = opts
         self.conn.save()
-        self.show(self.view_id)
-        self.on_changed(self.view_id)
+        self.show(self.view_id, opts)
+        self.on_changed(self.view_id, opts)
 
 
 class LibraryView(Gtk.Stack):
-    """All items of a library, a page at a time, in its sort order."""
+    """All items of a library, a page at a time, in the order and with
+    the filters of `opts` (options())."""
 
-    def __init__(self, window, view):
+    def __init__(self, window, view, opts):
         super().__init__(transition_type=Gtk.StackTransitionType.CROSSFADE)
-        self.window, self.view = window, view
+        self.window, self.view, self.opts = window, view, opts
         self.store = Gio.ListStore.new(widgets.Item)
         self.total = None
         self.loading = False
@@ -156,6 +156,12 @@ class LibraryView(Gtk.Stack):
         self.add_named(widgets.loading_page(), "loading")
         self.add_named(self.scrolled, "content")
         self.load_more()
+
+    def show_options(self, opts):
+        """Load again in another order or with other filters."""
+        if opts != self.opts:
+            self.opts = opts
+            self.reload()
 
     def reload(self):
         """From the start, after the sort order or a filter changed."""
@@ -177,8 +183,7 @@ class LibraryView(Gtk.Stack):
             return
         self.loading = True
         types = LIBRARY_TYPES.get(self.view.get("CollectionType"))
-        sort, order, filters = query(
-            options(self.window.connection.account, self.view["Id"]))
+        sort, order, filters = query(self.opts)
         jellyfin = self.window.connection.jellyfin
         generation = self._generation
         self.window.connection.call(
@@ -213,7 +218,7 @@ class LibraryView(Gtk.Stack):
             self.remove(old)
         page = Adw.StatusPage(icon_name=widgets.icon_for(self.view),
                               title="Empty Library")
-        if filtered(self.window.connection.account, self.view["Id"]):
+        if self.opts["filters"]:
             page.set_title("No Matching Items")
             page.set_description("No item matches the Show Only filters")
             button = Gtk.Button(label="Show All Items", halign=Gtk.Align.CENTER,
