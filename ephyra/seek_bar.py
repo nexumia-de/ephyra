@@ -1,6 +1,8 @@
 """The player's seek bar: a drag only moves the thumb and shows the time
 it stands for in large digits above it; the jump comes once, when the
 bar is let go (docs/player-controls.md#seek-bar)."""
+import weakref
+
 from gi.repository import Gdk, Graphene, Gtk
 
 from ephyra import text
@@ -19,7 +21,9 @@ class SeekBar:
     the jump."""
 
     def __init__(self, overlay, seekable, seek, on_hold):
-        self._overlay = overlay
+        # Weakly: its buttons lead to the player, which holds this bar
+        # (docs/closed-pages.md).
+        self._overlay_ref = overlay.weak_ref()
         self._seekable = seekable
         self._seek = seek
         self._on_hold = on_hold
@@ -31,16 +35,21 @@ class SeekBar:
         self.scale.update_property([Gtk.AccessibleProperty.LABEL], ["Position"])
         self.scale.connect("change-value", self._on_change)
         self.scale.connect("unmap", lambda *_: self._release(jump=False))
+        me = weakref.ref(self)
         # Not a gesture: the scale's own ones claim the press, which ends
         # every other gesture on it.
         events = Gtk.EventControllerLegacy(
             propagation_phase=Gtk.PropagationPhase.CAPTURE)
-        events.connect("event", self._on_event)
+        events.connect("event", lambda *args: me()._on_event(*args))
         self.scale.add_controller(events)
         self.bubble = Gtk.Label(halign=Gtk.Align.START, valign=Gtk.Align.END,
                                 can_target=False, visible=False)
         for css in ("osd", "title-1", "numeric", "ephyra-seek-time"):
             self.bubble.add_css_class(css)
+
+    @property
+    def _overlay(self):
+        return self._overlay_ref()
 
     @property
     def held(self):

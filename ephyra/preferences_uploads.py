@@ -9,10 +9,11 @@ from ephyra import download_actions, keyring, preferences_downloads, upload_libr
 
 class UploadFolder:
     """The row "Upload Folder" and the page it opens in `dialog`, with the
-    toolkit's form. Leaving the page saves."""
+    toolkit's form. Leaving the page saves. The page's widgets lead here,
+    so the dialog is known only weakly (docs/closed-pages.md)."""
 
     def __init__(self, window, dialog):
-        self.window, self.dialog = window, dialog
+        self.window, self._dialog = window, dialog.weak_ref()
         conn = window.connection
         self.form = UploadForm(
             conn.account, keyring.KEYRING, lambda: conn.jellyfin.http,
@@ -26,15 +27,20 @@ class UploadFolder:
         view = Adw.ToolbarView(content=content)
         view.add_top_bar(Adw.HeaderBar())
         self.page = Adw.NavigationPage(title="Upload Folder", child=view)
-        self.page.connect("shown", dialog.drop_text_focus)
+        self.page.connect("shown", lambda *_: self.dialog.drop_text_focus())
         self.page.connect("hidden", self._on_left)
         self.row = Adw.ActionRow(title="Upload Folder", activatable=True)
         self.row.add_suffix(Gtk.Image(icon_name="go-next-symbolic"))
         self.row.connect("activated", lambda *_: self.open())
         self._saved = self._values()
         self._update_row()
+        known = self._dialog    # not self: the form would keep itself
         for entry in (self.form.address, self.form.user, self.form.password):
-            entry.connect("changed", lambda *_: dialog.update_can_close())
+            entry.connect("changed", lambda *_: known().update_can_close())
+
+    @property
+    def dialog(self):
+        return self._dialog()
 
     def _values(self):
         return (self.form.address.get_text().strip(),
@@ -72,7 +78,7 @@ class UploadFolder:
 
     def _on_left(self, *_):
         # Not when the dialog went with the page: it asked about changes.
-        if not self.dialog.closed:
+        if self.dialog is not None and not self.dialog.closed:
             self.save()
 
     def _update_row(self, problem=None):

@@ -101,9 +101,17 @@ class PreferencesDialog(Adw.PreferencesDialog):
         setattr(self.window.connection.account, attr, row.get_active())
         self.window.connection.save()
 
+    @property
+    def waiting(self):
+        """The server is still asked about the connection: the toolkit
+        keeps the form until its answer (docs/closed-pages.md)."""
+        return self.connection_page.asking
+
     # --- unsaved changes (docs/design.md) ----------------------------
 
     def update_can_close(self):
+        if self.closed:
+            return
         self.set_can_close(not (self.connection_page.unsaved
                                 or self.upload_folder.unsaved))
         if self._question is not None and self.get_can_close():

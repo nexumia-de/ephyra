@@ -21,12 +21,15 @@ class ConnectionPage(Adw.PreferencesPage):
                                       margin_bottom=6)
         self.save_button.add_css_class("pill")
         self.save_button.add_css_class("suggested-action")
-        self.save_button.connect("clicked", lambda *_: self.save(
+        # The page's own widgets know it only weakly (docs/closed-pages.md).
+        self._me = me = self.weak_ref()
+        self.save_button.connect("clicked", lambda *_: me().save(
             lambda saved: saved and dialog.toast("Saved")))
         self.bar = Gtk.ActionBar(revealed=False)
         self.bar.set_center_widget(self.save_button)
         self._add_bar()
         self._saved = self._values()
+        self.asking = False     # the server, before saving
         self._follow_form()
 
     def _add_bar(self):
@@ -34,7 +37,9 @@ class ConnectionPage(Adw.PreferencesPage):
         self.set_layout_manager(Gtk.BoxLayout(orientation=Gtk.Orientation.VERTICAL))
         self.get_first_child().set_vexpand(True)
         self.bar.insert_before(self, None)
-        self.connect("destroy", lambda page: page.bar.unparent())
+        # Not through the page, whose attributes may be gone by then.
+        bar = self.bar
+        self.connect("destroy", lambda _page: bar.unparent())
 
     # --- what is unsaved ---------------------------------------------
 
@@ -51,21 +56,26 @@ class ConnectionPage(Adw.PreferencesPage):
         return self._values() != self._saved
 
     def _follow_form(self):
-        form, rows = self.form, self.form.certificate_rows
+        form, rows, me = self.form, self.form.certificate_rows, self._me
+
+        def update(*_):
+            page = me()
+            if page is not None:    # else its rows go with it
+                page._update()
         for entry in (form.remote, form.local, form.hosts_entry, form.add_named,
                       rows.password):
-            entry.connect("changed", self._update)
+            entry.connect("changed", update)
         # The form says nothing about the list of networks, but puts this
         # row below them again after every change.
-        form.add_current.connect("notify::parent", self._update)
+        form.add_current.connect("notify::parent", update)
         edited = rows.on_edit
 
         def certificate_edited():
             edited()
-            self._update()
+            update()
         rows.on_edit = certificate_edited
 
-    def _update(self, *_):
+    def _update(self):
         self.bar.set_revealed(self.unsaved)
         self.dialog.update_can_close()
 
@@ -81,6 +91,7 @@ class ConnectionPage(Adw.PreferencesPage):
             form.add_named.set_text("")
 
         def checked(answers, _http):
+            self.asking = False
             if self.dialog.closed:
                 return      # discarded meanwhile
             self.save_button.set_sensitive(True)
@@ -89,7 +100,8 @@ class ConnectionPage(Adw.PreferencesPage):
                  and self._apply(conn, answers))
 
         self.save_button.set_sensitive(False)
-        if form.check(checked):
+        self.asking = form.check(checked)
+        if self.asking:
             asked = self._values()      # check() completes the addresses
         else:
             self.save_button.set_sensitive(True)

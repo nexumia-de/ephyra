@@ -4,6 +4,7 @@ import json
 from datetime import datetime
 
 from gi.repository import Adw, GLib, Gtk, Pango
+from phosh_toolkit import closing
 from phosh_toolkit.http import HttpError
 
 from ephyra import (
@@ -113,7 +114,7 @@ class DetailPage(Fresh, Adw.NavigationPage):
 
     def _on_loaded(self, result, error, request, done):
         offline = self.window.offline
-        if request != self._requests or offline is None:
+        if request != self._requests or offline is None or closing.closed(self):
             return
         if error is not None and offline.offline and offline.has_local():
             # The server went away meanwhile.

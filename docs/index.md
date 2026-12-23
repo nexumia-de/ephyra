@@ -26,6 +26,7 @@ Change history is in [log.md](log.md); new entries are files in `log.d/`.
 
 # Development
 
+* [Closed pages are freed](closed-pages.md) - How closed pages and dialogs leave the memory, what a new page or widget has to observe, and what still stays.
 * [Bundled dependencies](dependencies.md) - phosh-toolkit's shared package and the Noto Sans CJK font (the runtime has no CJK font); everything else comes from the GNOME runtime.
 * [Release channels](release-channels.md) - Stable from tags, nightly from main, releases and store screenshots from the demo library.
 * [Development environment](dev-environment.md) - Blocked hosts, host packages, how to run, test and screenshot.

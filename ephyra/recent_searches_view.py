@@ -34,5 +34,7 @@ class RecentSearchesPage(Adw.PreferencesPage):
         row = Adw.ActionRow(title=term, use_markup=False, title_lines=1,
                             activatable=True)
         row.add_prefix(Gtk.Image(icon_name="document-open-recent-symbolic"))
-        row.connect("activated", lambda *_: self._search(term))
+        # Not `self`: the row would keep the page that holds it.
+        search = self._search
+        row.connect("activated", lambda *_: search(term))
         return row

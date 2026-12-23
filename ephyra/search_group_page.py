@@ -1,6 +1,7 @@
 """"Show All" of a group of search results: a page with all its hits,
 loaded a page at a time (docs/design.md, rule 4)."""
 from gi.repository import Adw, Gio, Gtk
+from phosh_toolkit import closing
 
 from ephyra import errors, search_groups, widgets
 from ephyra.refresh import Fresh
@@ -64,7 +65,7 @@ class SearchGroupPage(Fresh, Adw.NavigationPage):
         jellyfin = self.window.connection.jellyfin
 
         def loaded(result, error):
-            if generation != self._generation:
+            if generation != self._generation or closing.closed(self):
                 return
             self.loading = False
             if error is None:
@@ -91,7 +92,7 @@ class SearchGroupPage(Fresh, Adw.NavigationPage):
             lambda result, error: self._on_loaded(generation, result, error))
 
     def _on_loaded(self, generation, result, error):
-        if generation != self._generation:
+        if generation != self._generation or closing.closed(self):
             return
         self.loading = False
         if error is not None:

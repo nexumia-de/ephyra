@@ -1,5 +1,5 @@
 from gi.repository import Adw, GLib, Gtk
-from phosh_toolkit import proxy_login
+from phosh_toolkit import closing, proxy_login
 from phosh_toolkit.proxy import MediaProxy
 
 from ephyra import NAME, text, upload_actions
@@ -40,6 +40,10 @@ class Window(Adw.ApplicationWindow):
         # (docs/downloads.md); made when the library opens.
         self.offline = None
         self.nav = Adw.NavigationView()
+        # Closed pages and dialogs lose their content; a late answer asks
+        # closing.closed() first (docs/closed-pages.md).
+        self.closer = closing.Closer("ephyra")
+        self.closer.follow(self, self.nav)
         self.refresher = Refresher(self)
         self.toasts = Adw.ToastOverlay(child=self.nav)
         self.set_content(self.toasts)
@@ -75,7 +79,7 @@ class Window(Adw.ApplicationWindow):
     def show_setup(self):
         self._close_main()
         self._stop_offline()
-        self.nav.replace([SetupPage(self)])
+        self.closer.replace(self.nav, [SetupPage(self)])
 
     def _start_offline(self):
         if self.offline is None:
@@ -99,7 +103,7 @@ class Window(Adw.ApplicationWindow):
         self._start_offline()
         self.main = MainPage(self)
         self.main.split.set_collapsed(self._collapsed)
-        self.nav.replace([self.main])
+        self.closer.replace(self.nav, [self.main])
 
     def _close_main(self):
         if self.main:
@@ -166,7 +170,7 @@ class Window(Adw.ApplicationWindow):
         if start is None:
             start = text.resume_seconds(item)
         pages.append(PlayerPage(self, item, start, **carry))
-        self.nav.replace(pages)
+        self.closer.replace(self.nav, pages)
 
     def after_playback(self, item):
         """Positions and played marks changed: reload the pages that show

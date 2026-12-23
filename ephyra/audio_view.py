@@ -26,7 +26,6 @@ def now_playing(images_, track):
     box.append(art)
     names = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6,
                     valign=Gtk.Align.CENTER)
-    labels = []
     for text, css in ((track.get("Name", ""), "title-2"),
                       (artist(track), "dimmed")):
         if not text:
@@ -35,15 +34,17 @@ def now_playing(images_, track):
                           wrap_mode=Pango.WrapMode.WORD_CHAR, max_width_chars=28)
         label.add_css_class(css)
         names.append(label)
-        labels.append(label)
     box.append(names)
     # Taps go to the player's overlay below (play/pause, seek).
     bin_ = Adw.BreakpointBin(child=box, width_request=1, height_request=1,
                              can_target=False)
     short = Adw.Breakpoint.new(Adw.BreakpointCondition.parse(
         f"max-height: {SHORT}px"))
-    short.connect("apply", lambda *_: _layout(box, art, labels, True))
-    short.connect("unapply", lambda *_: _layout(box, art, labels, False))
+    # Weakly: with libadwaita 1.9 a handler that refers to them keeps them
+    # after the player closed (docs/closed-pages.md).
+    known = box.weak_ref()
+    short.connect("apply", lambda *_: _layout(known(), True))
+    short.connect("unapply", lambda *_: _layout(known(), False))
     bin_.add_breakpoint(short)
     tiny = Adw.Breakpoint.new(Adw.BreakpointCondition.parse(
         f"max-height: {TINY}px"))
@@ -52,8 +53,11 @@ def now_playing(images_, track):
     return bin_
 
 
-def _layout(box, art, labels, short):
+def _layout(box, short):
     """Cover above the names, or a small one beside them."""
+    if box is None:
+        return      # the player was closed
+    art, names = box.get_first_child(), box.get_last_child()
     box.set_orientation(Gtk.Orientation.HORIZONTAL if short
                         else Gtk.Orientation.VERTICAL)
     box.set_spacing(18 if short else 6)
@@ -61,7 +65,7 @@ def _layout(box, art, labels, short):
     size = SMALL_COVER if short else COVER
     art.frame.natural_width = art.frame.max_height = size
     art.frame.queue_resize()
-    for label in labels:
+    for label in names:
         label.set_xalign(0 if short else 0.5)
         label.set_justify(Gtk.Justification.LEFT if short
                           else Gtk.Justification.CENTER)

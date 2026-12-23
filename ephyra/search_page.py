@@ -5,6 +5,7 @@ phone with it; offline, what is on the phone
 import json
 
 from gi.repository import Adw, GObject, Gtk
+from phosh_toolkit import closing
 
 from ephyra import errors, recent_searches, search_groups, widgets
 from ephyra.card_rows import CardRows
@@ -110,7 +111,8 @@ class SearchPage(Fresh, Adw.NavigationPage):
         connection = self.window.connection
 
         def wanted():
-            return generation == self._generation and self.window.offline is not None
+            return (generation == self._generation and self.window.offline is not None
+                    and not closing.closed(self))
 
         def done(answers, error):
             if not wanted():
@@ -169,7 +171,8 @@ class SearchPage(Fresh, Adw.NavigationPage):
             return
         self.stack.set_visible_child_name("loading")
         self.window.connection.resolve(
-            lambda _error: self.window.offline and self._search())
+            lambda _error: self.window.offline and not closing.closed(self)
+            and self._search())
 
     def _show(self, term, answers, phone):
         self.groups = search_groups.grouped(answers, phone)

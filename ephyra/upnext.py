@@ -35,13 +35,14 @@ class UpNextCard(Gtk.Revealer):
         self.title = Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END,
                                max_width_chars=24)
         self.title.add_css_class("heading")
+        me = self.weak_ref()    # docs/closed-pages.md
         play = Gtk.Button(label="Play Now")
         play.add_css_class("pill")
         play.add_css_class("suggested-action")
-        play.connect("clicked", lambda *_: self.emit("play"))
+        play.connect("clicked", lambda *_: me().emit("play"))
         cancel = Gtk.Button(label="Cancel")
         cancel.add_css_class("pill")
-        cancel.connect("clicked", lambda *_: self.emit("cancel"))
+        cancel.connect("clicked", lambda *_: me().emit("cancel"))
         buttons = Gtk.Box(spacing=6)
         buttons.append(play)
         buttons.append(cancel)
