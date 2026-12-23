@@ -22,6 +22,9 @@ from test_series_ui import EPISODE, SEASON, SERIES, open_page, widgets_of  # noq
 
 MOVIE = "The Lighthouse Keeper"     # started: Resume and Play from Start
 ALBUM = "Tidal Sketches"
+# The width of "Resume 1:23:45" on the button in Inter 11, the design
+# Adwaita Sans, the font of the GNOME runtime, is made from.
+RESUME_TEXT = 115
 
 
 def item(demo, name):
@@ -60,9 +63,16 @@ def test_resuming_after_an_hour_leaves_room_for_the_round_buttons(app, demo, sig
         play = next(b for b in widgets_of(page.stack, Gtk.Button) if b.has_css_class("suggested-action"))
         assert play.get_child().get_label() == "Resume 1:23:45"
         run_until(lambda: play.get_width() > 0)
-        # Not cut off, and still inside the page.
-        width = play.compute_bounds(play)[1].get_width()     # with its padding
-        assert width >= play.measure(Gtk.Orientation.HORIZONTAL, -1)[1]
+        # What a 360 px page leaves for the text once margins, the round
+        # buttons, gaps, padding and the icon are taken off. Not the text's
+        # own width here: fonts differ, CI's is wider than the phone's.
+        def natural(widget):
+            return widget.measure(Gtk.Orientation.HORIZONTAL, -1)[1]
+        row = play.get_parent()
+        text = next(w for w in widgets_of(play, Gtk.Label) if w.get_label() == "Resume 1:23:45")
+        margins = page.get_width() - row.get_width()
+        room = 360 - margins - (natural(row) - natural(text))
+        assert room >= RESUME_TEXT
         assert page.measure(Gtk.Orientation.HORIZONTAL, -1)[0] <= 360
         window.destroy()
     finally:

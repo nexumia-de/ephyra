@@ -3,3 +3,4 @@
 * **Decision**: "Unknown Series" stays, in `scanner.py` and `naming.py`: the ids of the videos and folder names are made from it, and another word would lose what was watched.
 * **Note**: checked with libadwaita 1.5 (screenshots at 360×720 and 1000×700). There `button_row` is an `AdwActionRow`; the red `AdwButtonRow` of the runtime (1.6+) was not seen. Not tested on a phone.
 * **Note**: the error pages' "Retry" comes from `phosh_toolkit.widgets.error_page` and changes with the next toolkit pin.
+* **Note**: the test for "Resume 1:23:45" measures the room a 360 px page leaves for the text (118 px) against its width in Inter 11 (115 px), not against the font of the machine: CI falls back to the wider DejaVu Sans, where the text is cut off. A phone set to a wider font or larger text shows it shortened too.
