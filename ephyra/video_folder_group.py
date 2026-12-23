@@ -3,6 +3,7 @@
 button on every folder, `~/Videos` included."""
 from gi.repository import Adw, Gtk
 from phosh_toolkit.folder_group import FolderGroup, toast_target
+from phosh_toolkit.widgets import weakly
 
 
 class VideoFolderGroup(FolderGroup):
@@ -16,8 +17,8 @@ class VideoFolderGroup(FolderGroup):
     def _add_switch(self, row, folder):
         switch = Gtk.Switch(active=folder.enabled, valign=Gtk.Align.CENTER)
         switch.update_property([Gtk.AccessibleProperty.LABEL], [f"Use {folder.name}"])
-        me = self.weak_ref()    # docs/closed-pages.md
-        switch.connect("notify::active", lambda s, _p: me()._on_folder_switch(s, folder.path))
+        # docs/closed-pages.md
+        switch.connect("notify::active", weakly(self._on_folder_switch), folder.path)
         # The switch first, the remove button at the end of the row.
         row.remove(row.remove_button)
         row.add_suffix(switch)
@@ -25,7 +26,7 @@ class VideoFolderGroup(FolderGroup):
         row.set_activatable_widget(switch)
         row.switch = switch
 
-    def _on_folder_switch(self, switch, path):
+    def _on_folder_switch(self, switch, _pspec, path):
         self.folders.set_on(path, switch.get_active())
         self.emit("changed")
 

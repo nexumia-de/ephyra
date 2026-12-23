@@ -7,6 +7,7 @@ from gi.repository import Adw, GLib, Gtk
 from phosh_toolkit import closing
 from phosh_toolkit.connection_form import ConnectionForm, describe_error
 from phosh_toolkit.form_message import FormMessage
+from phosh_toolkit.widgets import weakly
 
 from ephyra import USER_AGENT, connection, settings
 from ephyra.main_menu import main_menu_button
@@ -74,8 +75,7 @@ class SetupPage(Adw.NavigationPage):
         view.add_top_bar(_header_bar(show_title=False))
         self.set_child(view)
         # Weakly: the page holds the form (docs/closed-pages.md).
-        me = self.weak_ref()
-        self.form.remote.connect("entry-activated", lambda *_: me()._on_connect())
+        self.form.remote.connect("entry-activated", weakly(self._on_connect))
         self.connect("map", lambda *_: GLib.idle_add(self._unfocus))
 
     def _unfocus(self):

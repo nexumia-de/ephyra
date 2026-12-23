@@ -2,6 +2,7 @@
 other pages it is saved with a button, since the server is asked first; a
 bar with it is in view while something is unsaved (docs/connection.md)."""
 from gi.repository import Adw, GLib, Gtk
+from phosh_toolkit.widgets import weakly
 
 from ephyra.setup import connection_form
 
@@ -22,8 +23,8 @@ class ConnectionPage(Adw.PreferencesPage):
         self.save_button.add_css_class("pill")
         self.save_button.add_css_class("suggested-action")
         # The page's own widgets know it only weakly (docs/closed-pages.md).
-        self._me = me = self.weak_ref()
-        self.save_button.connect("clicked", lambda *_: me().save(
+        save = weakly(self.save)
+        self.save_button.connect("clicked", lambda *_: save(
             lambda saved: saved and dialog.toast("Saved")))
         self.bar = Gtk.ActionBar(revealed=False)
         self.bar.set_center_widget(self.save_button)
@@ -56,12 +57,8 @@ class ConnectionPage(Adw.PreferencesPage):
         return self._values() != self._saved
 
     def _follow_form(self):
-        form, rows, me = self.form, self.form.certificate_rows, self._me
-
-        def update(*_):
-            page = me()
-            if page is not None:    # else its rows go with it
-                page._update()
+        form, rows = self.form, self.form.certificate_rows
+        update = weakly(self._update)
         for entry in (form.remote, form.local, form.hosts_entry, form.add_named,
                       rows.password):
             entry.connect("changed", update)
@@ -75,7 +72,7 @@ class ConnectionPage(Adw.PreferencesPage):
             update()
         rows.on_edit = certificate_edited
 
-    def _update(self):
+    def _update(self, *_):
         self.bar.set_revealed(self.unsaved)
         self.dialog.update_can_close()
 

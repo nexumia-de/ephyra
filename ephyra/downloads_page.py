@@ -3,6 +3,7 @@ smart downloads marked, and what is waiting or wrong
 (docs/downloads.md#the-downloads-page); the uploads above them."""
 from gi.repository import Adw, GLib, Gtk
 from phosh_toolkit.downloads import FOLDER
+from phosh_toolkit.widgets import weakly
 
 from ephyra import download_actions, text, widgets
 from ephyra.offline import download_folder, manager, summary
@@ -25,12 +26,14 @@ class DownloadsPage(Gtk.Stack):
             description="Download movies and episodes from their pages to "
                         "watch them without a connection"), "empty")
         self.banner = Adw.Banner(button_label="Continue")
-        self.banner.connect("button-clicked", self._on_banner)
+        # Weakly, as every handler of what is on the page
+        # (docs/closed-pages.md).
+        self.banner.connect("button-clicked", weakly(self._on_banner))
         self.list_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=24,
                                 margin_top=18, margin_bottom=24, margin_start=12,
                                 margin_end=12)
         # Uploads of videos only on the phone, above the downloads.
-        self.uploads = UploadsGroup(window, self._rebuild)
+        self.uploads = UploadsGroup(window, weakly(self._rebuild))
         self.uploads.set_margin_top(18)
         self.uploads.set_margin_start(12)
         self.uploads.set_margin_end(12)
@@ -159,7 +162,7 @@ class DownloadsPage(Gtk.Stack):
         name = self._series_name(series_id)
         expander = Adw.ExpanderRow(title=GLib.markup_escape_text(name),
                                    expanded=series_id in self._expanded)
-        expander.connect("notify::expanded", self._on_expanded, series_id)
+        expander.connect("notify::expanded", weakly(self._on_expanded), series_id)
         expander.add_prefix(widgets.thumbnail(self.window.images, parent,
                                               icon="video-display-symbolic"))
         expander.set_subtitle(GLib.markup_escape_text(
@@ -207,10 +210,11 @@ class DownloadsPage(Gtk.Stack):
         remove.add_css_class("flat")
         remove.add_css_class("circular")
         remove.add_css_class("ephyra-touch")
+        window = self.window        # not self
         remove.connect("clicked", lambda *_: download_actions.remove(
-            self.window, [record.id], f"Removed “{item.get('Name', 'download')}”"))
+            window, [record.id], f"Removed “{item.get('Name', 'download')}”"))
         row.add_suffix(remove)
-        row.connect("activated", self._on_activated, record.id, item)
+        row.connect("activated", weakly(self._on_activated), record.id, item)
         self._rows[record.id] = row
         return row
 

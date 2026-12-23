@@ -2,7 +2,7 @@
 long one does not push the episodes off the screen (docs/design.md,
 rule 6)."""
 from gi.repository import Gdk, Gtk, Pango
-from phosh_toolkit.widgets import unparent_children_on_destroy
+from phosh_toolkit.widgets import unparent_children_on_destroy, weakly
 
 LINES = 4
 
@@ -26,14 +26,13 @@ class Overview(Gtk.Widget):
                                  lines=LINES, ellipsize=Pango.EllipsizeMode.END)
         self.button = Gtk.Button(halign=Gtk.Align.START)
         self.button.add_css_class("ephyra-show-more")
-        me = self.weak_ref()    # docs/closed-pages.md
-        self.button.connect("clicked", lambda *_: me().toggle())
+        self.button.connect("clicked", weakly(self.toggle))  # docs/closed-pages.md
         for child in (self.label, self.preview, self.button):
             child.set_parent(self)
         unparent_children_on_destroy(self)
         self.set_expanded(False)
 
-    def toggle(self):
+    def toggle(self, *_):
         self.set_expanded(not self.expanded)
 
     def set_expanded(self, expanded):

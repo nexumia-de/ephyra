@@ -24,7 +24,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Gtk  # noqa: E402
 from phosh_toolkit import closing  # noqa: E402
-from phosh_toolkit.http import Client  # noqa: E402
+from phosh_toolkit.http import NETWORK, Client, HttpError  # noqa: E402
 
 from ephyra import favorites, keyring, settings  # noqa: E402
 from ephyra.demo import PASSWORD  # noqa: E402
@@ -342,24 +342,87 @@ def test_preferences_discarded_while_the_server_is_asked_are_freed(window, gate,
 
 # --- signing in and out ------------------------------------------------------
 
-@pytest.mark.parametrize("above", [
-    lambda w, d: None, item(SERIES), player], ids=["main", "series", "player"])
-def test_signing_out_frees_the_pages_above_the_main_one(window, demo, above, capfd):
-    """Also a video that still plays."""
-    for key in ("downloads", "favorites", window.main.views[0]["Id"], "home"):
-        window.main.show(key)
-        wait(0.2)
-    above(window, demo)
-    wait(0.5)       # libadwaita 1.5 keeps a page replaced while it slides in
-    # The main page itself still stays (docs/closed-pages.md).
-    pages = [p for p in window.nav.get_navigation_stack() if p is not window.main]
-    refs = [ref for page in pages for ref in parts(page)]
-    del pages
+def sign_out(window):
+    """The weak references of all open pages, the main one included, after
+    signing out from them."""
+    refs = [ref for page in window.nav.get_navigation_stack() for ref in parts(page)]
+    assert "MainPage" in dict(refs)
+    refs.append(("SortActions", window.main.sort_actions.weak_ref()))
     window.set_focus(None)      # phosh-toolkit#232, see below
     window.connection.sign_out()
     window.show_setup()
-    assert not left(refs)
+    return refs
+
+
+@pytest.mark.parametrize("above", [
+    lambda w, d: None, item(SERIES), player], ids=["main", "series", "player"])
+def test_signing_out_frees_the_main_page_and_the_pages_above_it(
+        window, demo, above, capfd):
+    """Also a video that still plays."""
+    demo.items[MOVIE].setdefault("UserData", {})["IsFavorite"] = True
+    for key in ("downloads", "favorites", window.main.views[0]["Id"], "home"):
+        window.main.show(key)
+        page = window.main.content_pages[key]
+        run_until(lambda: page.get_visible_child_name() != "loading")
+        wait(0.2)
+    del page
+    assert {"CardRows", "CardGrid", "FavoritesView"} <= set(dict(parts(window.main)))
+    above(window, demo)
+    wait(0.5)       # libadwaita 1.5 keeps a page replaced while it slides in
+    assert not left(sign_out(window))
     wait(1.2)       # a timer of the player left running would fail
+    assert "Traceback" not in capfd.readouterr().err
+
+
+def test_signing_out_frees_the_rows_of_the_downloads_page(app, demo, monkeypatch, capfd):
+    window, conn = window_for(app, demo, monkeypatch, seed=True)
+    run_until(lambda: conn.state == "remote" and window.main.views)
+    window.main.show("downloads")
+    page = window.main.content_pages["downloads"]
+    run_until(lambda: page.get_visible_child_name() == "list")
+    page.uploads.add(page.uploads._row("a-video"))
+    assert page._rows and page._series_rows
+    wait(0.5)
+    del page
+    assert not left(sign_out(window))
+    assert "Traceback" not in capfd.readouterr().err
+    window.destroy()
+
+
+def test_signing_out_frees_the_error_pages(window, monkeypatch, capfd):
+    """Their Try Again calls the page they are on."""
+    def gone(*_args, **_kwargs):
+        raise HttpError(NETWORK, "gone")
+    monkeypatch.setattr(Client, "request", gone)
+    main = window.main
+    main.content_pages["home"].set_visible_child_name("loading")
+    main.content_pages["home"].load()
+    main.show("favorites")
+    main.show(main.views[0]["Id"])
+    pages = list(main.content_pages.values())
+    run_until(lambda: all(p.get_visible_child_name() == "error" for p in pages))
+    # As in phosh-toolkit#232: GTK 4.14, not 4.24, keeps the page whose Try
+    # Again has the focus while another one takes its place.
+    window.set_focus(None)
+    main._show_error(HttpError(NETWORK, "gone"), main.reload)
+    wait(0.5)
+    del main, pages
+    assert not left(sign_out(window))
+    assert "Traceback" not in capfd.readouterr().err
+
+
+def test_signing_out_before_the_answers_frees_the_main_page(window, gate, capfd):
+    """The answers find nothing to fill and leave it so."""
+    gate.clear()
+    window.main.reload()
+    for key in ("favorites", window.main.views[0]["Id"], "home"):
+        window.main.show(key)
+    window.main.content_pages["home"].load()
+    wait(0.5)
+    refs = sign_out(window)
+    wait(0.3)
+    gate.set()
+    assert not left(refs)
     assert "Traceback" not in capfd.readouterr().err
 
 

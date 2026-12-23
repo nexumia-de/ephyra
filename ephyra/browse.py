@@ -2,7 +2,8 @@
 libraries, and the page of the chosen one."""
 from gi.repository import Adw, Gtk, Pango
 
-from phosh_toolkit import route
+from phosh_toolkit import closing, route
+from phosh_toolkit.widgets import weakly
 
 from ephyra import widgets
 from ephyra.connection import CONNECTING, OFFLINE
@@ -75,7 +76,8 @@ class MainPage(Adw.NavigationPage):
         self.search.set_action_name("app.search")
         search = self.search
         # Sort order and filters of the library on screen (library.py).
-        self.sort_actions = SortActions(self.conn, self._on_sort_changed)
+        # The page holds them (docs/closed-pages.md).
+        self.sort_actions = SortActions(self.conn, weakly(self._on_sort_changed))
         self.insert_action_group("library", self.sort_actions)
         self.sort_by = SortSection()
         self.genres = GenreSection(self.conn)
@@ -133,6 +135,8 @@ class MainPage(Adw.NavigationPage):
 
     def _on_views(self, views, error):
         self._views_pending = False
+        if self.window.main is not self:
+            return              # signed out meanwhile
         offline = self.window.offline
         if error is not None:
             if offline.offline and offline.has_local():
@@ -166,8 +170,8 @@ class MainPage(Adw.NavigationPage):
 
         def loaded(views, error):
             self._views_pending = False
-            if self.window.offline is None:
-                return
+            if self.window.main is not self:
+                return          # signed out meanwhile
             if error is not None:
                 done(error)
                 return
@@ -309,6 +313,8 @@ class MainPage(Adw.NavigationPage):
         return isinstance(page, Gtk.Stack) and page.get_visible_child_name() == "error"
 
     def _update_banner(self, *_):
+        if closing.closed(self):
+            return              # a library's late answer changed its page
         self.banner.set_revealed(self.conn.state == OFFLINE
                                  and not self._showing_error())
 

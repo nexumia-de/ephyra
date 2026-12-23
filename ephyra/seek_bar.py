@@ -1,9 +1,8 @@
 """The player's seek bar: a drag only moves the thumb and shows the time
 it stands for in large digits above it, for a video with its picture; the
 jump comes once, when the bar is let go (docs/player-controls.md#seek-bar)."""
-import weakref
-
 from gi.repository import Gdk, Graphene, Gtk
+from phosh_toolkit.widgets import weakly
 
 from ephyra import text
 
@@ -45,12 +44,11 @@ class SeekBar:
         self.scale.update_property([Gtk.AccessibleProperty.LABEL], ["Position"])
         self.scale.connect("change-value", self._on_change)
         self.scale.connect("unmap", lambda *_: self._release(jump=False))
-        me = weakref.ref(self)
         # Not a gesture: the scale's own ones claim the press, which ends
         # every other gesture on it.
         events = Gtk.EventControllerLegacy(
             propagation_phase=Gtk.PropagationPhase.CAPTURE)
-        events.connect("event", lambda *args: me()._on_event(*args))
+        events.connect("event", weakly(self._on_event))
         self.scale.add_controller(events)
         self.bubble = Gtk.Label(halign=Gtk.Align.START, valign=Gtk.Align.END,
                                 can_target=False, visible=False)

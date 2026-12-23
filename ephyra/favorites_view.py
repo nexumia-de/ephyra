@@ -4,6 +4,7 @@ two lines of each kind, and the page with all of a kind
 import json
 
 from gi.repository import Adw, GObject, Gtk
+from phosh_toolkit.widgets import weakly
 
 from ephyra import favorites, widgets
 from ephyra.card_rows import CardRows
@@ -60,7 +61,7 @@ class FavoritesView(Fresh, Gtk.Stack):
             self._show(found)
         elif self._shown is None:   # Else what is there stays.
             widgets.show_load_error(self, "Can\u2019t Load Favorites", error,
-                                    self.load)
+                                    weakly(self.load))
         self.answered(error, done=done)
 
     def _show(self, found, alone=False):
@@ -86,10 +87,11 @@ class FavoritesView(Fresh, Gtk.Stack):
         self.set_visible_child_name("content" if sections else "empty")
 
     def _section(self, group, items):
-        rows = CardRows(self.window.images, items, self.window.show_item, group.shape,
+        window = self.window        # not self (docs/closed-pages.md)
+        rows = CardRows(window.images, items, window.show_item, group.shape,
                         width=widgets.shown_width(self.clamp))
         section = widgets.section(group.title, rows,
-                                  lambda: self.window.show_favorites(group))
+                                  lambda: window.show_favorites(group))
         rows.bind_property("more", section.show_all, "visible",
                            GObject.BindingFlags.SYNC_CREATE)
         return section

@@ -1,6 +1,7 @@
 """A library grid, a page at a time, with its sort order and filters kept
 per library in the account file (docs/design.md, "Libraries")."""
 from gi.repository import Adw, Gio, GLib, Gtk
+from phosh_toolkit.widgets import weakly
 
 from ephyra import errors, widgets
 from ephyra.refresh import Fresh
@@ -120,19 +121,21 @@ class SortActions(Gio.SimpleActionGroup):
         self.view_id = None
         self.opts = DEFAULT
         self._setting = False
+        # Weakly: the group holds its actions (docs/closed-pages.md).
+        on_change = weakly(self._on_change)
         string = GLib.VariantType("s")
         for name in ("sort", "order", "genre"):
             action = Gio.SimpleAction.new_stateful(name, string,
                                                    GLib.Variant("s", ""))
-            action.connect("change-state", self._on_change)
+            action.connect("change-state", on_change)
             self.add_action(action)
         for value, _ in FILTERS:
             action = Gio.SimpleAction.new_stateful(value, None,
                                                    GLib.Variant("b", False))
-            action.connect("change-state", self._on_change)
+            action.connect("change-state", on_change)
             self.add_action(action)
         show_all = Gio.SimpleAction.new("show-all", None)
-        show_all.connect("activate", lambda *_: self._show_all())
+        show_all.connect("activate", weakly(self._show_all))
         self.add_action(show_all)
 
     def show(self, view_id, opts):
@@ -164,7 +167,7 @@ class SortActions(Gio.SimpleActionGroup):
             opts["filters"] = [f for f, _ in FILTERS if f in filters]
         self._save(opts)
 
-    def _show_all(self):
+    def _show_all(self, *_):
         if self.view_id is None:
             return
         self._save(dict(self.opts, filters=[], genre=""))
@@ -197,9 +200,8 @@ class LibraryView(Fresh, Gtk.Stack):
         grid.set_margin_end(12)
         self.scrolled = Gtk.ScrolledWindow(
             child=grid, hscrollbar_policy=Gtk.PolicyType.NEVER)
-        # Weakly: a genre's page is closed (docs/closed-pages.md).
-        self._me = me = self.weak_ref()
-        self.scrolled.connect("edge-reached", lambda _s, where: me()._on_edge(where))
+        # Weakly: pages are closed (docs/closed-pages.md).
+        self.scrolled.connect("edge-reached", weakly(self._on_edge))
         self.add_named(widgets.loading_page(), "loading")
         self.add_named(self.scrolled, "content")
         self.load_more()
@@ -220,7 +222,7 @@ class LibraryView(Fresh, Gtk.Stack):
         self.set_visible_child_name("loading")
         self.load_more()
 
-    def _on_edge(self, position):
+    def _on_edge(self, _scrolled, position):
         if position == Gtk.PositionType.BOTTOM:
             self._more = self._refreshing
             self.load_more()
@@ -273,9 +275,8 @@ class LibraryView(Fresh, Gtk.Stack):
             self.answered(error, done=done)
             if self.store.get_n_items():
                 return          # What is there stays.
-            me = self._me
             widgets.show_load_error(self, "Can\u2019t Load the Library", error,
-                                    lambda: me().load_more())
+                                    weakly(self.load_more))
             return
         self.total = result.get("TotalRecordCount", 0)
         items = result.get("Items", [])
