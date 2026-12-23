@@ -186,11 +186,13 @@ so nobody has to know whether the phone counts as At Home or Away (#125).
   preferences stay as they are and count again for the next video that
   is opened.
 - A file on this device has no such group.
-- When the user's account may not have videos converted
-  (`SupportsTranscoding` false), the group says so and its rows can't be
-  chosen: a limit below the file's bitrate would end the video with an
-  error page, and without a limit nothing changes. The group stays
-  visible, so there is a place that explains it.
+- When the user's account may not have videos converted, the group says
+  so and its rows can't be chosen: the server would send the video as it
+  is, whatever the limit, or nothing at all. The user's policy is asked
+  for once per video (`Jellyfin.may_convert_videos`), because the
+  stream's `SupportsTranscoding` mostly stays true
+  ([playback](playback.md#what-to-play-playbackpy)). The group stays visible, so
+  there is a place that explains it.
 
 # Rotate to landscape
 

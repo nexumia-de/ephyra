@@ -160,10 +160,15 @@ def test_what_is_used_most_comes_first(window, demo):
     assert list(groups(player)) == ["Subtitles", "Audio", "Quality"]
 
 
-def test_an_account_that_may_not_convert_is_told_so(window, demo):
-    """A limit would end the video with an error page."""
+@pytest.mark.parametrize("told_by", ["policy", "source"])
+def test_an_account_that_may_not_convert_is_told_so(window, demo, told_by):
+    """The server sends the video as it is then, whatever the limit.
+    PlaybackInfo says so only for an account that may not even have it
+    repackaged; otherwise only the user's policy does."""
+    demo.may_convert = told_by != "policy"
     player = play(window, movie(demo))
-    player.stream.source["SupportsTranscoding"] = False
+    run_until(lambda: player.may_convert is not None)
+    player.stream.source["SupportsTranscoding"] = told_by != "source"
     player.open_settings()
     assert player.settings_button.get_visible()
     [group] = [g for g in walk(player.sheet.list)

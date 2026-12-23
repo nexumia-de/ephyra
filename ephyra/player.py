@@ -72,6 +72,7 @@ class PlayerPage(Adw.NavigationPage):
         self.subtitle_index = None
         self.quality = quality
         self._asked_bitrate = None   # what the current stream was asked with
+        self.may_convert = None      # the user's right, None: not known yet
         self.is_video = item.get("MediaType") != "Audio"
         self.queue = queue
         self.offline = window.offline
@@ -298,7 +299,8 @@ class PlayerPage(Adw.NavigationPage):
                               self.choose_audio)
         if not self.is_local:
             groups.append(quality_group(self.stream, self._asked_bitrate,
-                                        self.choose_quality))
+                                        self.choose_quality,
+                                        self.may_convert is not False))
         return groups
 
     def _update_settings_button(self):
@@ -451,6 +453,9 @@ class PlayerPage(Adw.NavigationPage):
         self._start_media()
         self.subtitle_view.load(self.stream)
         self._update_settings_button()
+        if self.is_video and not self.is_local and self.may_convert is None:
+            self.conn.call(self.conn.jellyfin.may_convert_videos,
+                           self._on_may_convert)
         if not self._timers:
             self._timers.append(GLib.timeout_add_seconds(REPORT_EVERY,
                                                          self._report_progress))
@@ -463,6 +468,12 @@ class PlayerPage(Adw.NavigationPage):
                 self.window, Gtk.ApplicationInhibitFlags.IDLE |
                 Gtk.ApplicationInhibitFlags.SUSPEND, "Playing media")
         self._show_controls()
+
+    def _on_may_convert(self, allowed, error):
+        if error is not None:
+            log.info("user policy: %s", error)
+            return
+        self.may_convert = allowed
 
     def _load_extras(self):
         """Segments and the next episode: from the server, or without it

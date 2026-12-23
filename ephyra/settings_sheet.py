@@ -105,10 +105,11 @@ def track_groups(stream, on_subtitle, on_audio):
     return groups
 
 
-def quality_group(stream, bitrate, on_quality):
-    """The choices of the preferences. Without the right to convert, a
-    limit would only end the video with an error."""
-    allowed = stream.source.get("SupportsTranscoding", True)
+def quality_group(stream, bitrate, on_quality, may_convert):
+    """The choices of the preferences. Without the right to convert, the
+    server sends the video as it is whatever the limit, or nothing at all
+    (docs/playback.md)."""
+    allowed = may_convert and stream.source.get("SupportsTranscoding", True)
     return ("Quality", QUALITIES, bitrate, on_quality,
             "" if allowed else CANT_CONVERT)
 
