@@ -5,7 +5,7 @@ from gi.repository import Adw, GLib, Gtk
 from phosh_toolkit.downloads import FOLDER
 
 from ephyra import download_actions, images, text, widgets
-from ephyra.offline import download_folder, manager
+from ephyra.offline import download_folder, manager, summary
 from ephyra.uploads_group import UploadsGroup
 
 
@@ -19,6 +19,7 @@ class DownloadsPage(Gtk.Stack):
         self._expanded = set()
         self._banner_action = None
         self._rows = {}        # item id -> the row that shows its state
+        self._series_rows = {}  # series id -> the row that sums it up
         self.add_named(Adw.StatusPage(
             icon_name="folder-download-symbolic", title="No Downloads",
             description="Download movies and episodes from their pages to "
@@ -72,6 +73,9 @@ class DownloadsPage(Gtk.Stack):
         for item_id, row in self._rows.items():
             row.set_subtitle(GLib.markup_escape_text(
                 self._subtitle(item_id, jobs)))
+        for series_id, row in self._series_rows.items():
+            row.set_subtitle(GLib.markup_escape_text(
+                self._series_subtitle(series_id, jobs)))
         self._update_banner()
 
     def _update_banner(self):
@@ -117,6 +121,7 @@ class DownloadsPage(Gtk.Stack):
             self.list_box.remove(child)
             child = following
         self._rows = {}
+        self._series_rows = {}
         if not len(index):
             self.set_visible_child_name("empty" if self.uploads.empty else "list")
             self.banner.set_revealed(False)
@@ -162,18 +167,31 @@ class DownloadsPage(Gtk.Stack):
         art.set_margin_bottom(6)
         art.show(self.window.images, images.primary(parent), 40, "video-display-symbolic")
         expander.add_prefix(art)
-        total = sum(r.size for r in records)
-        parts = [f"{len(records)} episode" + ("" if len(records) == 1 else "s")]
-        if total:
-            parts.append(text.size(total))
-        smart = self.offline.smart.series(series_id)["smart"]
-        if smart:
-            done, wanted = self.offline.smart.kept(series_id)
-            parts.append(f"{done} of {wanted} kept" if wanted else "Smart")
-        expander.set_subtitle(GLib.markup_escape_text(" · ".join(parts)))
+        expander.set_subtitle(GLib.markup_escape_text(
+            self._series_subtitle(series_id, jobs)))
+        self._series_rows[series_id] = expander
         for record in records:
             expander.add_row(self._row(record, jobs, episode=True))
         return expander
+
+    def _series_subtitle(self, series_id, jobs):
+        """"4 episodes · 1 of 4 done" until all are finished, then their
+        size and what Smart Downloads keep."""
+        records = self.downloads.index.episodes(series_id)
+        parts = [f"{len(records)} episode" + ("" if len(records) == 1 else "s")]
+        now = summary.summary(self.downloads.state(r.id, jobs)[0] for r in records)
+        if now.state in (manager.DOWNLOADING, manager.FAILED_STATE):
+            parts.append(f"{now.done} of {now.total} done")
+            if now.stopped:
+                parts.append(f"{now.stopped} stopped")
+            return " · ".join(parts)
+        total = sum(r.size for r in records)
+        if total:
+            parts.append(text.size(total))
+        if self.offline.smart.series(series_id)["smart"]:
+            done, wanted = self.offline.smart.kept(series_id)
+            parts.append(f"{done} of {wanted} kept" if wanted else "Smart")
+        return " · ".join(parts)
 
     def _on_expanded(self, expander, _pspec, series_id):
         (self._expanded.add if expander.get_expanded() else self._expanded.discard)(series_id)

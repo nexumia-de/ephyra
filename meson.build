@@ -80,6 +80,7 @@ python.install_sources(
   'ephyra/offline/service.py',
   'ephyra/offline/smart.py',
   'ephyra/offline/smart_run.py',
+  'ephyra/offline/summary.py',
   'ephyra/offline/watching.py',
   subdir: 'ephyra/offline',
 )
