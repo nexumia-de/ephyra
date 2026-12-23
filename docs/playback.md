@@ -98,7 +98,7 @@ sources:
   Switching or turning them off needs no restart and works the same
   for converted streams. Decision: [subtitles in the app](decisions/subtitles-in-app.md).
 - **Picture subtitles** (`Encode`): never on by themselves. The sheet
-  lists them as "… (converted on the server)"; choosing one, or leaving
+  lists them as "Converted on the server"; choosing one, or leaving
   one, asks the server again, which converts the video with the subtitle
   burned in.
 - playbin3 selects the first embedded subtitle by itself; the

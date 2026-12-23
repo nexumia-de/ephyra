@@ -6,6 +6,9 @@ tags: [player, controls, gestures, touch, rotation, segments, next-episode, auto
 resource: ../ephyra/player.py
 generated: { by: claude-code/2.1.318, at: 2026-11-05T08:30:00Z }
 sources:
+  - id: jf-mediastream
+    resource: https://github.com/jellyfin/jellyfin/blob/v10.10.7/MediaBrowser.Model/Entities/MediaStream.cs
+    title: Jellyfin server 10.10.7, MediaStream.DisplayTitle (order of its parts, LocalizedLanguage only on master)
   - id: jf-segments
     resource: https://github.com/jellyfin/jellyfin/blob/4fbb2a239c1527e44e0c99c44853500f6b2514e3/Jellyfin.Api/Controllers/MediaSegmentsController.cs
     title: Jellyfin server, MediaSegmentsController (GET /MediaSegments/{itemId}, 10.10)
@@ -49,7 +52,13 @@ Video and Jellyfin's own Android app, within libadwaita's look:
   together with the header and the seek bar. Music has its buttons in
   the bottom bar instead ([albums](#albums)). While the stream stands
   still a spinner takes their place
-  ([stalled stream](playback.md#connection-lost)).
+  ([stalled stream](playback.md#connection-lost)). Back and forward,
+  also those for music, have their seconds under the arrow ("10", "30",
+  #127): they look alike otherwise, and touch never shows a tooltip.
+- **Header** (#127): Playback Settings, Rotate and Fullscreen, 44 px
+  like Back. A narrow player (below 600 px, `Rotator.narrow`) has no
+  Fullscreen button, since Rotate goes fullscreen, except to leave
+  fullscreen. That leaves the title about 60 px more.
 - **Seek feedback**: a double tap hides the controls and shows a round
   bubble on the tapped side with an arrow and the seconds skipped so far
   ("20 s"); it fades after 0.8 s.
@@ -100,8 +109,15 @@ shows when), `ephyra/upnext.py` (the card), `Window.play_instead`.
   from now plus the remaining time, updated every second (also while
   paused, when the end moves on). Same wording as on the detail page
   (`text.ends_after`).
-- **Next Episode** (`media-skip-forward-symbolic`) in the header, top
-  right, for an episode that has a next one. It plays it at once.
+- **Next Episode** (`media-skip-forward-symbolic`) at the right end of
+  the row under the seek bar, for an episode that has a next one. It
+  plays it at once. It is there at every width (#127), so it stays in its
+  place when the phone is turned and is never next to Fullscreen, where
+  it was hit by mistake. Its room is kept for every episode, so the seek
+  bar does not move when the answer arrives; its 44 px reach over the
+  edges of its 26 px row (`.ephyra-next`).
+  The bar is hidden on the "Can't Play This" page, so that page has a
+  Next Episode button of its own.
   The next one comes from `GET /Shows/{seriesId}/Episodes?startItemId=…
   &isMissing=false&limit=2`: the server skips the list up to the given
   episode, so the second item is the next one, across seasons[^jf-tvshows].
@@ -132,8 +148,12 @@ shows when), `ephyra/upnext.py` (the card), `Window.play_instead`.
   fullscreen stays, and a player turned sideways stays turned. The next
   episode starts at its own resume position.
 - The skip pill and the card take taps only while shown (`can_target`),
-  like the track sheet below, and sit above the bar while the controls
-  show, near the edge otherwise.
+  like the track sheet below, and sit, as the subtitles do, above the bar
+  while the controls show (`PlayerPage._lift` measures it), near the edge
+  otherwise.
+- **Play Now** keeps the accent through a rule in `style.css`: from
+  libadwaita 1.6 on, `.osd` sets the accent variables to white for all it
+  holds, which made it as grey as Cancel (#127).
 - Found while testing: a player created turned inside a landscape window
   kept laying itself out and starved the main loop (idle callbacks never
   ran). The rotation is carried over only while the window is portrait,
@@ -181,7 +201,7 @@ more than one audio track, any subtitle, or a next episode) opens a sheet inside
 (`ephyra/settings_sheet.py`, formerly the Audio and Subtitles sheet):
 the Autoplay Next Episode switch on top across the whole width, then
 radio rows for the subtitles with **Off** first, the audio tracks (both
-titled with Jellyfin's `DisplayTitle`, "German - AC3 - 5.1") and the
+with their [names](#track-names)) and the
 [quality](#quality): what is used most comes first (#125). Side by side when the player is at least
 600 px wide (turned phone, desktop), stacked otherwise; long lists
 scroll. A choice in a group (not the switch), a tap beside the sheet, its close button or Escape
@@ -221,6 +241,25 @@ so nobody has to know whether the phone counts as At Home or Away (#125).
   stream's `SupportsTranscoding` mostly stays true
   ([playback](playback.md#what-to-play-playbackpy)). The group stays visible, so
   there is a place that explains it.
+
+## Track names
+
+`ephyra/track_names.py` (#127). Jellyfin's `DisplayTitle` reads "English -
+AAC - Stereo - Default". The row's title is the language, "German
+(Forced)" for forced subtitles, and dimmed below it is what else matters:
+the track's own title ("Commentary"), "Stereo" or "5.1", "Hearing
+impaired", "Converted on the server". Codec and subtitle format are left
+out; only audio tracks that would look the same get their codec, and
+tracks still the same after that "Track 1", "Track 2".
+
+The server sends the language's name only inside `DisplayTitle`: after
+the track's own title, before the codec, and not at all when the title
+has it already[^jf-mediastream]. Versions after 10.11 also send
+`LocalizedLanguage`. For the 20 languages with two ISO 639-2 codes
+("ger", "deu") Jellyfin 10.10 may show the code; those have a table.
+Without a language the track's own title is the row's title, else
+"Unknown Language". Subtitles beside a file in a video folder keep the
+code from the file name ("DE").
 
 # Rotate to landscape
 
@@ -339,6 +378,14 @@ touch-sized controls.
   playing 30 s clip. Looked at with the bar held at 360×720 upright and
   turned, 1000×700, and for music in the light style.
 
+- 2026-12-23, cloud container (#127), both with GTK 4.14 / libadwaita 1.5
+  and with GTK 4.24 / libadwaita 1.9 ([how](dev-environment.md#a-newer-libadwaita)):
+  `tests/test_player_buttons_ui.py`, and pictures of the player, the
+  sheet and music at 360×720 upright and turned and at 1000×700. The
+  test for Play Now's colour fails with 1.9 without the rule; 1.5 passes
+  either way. Track names were made up from Jellyfin's source, not taken
+  from a real server.
+
 # Open
 
 - On the phone, with a real server: changing the quality while a video
@@ -363,5 +410,6 @@ touch-sized controls.
   controls, and whether phoc's touch events reach the gesture as
   `TOUCHSCREEN`.
 
+[^jf-mediastream]: Jellyfin server, MediaStream.DisplayTitle
 [^phosh-rotation]: Phosh, rotation manager
 [^phosh-monitors]: Phosh, monitor manager

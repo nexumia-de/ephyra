@@ -18,7 +18,7 @@ def subtitle_streams(entry):
 
 def _title(sub):
     language = (sub["language"] or "Subtitles").upper()
-    return f"{language} (forced)" if sub["forced"] else language
+    return f"{language} (Forced)" if sub["forced"] else language
 
 
 def stream_for(videos, item):

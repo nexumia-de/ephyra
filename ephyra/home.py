@@ -103,12 +103,7 @@ class HomeView(Fresh, Gtk.Stack):
         if error is None:
             self._show([s for s in sections if s[1]])
         elif self.get_visible_child_name() in ("loading", "error"):
-            old = self.get_child_by_name("error")
-            if old:
-                self.remove(old)
-            self.add_named(widgets.error_page("Can\u2019t Load Home", str(error),
-                                              self.load), "error")
-            self.set_visible_child_name("error")
+            widgets.show_load_error(self, "Can\u2019t Load Home", error, self.load)
         self.answered(error, alone, done)
 
     def _show(self, sections):

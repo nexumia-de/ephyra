@@ -5,6 +5,8 @@ import logging
 import uuid
 from urllib.parse import parse_qsl, quote, urlencode, urlsplit
 
+from ephyra import track_names
+
 log = logging.getLogger("ephyra.playback")
 
 DIRECT_PLAY = "DirectPlay"
@@ -54,32 +56,23 @@ def device_profile(max_bitrate):
     }
 
 
-def track_title(stream):
-    return (stream.get("DisplayTitle") or stream.get("Title")
-            or stream.get("Language") or stream.get("Codec") or "Unknown")
-
-
 def audio_tracks(source):
-    """(Jellyfin index, title) of the audio tracks inside the file, in
-    file order, which is also GStreamer's order. External audio files are
+    """(Jellyfin index, title, detail) of the audio tracks inside the file,
+    in file order, which is also GStreamer's order. External audio files are
     left out: they are not in the stream Ephyra plays."""
-    return [(s["Index"], track_title(s)) for s in source.get("MediaStreams") or []
-            if s.get("Type") == "Audio" and not s.get("IsExternal")
-            and "Index" in s]
-
-
-CONVERTED = " (converted on the server)"
+    return track_names.audio([
+        s for s in source.get("MediaStreams") or []
+        if s.get("Type") == "Audio" and not s.get("IsExternal")
+        and "Index" in s])
 
 
 def subtitle_tracks(source):
-    """(Jellyfin index, title) of the subtitles the phone can show: as an
-    SRT file (External) or burned in by the server (Encode). Burning in
-    means the server re-encodes the whole video, so those say so."""
-    return [(s["Index"], track_title(s) + (CONVERTED if s.get("DeliveryMethod") == "Encode"
-                                           else ""))
-            for s in source.get("MediaStreams") or []
-            if s.get("Type") == "Subtitle" and "Index" in s
-            and s.get("DeliveryMethod") in ("External", "Encode")]
+    """(Jellyfin index, title, detail) of the subtitles the phone can show:
+    as an SRT file (External) or burned in by the server (Encode)."""
+    return track_names.subtitles([
+        s for s in source.get("MediaStreams") or []
+        if s.get("Type") == "Subtitle" and "Index" in s
+        and s.get("DeliveryMethod") in ("External", "Encode")])
 
 
 def subtitle_method(source, index):
@@ -127,7 +120,7 @@ class Stream:
     def audio_position(self):
         """Position of the chosen audio track among the file's audio
         tracks, as GStreamer counts them; None: GStreamer's default."""
-        indexes = [index for index, _ in audio_tracks(self.source)]
+        indexes = [index for index, *_ in audio_tracks(self.source)]
         return indexes.index(self.audio_index) if self.audio_index in indexes else None
 
     @property

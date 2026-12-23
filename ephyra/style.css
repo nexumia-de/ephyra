@@ -39,6 +39,14 @@ button.ephyra-touch {
   min-width: 44px;
 }
 
+/* The player's header: its buttons and Back, 34 px in Adwaita. */
+.ephyra-player-header button.ephyra-touch,
+.ephyra-player-header button.back {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+}
+
 /* "Resume 1:02:00" and three round buttons fit side by side at 360 px. */
 .ephyra-play-row > button.pill {
   padding-left: 20px;
@@ -125,6 +133,15 @@ button.ephyra-show-more:hover > label {
   -gtk-icon-size: 32px;
 }
 
+/* Next Episode under the seek bar: 44 px to touch, but 26 px of height in
+   its row. The rest lies over the empty edges of the bar around it, or
+   the bar would push the subtitles into the buttons in the middle when
+   the phone is turned. */
+button.ephyra-next {
+  margin-top: -9px;
+  margin-bottom: -9px;
+}
+
 /* Music: the transport buttons in the bottom bar, touch-sized
    (toolkit adaptive rules 10/11 ask for at least 44 px). */
 .ephyra-audio-transport > button {
@@ -175,4 +192,11 @@ button.ephyra-show-more:hover > label {
 .ephyra-upnext {
   padding: 12px;
   border-radius: 12px;
+}
+
+/* Play Now in the accent. From libadwaita 1.6 on, .osd sets the accent
+   variables to white for all it holds; the named colours stay. */
+.ephyra-upnext .suggested-action {
+  background-color: @accent_bg_color;
+  color: @accent_fg_color;
 }

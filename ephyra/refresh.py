@@ -6,6 +6,7 @@ import time
 
 from gi.repository import GLib, Gtk
 
+from ephyra import errors
 from ephyra.connection import OFFLINE
 
 # Seconds after which an answer of the server is asked for again when
@@ -134,11 +135,11 @@ class Refresher:
             if page is not None:
                 page.wanting = True
             window.connection.resolve(
-                lambda error: window.toast(str(error)) if error else None)
+                lambda error: window.toast(errors.message(error)) if error else None)
             return
 
         def done(error):
-            window.toast("Refreshed" if error is None else str(error))
+            window.toast("Refreshed" if error is None else errors.message(error))
         if on_main:
             window.main.refresh(done)
         else:

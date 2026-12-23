@@ -149,7 +149,7 @@ def test_burned_in_default_subtitle_is_turned_off(demo, jellyfin, movie):
     assert stream.subtitle_index == -1
     # Still offered, and marked.
     assert playback.subtitle_tracks(stream.source) == [
-        (2, "English - PGS (converted on the server)"), (3, "German - SRT")]
+        (2, "English", "Converted on the server"), (3, "German", "")]
 
 
 def test_chosen_picture_subtitle_is_burned_in(demo, jellyfin, movie):

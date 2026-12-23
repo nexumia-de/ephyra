@@ -164,11 +164,11 @@ def test_a_season_that_cannot_be_downloaded_says_so_once(window, demo, monkeypat
     monkeypatch.setattr(window, "toast", said.append)
 
     def refused(_item_id):
-        raise HttpError(NETWORK, "Connection refused")
+        raise HttpError(NETWORK, "Could not connect to 127.0.0.1: Connection refused")
     monkeypatch.setattr(window.offline.downloads, "fetch_details", refused)
     tap(page, "Download Season")
     run_until(lambda: by_label(page, "Download Season") is not None)
-    assert said == ["Can’t download: Connection refused"]
+    assert said == ["Can’t download: the server can’t be reached"]
 
 
 def test_the_finished_button_of_a_movie_names_what_it_does(window, demo):

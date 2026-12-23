@@ -59,12 +59,8 @@ class FavoritesView(Fresh, Gtk.Stack):
             self.window.offline.watching.learn([i for items in found for i in items])
             self._show(found)
         elif self._shown is None:   # Else what is there stays.
-            old = self.get_child_by_name("error")
-            if old:
-                self.remove(old)
-            self.add_named(widgets.error_page("Can\u2019t Load Favorites", str(error),
-                                              self.load), "error")
-            self.set_visible_child_name("error")
+            widgets.show_load_error(self, "Can\u2019t Load Favorites", error,
+                                    self.load)
         self.answered(error, done=done)
 
     def _show(self, found, alone=False):
