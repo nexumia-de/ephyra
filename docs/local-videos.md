@@ -73,7 +73,9 @@ add), `preferences_library.py`.
   with the `.srt` files as subtitles; nothing is asked of the server
   (`Player.local_only`). The next episode comes from the catalog.
 - **State** (`local-state.json`): watched, resume position (played from
-  90 %, none in the first 5 %), favourite, kept on the phone only;
+  90 %, none in the first 5 %), favourite, kept on the phone only; a
+  series has only its star there, under its series id (its watched state
+  is its episodes');
   `Watching` routes local ids to `LocalVideos`. A file without runtime in
   its `.nfo` learns it from the player.
 
@@ -108,7 +110,10 @@ dropped, so offline every video plays and counts on the phone again.
 to the server if the server's `LastPlayedDate` is older or missing and
 the server does not have it watched ("newer wins", as
 [offline progress](downloads.md#watching-offline)): watched with its
-date, else the resume position; a favourite is added. Then the phone
+date, else the resume position; a favourite is added. The star of a
+series goes to the server's series once all its episodes are matched
+(`matching.whole_series`); until then the series is still listed as the
+phone's own and keeps its star here. Then the phone
 forgets that state; a state changed during the hand-over, or one the
 server refused, stays for the next time. After a reconnect the
 hand-over waits until the outbox is sent, so it compares with the

@@ -53,8 +53,9 @@ def episode(entry, state):
             "ProviderIds": _providers(entry)}
 
 
-def series(first, episodes):
-    """The series item from its first entry and all its episode items."""
+def series(first, episodes, state=None):
+    """The series item from its first entry and all its episode items;
+    of its own `state` only the star counts, the rest is its episodes'."""
     played = sum(1 for e in episodes if e["UserData"].get("Played"))
     return {"Id": scanner.series_id(first["series"]), "Type": "Series", "LocalOnly": True,
             "Name": first["series"], "SortName": sort_name(first["series"]),
@@ -65,7 +66,8 @@ def series(first, episodes):
             "BackdropImageTags": [LOCAL_TAG] if first.get("series_backdrop") else [],
             "ProviderIds": {k: v for k, v in (("Tmdb", first.get("series_tmdb")),
                                               ("Imdb", first.get("series_imdb"))) if v},
-            "UserData": {"Played": played == len(episodes), "IsFavorite": False,
+            "UserData": {"Played": played == len(episodes),
+                         "IsFavorite": bool((state or {}).get("IsFavorite")),
                          "UnplayedItemCount": len(episodes) - played}}
 
 
