@@ -11,7 +11,7 @@ jobs:
       contents: write
       pull-requests: write
       issues: write
-    uses: nexumia-de/phosh-toolkit/.github/workflows/update-check.yml@d68d9b69c4c399f6a21e7f5db24e1441782af231 # v0.17.0
+    uses: nexumia-de/phosh-toolkit/.github/workflows/update-check.yml@1fd3820fed8ac871e468f9a6894a98dc8f6cbb03 # v0.18.0
     with:
       manifest: de.nexumia.Ephyra.yml
     secrets:
