@@ -13,7 +13,7 @@ class SearchGroupPage(Adw.NavigationPage):
         self.window, self.term, self.group = window, term, group
         self.store = Gio.ListStore.new(widgets.Item)
         self.loading = False
-        self._asked = len(group.found)
+        self._asked, self._total = len(group.found), group.total
         # The same 12 px side margins as a library's grid.
         grid = widgets.CardGrid(window.images, self.store, window.show_item,
                                 group.shape)
@@ -25,6 +25,11 @@ class SearchGroupPage(Adw.NavigationPage):
         view = Adw.ToolbarView(content=scrolled)
         view.add_top_bar(Adw.HeaderBar(title_widget=Adw.WindowTitle(
             title=group.title, subtitle=f"“{term}”")))
+        # Without it a window that shows all cards so far, and so cannot
+        # scroll, could not ask again.
+        self.banner = Adw.Banner(button_label="Try Again", use_markup=False)
+        self.banner.connect("button-clicked", lambda *_: self.load_more())
+        view.add_top_bar(self.banner)
         self.set_child(view)
         self._add(group.found)
         # A tall window may show all of the first hits without scrolling.
@@ -35,7 +40,7 @@ class SearchGroupPage(Adw.NavigationPage):
             self.load_more()
 
     def _complete(self):
-        return self._asked >= self.group.total
+        return self._asked >= self._total
 
     def _add(self, items):
         """More of the server's hits; after its last one, the phone's."""
@@ -48,6 +53,7 @@ class SearchGroupPage(Adw.NavigationPage):
         if self.loading or self._complete():
             return
         self.loading = True
+        self.banner.set_revealed(False)
         jellyfin, start = self.window.connection.jellyfin, self._asked
         self.window.connection.call(
             lambda: search_groups.ask(jellyfin, self.term, self.group.kind,
@@ -57,9 +63,12 @@ class SearchGroupPage(Adw.NavigationPage):
     def _on_loaded(self, result, error):
         self.loading = False
         if error is not None:
-            self.window.toast(str(error))
+            self.banner.set_title(str(error))
+            self.banner.set_revealed(True)
             return
-        items = (result or {}).get("Items") or []
+        result = result or {}
+        items = result.get("Items") or []
+        self._asked += len(items)
         # Nothing more although the total promised it: the library changed.
-        self._asked = self._asked + len(items) if items else self.group.total
+        self._total = result.get("TotalRecordCount", self._total) if items else self._asked
         self._add(items)

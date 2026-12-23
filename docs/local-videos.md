@@ -126,7 +126,8 @@ these and Downloaded; its Show All page lists every film and series.
 by kind ([design](design.md) rule 4). Online the server's results come
 first in each group and the films, series and episodes only on the phone
 follow them (matched ones are already among the server's), on a Show All
-page after the server's last hit.
+page after the server's last hit. When only a later request of a search
+fails, the server's hits so far stay, and downloads are not added.
 Until the server has answered which videos it has
 (`Offline.videos_matched`, set by `match_videos`), the video folders are
 left out online, so a video the server also has is never listed twice

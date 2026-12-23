@@ -95,12 +95,40 @@ def test_show_all_has_every_hit_of_its_kind(app, full, monkeypatch):
 
 def test_show_all_keeps_its_cards_without_an_answer(app, full, monkeypatch):
     window, page = results(app, full, monkeypatch, "tide")
-    told = []
-    monkeypatch.setattr(window, "toast", told.append)
-    monkeypatch.setattr(window.connection.jellyfin, "items", broken)
+    jellyfin = window.connection.jellyfin
+    answering = jellyfin.items
+    monkeypatch.setattr(jellyfin, "items", broken)
     show_all(page, "Episodes").emit("clicked")
     everything = window.nav.get_visible_page()
-    run_until(lambda: told)
+    run_until(everything.banner.get_revealed)
     assert everything.store.get_n_items() == search_groups.FIRST
     assert not everything.loading
+    # Try Again goes on where it stopped, also when nothing can scroll.
+    monkeypatch.setattr(jellyfin, "items", answering)
+    everything.banner.emit("button-clicked")
+    assert not everything.banner.get_revealed()
+    run_until(lambda: everything.store.get_n_items() > search_groups.FIRST)
+    window.destroy()
+
+
+def test_a_connection_lost_on_the_way_keeps_the_hits(app, full, monkeypatch):
+    window, conn = window_for(app, full, monkeypatch)
+    run_until(lambda: conn.state == REMOTE and window.main is not None)
+    told, answering = [], conn.jellyfin.items
+    monkeypatch.setattr(window, "toast", told.append)
+    monkeypatch.setattr(conn.jellyfin, "items", lambda **query: (
+        answering(**query) if "," in query["types"] else broken()))
+    window.show_search()
+    page = window.nav.get_visible_page()
+    page.entry.set_text("tide")
+    page._on_changed()
+    run_until(lambda: told and page.stack.get_visible_child_name() == "results", 10)
+    # From the first answer, 60 hits of all kinds.
+    assert [g.title for g in page.groups] == ["Movies", "Episodes", "Albums"]
+    # Asked again, Show All learns the real number and ends.
+    monkeypatch.setattr(conn.jellyfin, "items", answering)
+    show_all(page, "Albums").emit("clicked")
+    everything = window.nav.get_visible_page()
+    run_until(lambda: not everything.loading)
+    assert names(everything) == ["Tide 000"] and everything._complete()
     window.destroy()

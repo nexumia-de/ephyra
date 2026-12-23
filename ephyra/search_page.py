@@ -61,26 +61,27 @@ class SearchPage(Adw.NavigationPage):
         self.stack.set_visible_child_name("loading")
         generation = self._generation
         jellyfin = self.window.connection.jellyfin
+        answers = {}
 
         def search():
             return search_groups.fetch(
-                jellyfin, term, lambda: generation == self._generation)
+                jellyfin, term, answers, lambda: generation == self._generation)
 
-        def done(result, error):
+        def done(_result, error):
             if generation != self._generation:
                 return
             # Videos only on the phone follow the server's of their kind; those
             # it may have are left out until it said which it has. Without
-            # an answer, everything on the phone.
-            alone = error is not None
+            # any answer, everything on the phone.
+            alone = error is not None and not answers
             mine = phone_search.on_phone(offline, term, downloads=alone,
                                          videos=alone or offline.videos_matched)
             if error is not None:
                 self.window.toast(str(error))
-                if not mine:
+                if alone and not mine:
                     self.stack.set_visible_child_name("start")
                     return
-            self._show(term, result or {}, mine)
+            self._show(term, answers, mine)
 
         self.window.connection.call(search, done)
 

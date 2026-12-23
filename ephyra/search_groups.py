@@ -22,7 +22,8 @@ class Group:
     title: str
     kind: str
     shape: str
-    # The first of the server's `total` hits, by name.
+    # The first of the server's `total` hits, by name. `total` is too
+    # high when the kind could not be asked for by itself (fetch).
     found: list = field(default_factory=list)
     total: int = 0
     # Hits only on the phone; they follow the server's.
@@ -42,16 +43,19 @@ def ask(jellyfin, term, types, start=0, limit=TOGETHER):
                           limit=limit, types=types)
 
 
-def fetch(jellyfin, term, wanted=lambda: True):
-    """{item type: (first hits, how many there are)} from the server.
-    Stops asking once wanted() is false: the term has changed."""
+def fetch(jellyfin, term, answers, wanted=lambda: True):
+    """Fills `answers` with {item type: (first hits, how many there are)}
+    from the server and returns it. Stops asking once wanted() is false:
+    the term has changed. When a request fails, `answers` keeps what the
+    ones before it found."""
     result = ask(jellyfin, term, ",".join(kind for _t, kind, _s in KINDS)) or {}
     items = result.get("Items") or []
-    answers = {}
-    if result.get("TotalRecordCount", 0) <= len(items):
-        for _title, kind, _shape in KINDS:
-            found = [i for i in items if i.get("Type") == kind]
-            answers[kind] = (found, len(found))
+    # Hits not among `items`; each kind may have all of them.
+    unseen = max(result.get("TotalRecordCount", 0) - len(items), 0)
+    for _title, kind, _shape in KINDS:
+        found = [i for i in items if i.get("Type") == kind]
+        answers[kind] = (found, len(found) + unseen)
+    if not unseen:
         return answers
     for _title, kind, _shape in KINDS:
         if not wanted():

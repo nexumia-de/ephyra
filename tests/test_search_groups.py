@@ -1,5 +1,7 @@
 """What a search asks of the server and how the hits are grouped
 (issue #116), without widgets."""
+import pytest
+
 from ephyra import search_groups
 
 
@@ -23,7 +25,7 @@ def hits(kind, count, name="Night"):
 
 def test_a_search_with_few_hits_is_one_request():
     library = Library(hits("Episode", 3) + hits("Movie", 1) + hits("Audio", 2))
-    groups = search_groups.grouped(search_groups.fetch(library, "night"), [])
+    groups = search_groups.grouped(search_groups.fetch(library, "night", {}), [])
     assert [(g.title, len(g.items), g.complete) for g in groups] == [
         ("Movies", 1, True), ("Episodes", 3, True), ("Songs", 2, True)]
     assert len(library.requests) == 1
@@ -32,7 +34,7 @@ def test_a_search_with_few_hits_is_one_request():
 def test_many_episodes_do_not_crowd_out_a_film():
     library = Library(hits("Episode", 90) + hits("Movie", 1, "The Night")
                       + hits("Series", 2) + hits("BoxSet", 1))
-    groups = search_groups.grouped(search_groups.fetch(library, "night"), [])
+    groups = search_groups.grouped(search_groups.fetch(library, "night", {}), [])
     assert [(g.title, len(g.items), g.total) for g in groups] == [
         ("Movies", 1, 1), ("Shows", 2, 2), ("Episodes", search_groups.FIRST, 90),
         ("Collections", 1, 1)]
@@ -41,8 +43,28 @@ def test_many_episodes_do_not_crowd_out_a_film():
 
 def test_an_outdated_search_asks_no_more():
     library = Library(hits("Episode", 90))
-    assert search_groups.fetch(library, "night", lambda: False) == {}
+    search_groups.fetch(library, "night", {}, lambda: False)
     assert len(library.requests) == 1
+
+
+def test_a_failed_request_keeps_what_was_found_before():
+    library = Library(hits("Movie", 30) + hits("Series", 2) + hits("Episode", 90))
+    ask_library = library.items
+
+    def items(**query):
+        if query["types"] == "Series":
+            raise OSError("gone")
+        return ask_library(**query)
+    library.items = items
+    answers = {}
+    with pytest.raises(OSError):
+        search_groups.fetch(library, "night", answers)
+    groups = search_groups.grouped(answers, [])
+    # Films were asked for by themselves; the others are from the first
+    # answer (60 of 122 hits), with Show All because more may exist.
+    assert [(g.title, len(g.found), g.complete) for g in groups] == [
+        ("Movies", search_groups.FIRST, False), ("Shows", 2, False),
+        ("Episodes", 28, False)]
 
 
 def test_the_hits_on_the_phone_follow_the_servers_of_their_kind():
