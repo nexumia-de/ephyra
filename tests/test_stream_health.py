@@ -100,3 +100,14 @@ def test_resuming_waits_until_it_runs_at_the_position():
     watch.jumped(0)
     assert feed(watch, 0, [0, 600_000, 600_000, 600_250]) == \
         [True, True, True, False]
+
+
+def test_a_started_stream_has_not_run_yet():
+    watch = StallWatch()
+    watch.start(0)
+    feed(watch, 0, [0, 0, 0])
+    assert not watch.ran
+    feed(watch, 750 * MS, [0, 250])
+    assert watch.ran
+    watch.start(2000 * MS)
+    assert not watch.ran

@@ -52,8 +52,9 @@ class PlayerPage(Adw.NavigationPage):
         self.paused = False
         self.stall = StallWatch()
         self.lost = connection_lost.ConnectionWait(self.conn, self._go_on)
-        # What the server could not be told to stop (_end_stream()).
-        self._left = None
+        # The stream being replaced, and what the server could not be told
+        # to stop because the connection was lost (_end_stream()).
+        self._replaced = self._left = None
         self._seeking = False
         self._timers = []
         self._hide_timeout = 0
@@ -372,6 +373,7 @@ class PlayerPage(Adw.NavigationPage):
     def prepare(self, replace=None):
         """Ask the server for a stream. `replace`: what _end_stream()
         returned for the stream being left, stopped on the server first."""
+        self._replaced = replace
         local = None if self.force_transcode else (
             video_stream_for(self.offline.videos, self.item)
             or stream_for(self.offline.downloads, self.item))
@@ -396,6 +398,8 @@ class PlayerPage(Adw.NavigationPage):
     def _on_stream(self, stream, error):
         if error is not None:
             if is_connection_error(error):
+                # Not stopped either, and its media source is needed again.
+                self._left = self._replaced
                 self._show_connection_lost("The server can\u2019t be reached")
             else:
                 self._fail(str(error), getattr(error, "details", ""))
@@ -533,6 +537,7 @@ class PlayerPage(Adw.NavigationPage):
     def _retry_transcoded(self):
         replace = self._end_stream()
         self.force_transcode = True
+        self.paused = False
         self.stack.set_visible_child_name("loading")
         self.view.set_reveal_bottom_bars(True)
         self.prepare(replace)
@@ -644,7 +649,7 @@ class PlayerPage(Adw.NavigationPage):
             stalled = self.stall.update(GLib.get_monotonic_time(),
                                         self.media.position_now(),
                                         self.media.get_playing())
-            if self.media.get_playing() and not stalled:
+            if self.stall.ran:
                 self.lost.played()
             if stalled != self.waiting.get_visible():
                 self._show_waiting(stalled)
@@ -722,8 +727,10 @@ class PlayerPage(Adw.NavigationPage):
             self.skipper.update(self.position(), self.duration())
 
     def _pause_for_screen_off(self):
-        if self.lost.waiting:
-            self.paused = True   # don't start by itself in a pocket
+        if self.media is None:
+            # Still asked for, or the connection is lost: don't start by
+            # itself in a pocket.
+            self.paused = True
         if self.media and self.media.get_playing():
             log.info("screen off: pausing")
             self.paused = True

@@ -45,6 +45,7 @@ class StallWatch:
 
     def __init__(self):
         self.stalled = False
+        self.ran = False     # since start()
         self._position = None
         self._deadline = 0
 
@@ -52,6 +53,7 @@ class StallWatch:
         """A stream was prepared. `waiting`: it first jumps to where it
         goes on, so it counts as standing until it runs there."""
         self.stalled = waiting
+        self.ran = False
         self._position = None
         self._deadline = now + STALLED_AFTER
 
@@ -66,6 +68,7 @@ class StallWatch:
         ran = self._position is not None and \
             0 < position - self._position <= LONGEST_STEP
         self._position = position
+        self.ran = self.ran or ran
         if ran or not playing:
             self.stalled = False
             self._deadline = now + STALLED_AFTER

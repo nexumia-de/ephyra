@@ -154,12 +154,17 @@ Code: `ephyra/stream_health.py` (rules, no GTK), `ephyra/connection_lost.py`
   is open it also goes on by itself once a route is found: the network's
   changes start a search, and every 10 s the page starts one, as a
   server that comes back is no change of the network. What was paused,
-  or whose screen turned off meanwhile, comes back paused.
+  or whose screen turned off meanwhile (also while the stream is still
+  being asked for), comes back paused. Try Again and Convert on the
+  Server always play.
 - **No endless loop**: when the server answers but its stream keeps
-  failing, there is one try by itself until something played again or
-  the route was really gone; then only Try Again.
+  failing, there is one try by itself until the picture ran again (a
+  stream that only started does not count) or the route was really
+  gone; then only Try Again.
 - The lost stream is stopped on the server when it is replaced or the
   page is left, not at the error: the server could not hear it then.
+  The same holds when the connection turns out to be gone while another
+  audio track is asked for; the choice is kept for the next try.
   The page does not keep the phone awake.
 
 **A stalled stream** shows the spinner in place of the buttons in the

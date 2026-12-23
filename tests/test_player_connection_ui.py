@@ -15,7 +15,7 @@ import gi  # noqa: E402
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gtk  # noqa: E402
+from gi.repository import Adw, GLib, Gtk  # noqa: E402
 
 from phosh_toolkit import router  # noqa: E402
 
@@ -163,6 +163,61 @@ def test_a_stream_that_keeps_failing_is_asked_for_once(player, demo, monkeypatch
     with pytest.raises(TimeoutError):
         run_until(lambda: len(demo.playback_requests) > before + 1, 2)
     assert error_page(player)[0] == "Connection Lost"
+
+
+def test_a_stream_that_only_started_has_not_played(player, monkeypatch):
+    """Prepared but not running yet: a failure now is still the same one,
+    so it must not earn another try by itself."""
+    run_until(runs_after(player, 0.5), 20)
+    player.lost._tried = True
+    with monkeypatch.context() as standing:
+        standing.setattr(player.media, "position_now", lambda: 0)
+        player.stall.start(GLib.get_monotonic_time())
+        player._check_stall()
+        assert player.lost._tried
+    run_until(lambda: not player.lost._tried, 5)
+
+
+def test_a_choice_made_while_the_connection_is_gone_is_kept(player, demo):
+    """Another audio track in a converted stream asks the server again:
+    when that fails, going on still knows the stream left behind."""
+    run_until(runs_after(player, 0.5), 20)
+    first = player.stream.play_session_id
+    source = player.stream.media_source_id
+    demo.down = True
+    player.audio_index = 2
+    player._reload()
+    run_until(lambda: error_page(player), 20)
+    demo.down = False
+    player.lost.stop()
+    player._try_again()
+    run_until(lambda: player.stream is not None, 20)
+    # The index counts only with its media source.
+    assert demo.playback_requests[-1]["AudioStreamIndex"] == 2
+    assert demo.playback_requests[-1]["MediaSourceId"] == source
+    assert first in [p["PlaySessionId"] for path, p in demo.reports
+                     if path.endswith("/Stopped")]
+
+
+def test_the_screen_turning_off_while_the_server_is_asked_again(player, demo):
+    demo.stall_after = 40_000
+    lose_connection(player, demo)
+    run_until(lambda: player.conn.state == "offline")
+    demo.down = False
+    demo.flow.set()
+    player.lost.stop()
+    player._try_again()
+    player._pause_for_screen_off()
+    run_until(lambda: player.started, 20)
+    assert not player.media.get_playing()
+
+
+def test_convert_on_the_server_plays_also_what_was_paused(player, demo):
+    run_until(runs_after(player, 0.5), 20)
+    player.toggle_play()
+    player._retry_transcoded()
+    run_until(lambda: player.media is not None, 20)
+    assert player.media.get_playing()
 
 
 def test_a_file_the_phone_cant_play_still_offers_to_convert(player, demo):
