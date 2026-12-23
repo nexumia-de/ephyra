@@ -141,7 +141,7 @@ widgets. Decision and trade-offs: [Jellyfin look](decisions/jellyfin-style.md).
    line with the title, still 44 px high (`.ephyra-series-link`); a
    long name wraps. Marking a series or a season played loads every
    open page and Home again, as after watching, so the episodes and
-   Next Up show the change, and smart downloads look again.
+   Next Up show the change, and smart downloads look again (rule 10).
    Going on with a series comes first (#114): the series page shows
    description, Next Up and Seasons, then Smart Downloads, a setting,
    last, with "Episodes to Keep" only while it is on. A started episode's
@@ -199,6 +199,27 @@ widgets. Decision and trade-offs: [Jellyfin look](decisions/jellyfin-style.md).
    anywhere; the app icon is Ephyra's own (an eight-armed young
    jellyfish). The About dialog and the metainfo say Ephyra is not
    affiliated with the Jellyfin project.
+10. **Pages stay right while the app is open** (#123, `ephyra/refresh.py`).
+   Every page with the server's items is a `Fresh`: it can load again
+   without its loading page, and what is there stays, also after an
+   error. The cards that did not change stay the same objects (`widgets.
+   update_store`, Home's sections), so the scroll position is kept. The
+   window's `Refresher` decides when:
+   - a played mark, a star or watching something: every page one can go
+     back to and Home at once, the sidebar's other pages when opened;
+   - a page is opened or the window becomes active, and its last answer
+     is older than five minutes (`STALE`; the clock goes on while the
+     phone sleeps);
+   - the server is back after being offline: the pages with an error or
+     with only what is on the phone, all of them when something watched
+     offline was sent, and only after that. Not on every change of route:
+     a request that fails looks for the route again, and the page would
+     load without end;
+   - **Refresh**, first in the main menu, F5 or Ctrl+R: the page on
+     screen, on the main page the sidebar's libraries too. A toast says
+     "Refreshed" or what went wrong, as often nothing else changes. Offline
+     it looks for the server first. On the phone the menu is in the
+     sidebar; a film's or show's page loads each time it is opened.
 
 # Review checklist
 

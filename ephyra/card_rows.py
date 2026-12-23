@@ -8,11 +8,14 @@ LINES = 2
 
 class CardRows(widgets.CardFlow):
     """Two lines of cards, however many the width puts on a line; at
-    least `at_least` cards. `more` is true while items are left out."""
+    least `at_least` cards. `more` is true while items are left out.
+    `width`: of the rows these replace, 0 without any; with fewer cards
+    than those the page would shrink for a moment and lose its place."""
 
     more = GObject.Property(type=bool, default=False)
 
-    def __init__(self, images, items, on_activate, shape="poster", at_least=0):
+    def __init__(self, images, items, on_activate, shape="poster", at_least=0,
+                 width=0):
         super().__init__(images, on_activate, shape)
         self.items = items
         self.at_least = at_least
@@ -20,6 +23,8 @@ class CardRows(widgets.CardFlow):
         self._fitting = 0
         # Two per line until the first allocation tells the width.
         self._fit(2)
+        if width:
+            self._fit(self._columns(width))
 
     def do_size_allocate(self, width, height, baseline):
         widgets.CardFlow.do_size_allocate(self, width, height, baseline)

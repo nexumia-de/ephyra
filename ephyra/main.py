@@ -66,6 +66,7 @@ class Application(Adw.Application):
         for name, callback in (("about", self._on_about),
                                ("preferences", self._on_preferences),
                                ("search", self._on_search),
+                               ("refresh", self._on_refresh),
                                ("show-downloads", self._on_show_downloads),
                                ("quit", lambda *_: self.quit())):
             action = Gio.SimpleAction.new(name, None)
@@ -79,6 +80,7 @@ class Application(Adw.Application):
         self.set_accels_for_action("app.quit", ["<Control>q"])
         self.set_accels_for_action("app.preferences", ["<Control>comma"])
         self.set_accels_for_action("app.search", ["<Control>f"])
+        self.set_accels_for_action("app.refresh", ["F5", "<Control>r"])
         self.set_accels_for_action("app.show-downloads", ["<Control>d"])
         for n in range(10):
             self.set_accels_for_action(f"app.show-view({n})",
@@ -136,6 +138,10 @@ class Application(Adw.Application):
     def _on_search(self, *_):
         if self.props.active_window:
             self.props.active_window.show_search()
+
+    def _on_refresh(self, *_):
+        if self.props.active_window:
+            self.props.active_window.refresh()
 
     def _on_preferences(self, *_):
         window = self.props.active_window

@@ -8,6 +8,7 @@ from gi.repository import Adw, GObject, Gtk
 from ephyra import favorites, widgets
 from ephyra.card_rows import CardRows
 from ephyra.offline import search
+from ephyra.refresh import Fresh
 from ephyra.shelf_page import ShelfPage
 
 HOW = "Tap the star on the page of a movie, show or episode to find it here"
@@ -20,7 +21,7 @@ def _alone(offline):
     return offline.offline and offline.has_local()
 
 
-class FavoritesView(Gtk.Stack):
+class FavoritesView(Fresh, Gtk.Stack):
     def __init__(self, window):
         super().__init__(transition_type=Gtk.StackTransitionType.CROSSFADE)
         self.window = window
@@ -33,34 +34,38 @@ class FavoritesView(Gtk.Stack):
         self.add_named(Gtk.ScrolledWindow(
             child=self.clamp, hscrollbar_policy=Gtk.PolicyType.NEVER), "content")
 
-    def load(self):
+    def refresh(self, done=None):
+        self.load(done)
+
+    def load(self, done=None):
         """Each time the page is opened, and after a star changed."""
+        self.asked()
         self._requests += 1
         request = self._requests
         if _alone(self.window.offline):
             self._show([[] for _ in favorites.GROUPS], alone=True)
+            self.answered(alone=True, done=done)
             return
         jellyfin = self.window.connection.jellyfin
         self.window.connection.call(
             lambda: [favorites.fetch(jellyfin, group, favorites.FIRST)
                      for group in favorites.GROUPS],
-            lambda found, error: self._on_loaded(found, error, request))
+            lambda found, error: self._on_loaded(found, error, request, done))
 
-    def _on_loaded(self, found, error, request):
+    def _on_loaded(self, found, error, request, done):
         if request != self._requests or self.window.offline is None:
             return
         if error is None:
             self.window.offline.watching.learn([i for items in found for i in items])
             self._show(found)
-            return
-        if self._shown is not None:
-            return          # What is there stays, e.g. without a route.
-        old = self.get_child_by_name("error")
-        if old:
-            self.remove(old)
-        self.add_named(widgets.error_page("Can\u2019t Load Favorites", str(error),
-                                          self.load), "error")
-        self.set_visible_child_name("error")
+        elif self._shown is None:   # Else what is there stays.
+            old = self.get_child_by_name("error")
+            if old:
+                self.remove(old)
+            self.add_named(widgets.error_page("Can\u2019t Load Favorites", str(error),
+                                              self.load), "error")
+            self.set_visible_child_name("error")
+        self.answered(error, done=done)
 
     def _show(self, found, alone=False):
         """`found`: the server's items per group; those only on the phone
@@ -84,7 +89,8 @@ class FavoritesView(Gtk.Stack):
         self.set_visible_child_name("content" if sections else "empty")
 
     def _section(self, group, items):
-        rows = CardRows(self.window.images, items, self.window.show_item, group.shape)
+        rows = CardRows(self.window.images, items, self.window.show_item, group.shape,
+                        width=widgets.shown_width(self.clamp))
         section = widgets.section(group.title, rows,
                                   lambda: self.window.show_favorites(group))
         rows.bind_property("more", section.show_all, "visible",

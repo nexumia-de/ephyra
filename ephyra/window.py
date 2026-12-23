@@ -11,6 +11,7 @@ from ephyra.images import Images
 from ephyra.library_page import LibraryPage
 from ephyra.offline.service import Offline
 from ephyra.player import PlayerPage
+from ephyra.refresh import Refresher
 from ephyra.search_page import SearchPage
 from ephyra.setup import SetupPage
 from ephyra.shelf_page import ShelfPage
@@ -35,6 +36,7 @@ class Window(Adw.ApplicationWindow):
         # (docs/downloads.md); made when the library opens.
         self.offline = None
         self.nav = Adw.NavigationView()
+        self.refresher = Refresher(self)
         self.toasts = Adw.ToastOverlay(child=self.nav)
         self.set_content(self.toasts)
 
@@ -79,6 +81,7 @@ class Window(Adw.ApplicationWindow):
                 "message", lambda _d, text: self.toast(text))
             self.offline.uploads.connect("finished", lambda _u, names: self.toast(
                 upload_actions.finished_text(names)))
+            self.offline.on_reconnected = self.refresher.reconnected
             self.offline.start()
 
     def _stop_offline(self):
@@ -167,31 +170,20 @@ class Window(Adw.ApplicationWindow):
         self.marks_changed(500)
 
     def marks_changed(self, delay=0):
-        """Played marks changed (after watching, or a series or season
-        marked at once): reload every page and Home that show them, and
-        let smart downloads see them."""
-        def refresh():
-            stack = self.nav.get_navigation_stack()
-            for i in range(stack.get_n_items()):
-                page = stack.get_item(i)
-                if isinstance(page, (DetailPage, ShelfPage)):
-                    page.refresh()
-            if self.main:
-                self.main.refresh()
-            return GLib.SOURCE_REMOVE
-        GLib.timeout_add(delay, refresh)
+        """Played marks changed (after watching, or marked on a page):
+        reload every page that shows them (refresh.py), and let smart
+        downloads see them."""
+        GLib.timeout_add(delay, self.refresher.changed)
         if self.offline is not None:
             self.offline.smart.later()
 
     def favorites_changed(self):
-        """An item got a star or lost it: reload the pages of favourites."""
-        stack = self.nav.get_navigation_stack()
-        for i in range(stack.get_n_items()):
-            page = stack.get_item(i)
-            if isinstance(page, FavoritesShelf):
-                page.refresh()
-        if self.main and "favorites" in self.main.content_pages:
-            self.main.content_pages["favorites"].load()
+        """An item got a star or lost it; its own page shows that."""
+        self.refresher.changed(but=self.nav.get_visible_page())
+
+    def refresh(self):
+        """The Refresh command (F5)."""
+        self.refresher.refresh()
 
     def _on_proxy_login(self, connection, url):
         """The reverse proxy in front of the server wants its own login

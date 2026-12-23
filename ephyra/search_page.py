@@ -2,15 +2,18 @@
 phone with it; offline, what is on the phone
 (docs/local-videos.md#search). Two lines of each kind under a heading
 (docs/design.md, rule 4)."""
+import json
+
 from gi.repository import Adw, GObject, Gtk
 
 from ephyra import search_groups, widgets
 from ephyra.card_rows import CardRows
 from ephyra.offline import search as phone_search
+from ephyra.refresh import Fresh
 from ephyra.search_group_page import SearchGroupPage
 
 
-class SearchPage(Adw.NavigationPage):
+class SearchPage(Fresh, Adw.NavigationPage):
     def __init__(self, window):
         super().__init__(title="Search", tag="search")
         self.window = window
@@ -30,6 +33,12 @@ class SearchPage(Adw.NavigationPage):
             icon_name="system-search-symbolic", title="No Results",
             description="Try a different search"), "empty")
         self.stack.add_named(widgets.loading_page(), "loading")
+        # The results shown, as text.
+        self._shown = None
+        self.clamp = Adw.Clamp(maximum_size=1400)
+        self.results = Gtk.ScrolledWindow(
+            child=self.clamp, hscrollbar_policy=Gtk.PolicyType.NEVER)
+        self.stack.add_named(self.results, "results")
         view = Adw.ToolbarView(content=self.stack)
         view.add_top_bar(header)
         self.set_child(view)
@@ -48,6 +57,18 @@ class SearchPage(Adw.NavigationPage):
         self.entry.grab_focus()
 
     def _on_changed(self, *_):
+        self.results.get_vadjustment().set_value(0)
+        self._search()
+
+    def refresh(self, done=None):
+        """The same search again; its results stay until the answer."""
+        if self.stack.get_visible_child_name() in ("results", "empty"):
+            self._search(again=True, told=done)
+        elif done is not None:
+            done(None)
+
+    def _search(self, again=False, told=None):
+        self.asked()
         self._show_mode()
         term = self.entry.get_text().strip()
         self._generation += 1
@@ -57,8 +78,10 @@ class SearchPage(Adw.NavigationPage):
         offline = self.window.offline
         if offline.offline:
             self._show(term, {}, phone_search.on_phone(offline, term, downloads=True))
+            self.answered(alone=True, done=told)
             return
-        self.stack.set_visible_child_name("loading")
+        if not again:
+            self.stack.set_visible_child_name("loading")
         generation = self._generation
         jellyfin = self.window.connection.jellyfin
         answers = {}
@@ -68,7 +91,10 @@ class SearchPage(Adw.NavigationPage):
                 jellyfin, term, answers, lambda: generation == self._generation)
 
         def done(_result, error):
-            if generation != self._generation:
+            if generation != self._generation or self.window.offline is None:
+                return
+            self.answered(error, done=told)
+            if error is not None and again:
                 return
             # Videos only on the phone follow the server's of their kind; those
             # it may have are left out until it said which it has. Without
@@ -87,26 +113,25 @@ class SearchPage(Adw.NavigationPage):
 
     def _show(self, term, answers, phone):
         self.groups = search_groups.grouped(answers, phone)
-        old = self.stack.get_child_by_name("results")
-        if old:
-            self.stack.remove(old)
         if not self.groups:
             self.stack.set_visible_child_name("empty")
             return
-        # Margins and clamp as on Home.
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=30,
-                      margin_top=18, margin_bottom=24, margin_start=12,
-                      margin_end=12)
-        for group in self.groups:
-            box.append(self._section(term, group))
-        self.stack.add_named(Gtk.ScrolledWindow(
-            child=Adw.Clamp(maximum_size=1400, child=box),
-            hscrollbar_policy=Gtk.PolicyType.NEVER), "results")
+        shown = json.dumps([term, [[g.title, g.items, g.total] for g in self.groups]],
+                           sort_keys=True)
+        if shown != self._shown:
+            self._shown = shown
+            # Margins as on Home.
+            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=30,
+                          margin_top=18, margin_bottom=24, margin_start=12,
+                          margin_end=12)
+            for group in self.groups:
+                box.append(self._section(term, group))
+            self.clamp.set_child(box)
         self.stack.set_visible_child_name("results")
 
     def _section(self, term, group):
         rows = CardRows(self.window.images, group.items, self.window.show_item,
-                        group.shape)
+                        group.shape, width=widgets.shown_width(self.clamp))
         section = widgets.section(group.title, rows, lambda: self.window.nav.push(
             SearchGroupPage(self.window, term, group)))
         if group.complete:

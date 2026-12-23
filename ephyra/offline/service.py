@@ -37,6 +37,10 @@ class Offline:
         self.watching = Watching(self.downloads, self.videos)
         self.smart = SmartRunner(self.downloads, self.watching)
         self._state = connection.state
+        self._was_offline = connection.state == OFFLINE
+        # Set by the window: called with whether something watched
+        # meanwhile was sent, once the server is back.
+        self.on_reconnected = None
         self._handler = connection.connect("state-changed", self._on_state)
         self.videos.connect("scanned", lambda *_: self.match_videos())
 
@@ -84,14 +88,22 @@ class Offline:
         if self.conn.state in (route.LOCAL, route.REMOTE) and self._state != self.conn.state:
             self._reconnected()
         elif self.conn.state == OFFLINE:
+            self._was_offline = True
             # Without the server every video plays and counts on the phone.
             self.videos_matched = False
             self.videos.set_matches({})
         self._state = self.conn.state
 
     def _reconnected(self):
+        # Not when only the route changed: a page whose requests fail
+        # looks for a new route each time and would load without end.
+        back, self._was_offline = self._was_offline, False
+        waiting = len(self.downloads.outbox)
+
         def sent():
             self.smart.later()
+            if back and self.on_reconnected is not None:
+                self.on_reconnected(waiting > 0)
             # After the outbox: the hand-over compares with the server's
             # dates, which the outbox may still change.
             self.match_videos()
