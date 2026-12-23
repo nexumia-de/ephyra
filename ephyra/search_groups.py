@@ -43,27 +43,47 @@ def ask(jellyfin, term, types, start=0, limit=TOGETHER):
                           limit=limit, types=types)
 
 
-def fetch(jellyfin, term, answers, wanted=lambda: True):
-    """Fills `answers` with {item type: (first hits, how many there are)}
-    from the server and returns it. Stops asking once wanted() is false:
-    the term has changed. When a request fails, `answers` keeps what the
-    ones before it found."""
-    result = ask(jellyfin, term, ",".join(kind for _t, kind, _s in KINDS)) or {}
-    items = result.get("Items") or []
-    # Hits not among `items`; each kind may have all of them.
-    unseen = max(result.get("TotalRecordCount", 0) - len(items), 0)
-    for _title, kind, _shape in KINDS:
-        found = [i for i in items if i.get("Type") == kind]
-        answers[kind] = (found, len(found) + unseen)
-    if not unseen:
-        return answers
-    for _title, kind, _shape in KINDS:
-        if not wanted():
-            break
-        result = ask(jellyfin, term, kind, limit=FIRST) or {}
-        found = result.get("Items") or []
-        answers[kind] = (found, result.get("TotalRecordCount", len(found)))
-    return answers
+def fetch(call, jellyfin, term, done, wanted=lambda: True):
+    """Asks the server through `call` (connection.call), then done(answers,
+    error) on the main loop with {item type: (first hits, how many there
+    are)}. The kinds are asked for at the same time, not at all once
+    wanted() is false: the term has changed. Of a kind whose request
+    failed, `answers` keeps what the first one found; `error` is the
+    first failure."""
+    answers, errors, waiting = {}, [], {kind for _t, kind, _s in KINDS}
+
+    def together(result, error):
+        if error is not None:
+            done(answers, error)
+            return
+        items = (result or {}).get("Items") or []
+        # Hits not among `items`; each kind may have all of them.
+        unseen = max((result or {}).get("TotalRecordCount", 0) - len(items), 0)
+        for _title, kind, _shape in KINDS:
+            found = [i for i in items if i.get("Type") == kind]
+            answers[kind] = (found, len(found) + unseen)
+        if not unseen or not wanted():
+            done(answers, None)
+            return
+        for _title, kind, _shape in KINDS:
+            alone(kind)
+
+    def alone(kind):
+        def answered(result, error):
+            if error is not None:
+                errors.append(error)
+            elif result is not None:
+                found = result.get("Items") or []
+                answers[kind] = (found, result.get("TotalRecordCount", len(found)))
+            waiting.discard(kind)
+            if not waiting:
+                done(answers, errors[0] if errors else None)
+        # Asked again in the worker: it may have waited for a free one.
+        call(lambda: ask(jellyfin, term, kind, limit=FIRST) if wanted() else None,
+             answered)
+
+    call(lambda: ask(jellyfin, term, ",".join(kind for _t, kind, _s in KINDS)),
+         together)
 
 
 def grouped(answers, phone):
