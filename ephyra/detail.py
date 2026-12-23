@@ -1,5 +1,6 @@
 """An item's page: backdrop, facts, Play/Resume, overview, and its seasons,
 episodes, tracks or children."""
+import json
 from datetime import datetime
 
 from gi.repository import Adw, GLib, Gtk, Pango
@@ -17,6 +18,7 @@ from ephyra import (
     widgets,
 )
 from ephyra.overview import Overview
+from ephyra.refresh import Fresh
 from ephyra.track_queue import album_tracks, queue_from
 
 CONTAINERS = ("BoxSet", "Folder", "CollectionFolder", "Playlist")
@@ -35,29 +37,42 @@ def _dimmed(label):
     return label
 
 
-class DetailPage(Adw.NavigationPage):
+class DetailPage(Fresh, Adw.NavigationPage):
     def __init__(self, window, item):
         super().__init__(title=item.get("Name", ""))
         self.window = window
         self.item = item
-        self._tried_local = set()
+        self._requests = 0
+        # What the page was built from, as text.
+        self._shown = None
         self.tracks = []
         self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE)
         self.stack.add_named(widgets.loading_page(), "loading")
+        # The content is replaced in here, so that it keeps its place.
+        self.content = Adw.Bin()
+        self.stack.add_named(Gtk.ScrolledWindow(
+            hscrollbar_policy=Gtk.PolicyType.NEVER, child=self.content), "content")
         view = Adw.ToolbarView(content=self.stack)
         view.add_top_bar(Adw.HeaderBar())
         self.set_child(view)
         self.load()
 
-    def load(self):
+    def refresh(self, done=None):
+        self.load(done)
+
+    def load(self, done=None):
         conn = self.window.connection
         offline = self.window.offline
+        self.asked()
+        self._requests += 1
+        request = self._requests
         if offline.offline or offline.watching.local_only(self.item["Id"]):
             # No server, or an item the server does not know: the pages
             # are made from what is on the phone.
-            self._load_local()
+            self._load_local(done)
             return
-        conn.call(self._fetch, self._on_loaded, conn.jellyfin)
+        conn.call(self._fetch, lambda result, error: self._on_loaded(
+            result, error, request, done), conn.jellyfin)
 
     def _fetch(self, source):
         """The item, its children and Next Up from `source`: the server
@@ -85,26 +100,35 @@ class DetailPage(Adw.NavigationPage):
             item = {**item, "ChildCount": len(children)}
         return item, children, next_up
 
-    def _load_local(self):
+    def _load_local(self, done=None):
+        alone = not self.window.offline.watching.local_only(self.item["Id"])
         try:
             result = self._fetch(self.window.offline.catalog_for(self.item["Id"]))
         except HttpError as e:
-            self._on_loaded(None, e)
+            self._show(None, e)
+            self.answered(e, done=done)
         else:
-            self._on_loaded(result, None)
+            self._show(result, None)
+            self.answered(alone=alone, done=done)
 
-    def _on_loaded(self, result, error):
-        for name in ("content", "error"):
-            old = self.stack.get_child_by_name(name)
+    def _on_loaded(self, result, error, request, done):
+        offline = self.window.offline
+        if request != self._requests or offline is None:
+            return
+        if error is not None and offline.offline and offline.has_local():
+            # The server went away meanwhile.
+            self._load_local(done)
+            return
+        self._show(result, error)
+        self.answered(error, done=done)
+
+    def _show(self, result, error):
+        if error is not None:
+            if self._shown is not None:
+                return          # What is there stays.
+            old = self.stack.get_child_by_name("error")
             if old:
                 self.stack.remove(old)
-        if error is not None:
-            offline = self.window.offline
-            if offline.offline and offline.has_local() \
-                    and self.item["Id"] not in self._tried_local:
-                self._tried_local.add(self.item["Id"])
-                self._load_local()
-                return
             self.stack.add_named(widgets.error_page(
                 "Can\u2019t Load This", str(error), self.load), "error")
             self.stack.set_visible_child_name("error")
@@ -112,9 +136,12 @@ class DetailPage(Adw.NavigationPage):
         self.item, children, next_up = result
         self.window.offline.watching.learn([self.item, *children, *next_up])
         self.set_title(self.item.get("Name", ""))
-        scrolled = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER,
-                                      child=self._build(children, next_up))
-        self.stack.add_named(scrolled, "content")
+        # Without the server some buttons are off.
+        shown = json.dumps([*result, self.window.offline.offline], sort_keys=True)
+        if shown != self._shown:
+            self._shown = shown
+            widgets.keep_place(self.content)
+            self.content.set_child(self._build(children, next_up))
         self.stack.set_visible_child_name("content")
 
     # --- layout --------------------------------------------------------
@@ -303,6 +330,3 @@ class DetailPage(Adw.NavigationPage):
             self.window.play(queue.current, start, queue=queue)
         else:
             self.window.play(child, start)
-
-    def refresh(self):
-        self.load()

@@ -102,12 +102,12 @@ def test_season_page_has_its_show_and_marks_the_season(app, demo, signed_in):
     assert backdrop_key(page)[:2] == (SERIES, "Backdrop")
     toggle, = widgets_of(page, Gtk.ToggleButton)   # played, no favourite
     assert toggle.get_tooltip_text() == "Mark as Played"
-    before = page.stack.get_child_by_name("content")
+    before = page.content.get_child()
     try:
         toggle.set_active(True)
         run_until(lambda: ("POST Played", SEASON, None) in demo.user_data_calls)
         # The page loads again to show the episodes marked.
-        run_until(lambda: page.stack.get_child_by_name("content") is not before)
+        run_until(lambda: page.content.get_child() is not before)
     finally:
         demo.items[SEASON]["UserData"]["Played"] = False
     window.destroy()
@@ -124,11 +124,11 @@ def test_marking_a_season_reloads_the_series_page_below(app, demo, signed_in,
     window.show_item({"Id": SEASON, "Type": "Season", "Name": "Season 1"})
     season = window.nav.get_visible_page()
     run_until(lambda: season.stack.get_visible_child_name() == "content", 20)
-    before = series.stack.get_child_by_name("content")
+    before = series.content.get_child()
     toggle, = widgets_of(season, Gtk.ToggleButton)
     try:
         toggle.set_active(True)
-        run_until(lambda: series.stack.get_child_by_name("content") is not before)
+        run_until(lambda: series.content.get_child() is not before)
         assert looked
     finally:
         demo.items[SEASON]["UserData"]["Played"] = False

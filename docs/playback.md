@@ -286,7 +286,8 @@ Resume: after `prepared` it seeks to the stored position. Reports to the
 server[^jf-playstate]: `/Sessions/Playing` when prepared, `/Progress`
 every 10 s and on play/pause, `/Stopped` whenever a stream is left
 (above);
-afterwards the detail and home pages reload to show the new position.
+afterwards every open page that shows it loads again
+([pages stay right](design.md), rule 10).
 While playing, the app inhibits idle and suspend. Taps, double taps,
 keys and rotating: [player controls](player-controls.md).
 

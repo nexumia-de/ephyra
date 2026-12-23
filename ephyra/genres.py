@@ -29,6 +29,10 @@ class GenreSection(Gio.Menu):
         self._known = {}        # library id -> names
         self._view_id = None
 
+    def forget(self):
+        """Ask again on the next visit: new films bring new genres."""
+        self._known = {}
+
     def show(self, view_id, types, chosen):
         """`types`: the item types the library lists; `chosen`: the genre
         kept for it, in the submenu even when nothing has it any more."""

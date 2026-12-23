@@ -13,6 +13,7 @@ from ephyra.home import HomeView
 from ephyra.library import (LATEST, LIBRARY_TYPES, LibraryView, SortActions,
                             filtered, options, sort_menu)
 from ephyra.main_menu import main_menu_button
+from ephyra.refresh import Fresh
 
 NOT_OFFLINE = "Not available offline"
 SORT_AND_FILTER = "Sort and Filter"
@@ -25,6 +26,11 @@ PLACES = (("home", "Home", "go-home-symbolic"),
 def state_text(conn):
     return {route.LOCAL: "Home network", route.REMOTE: "Remote",
             CONNECTING: "Connecting…", OFFLINE: "Offline"}[conn.state]
+
+
+def _names(views):
+    """What the sidebar shows of the libraries."""
+    return [(v["Id"], v["Name"], v.get("CollectionType")) for v in views]
 
 
 class MainPage(Adw.NavigationPage):
@@ -131,12 +137,57 @@ class MainPage(Adw.NavigationPage):
             self._show_error(error, self.reload)
             return
         self.offline_mode = False
-        self.views = views or []
-        offline.index.views = self.views
-        offline.index.save()
-        self._build_sidebar()
+        self._set_views(views or [])
         self.show("home")
         self._on_state()
+
+    def _set_views(self, views):
+        """The server's libraries: in the sidebar, kept for the next
+        start without it, and on Home, which has a section for each."""
+        if _names(views) != _names(self.views) and "home" in self.content_pages:
+            self.content_pages["home"].outdate()
+        self.views = views
+        index = self.window.offline.index
+        index.views = views
+        index.save()
+        self._build_sidebar()
+
+    def refresh(self, done):
+        """The Refresh command: the libraries of the sidebar, then the
+        page on screen; the others load when they are opened.
+        done(error)."""
+        if self._views_pending:
+            return
+        self._views_pending = True
+
+        def loaded(views, error):
+            self._views_pending = False
+            if self.window.offline is None:
+                return
+            if error is not None:
+                done(error)
+                return
+            key = self.stack.get_visible_child_name()
+            if key == "error" or self.offline_mode:
+                self._on_views(views, None)
+                done(None)
+                return
+            if _names(views) != _names(self.views):
+                self._set_views(views)
+                if key in self._keys():
+                    self._select(key)
+                else:
+                    self.show("home")
+            self.genres.forget()
+            for page in self.content_pages.values():
+                if isinstance(page, Fresh):
+                    page.outdate()
+            page = self.stack.get_visible_child()
+            if isinstance(page, Fresh):
+                page.refresh(done)
+            else:
+                done(None)
+        self.conn.call(self.conn.jellyfin.views, loaded)
 
     def _enter_offline(self):
         """No server: Downloads is the first page, the libraries stay in
@@ -169,6 +220,15 @@ class MainPage(Adw.NavigationPage):
         self.sidebar_list.append(row)
         return row
 
+    def _keys(self):
+        """What the rows of the sidebar open, in their order."""
+        return [name for name, *_ in PLACES] + [v["Id"] for v in self.views]
+
+    def _select(self, key):
+        row = self.sidebar_list.get_row_at_index(self._keys().index(key))
+        if row:
+            self.sidebar_list.select_row(row)
+
     def _on_row(self, listbox, row):
         self.show(row.key)
         self.split.set_show_content(True)
@@ -178,11 +238,7 @@ class MainPage(Adw.NavigationPage):
         ("Show All" of its newest items on Home) the newest first and
         unfiltered, for this visit only: its own order is kept."""
         places = {name: title for name, title, _ in PLACES}
-        keys = list(places) + [v["Id"] for v in self.views]
-        for i, name in enumerate(keys):
-            row = self.sidebar_list.get_row_at_index(i)
-            if row and name == key:
-                self.sidebar_list.select_row(row)
+        self._select(key)
         library = key not in places
         if library:
             view = next(v for v in self.views if v["Id"] == key)
@@ -202,8 +258,9 @@ class MainPage(Adw.NavigationPage):
                 page.connect("notify::visible-child", self._update_banner)
         elif library:
             self.content_pages[key].show_options(opts)
-        if key == "favorites":
-            self.content_pages[key].load()
+        page = self.content_pages[key]
+        if key == "favorites" or (isinstance(page, Fresh) and page.stale):
+            page.refresh()
         self.stack.set_visible_child_name(key)
         self.sort_button.set_visible(library)
         title = view["Name"] if library else places[key]
@@ -234,13 +291,6 @@ class MainPage(Adw.NavigationPage):
         page = self.content_pages.get(key)
         if page is not None:
             page.show_options(opts)
-
-    def refresh(self):
-        """After playback: reload what shows progress."""
-        for key in ("home", "favorites"):
-            page = self.content_pages.get(key)
-            if page is not None:
-                page.load()
 
     def _show_error(self, error, retry):
         page = widgets.error_page("Can\u2019t Reach the Server", str(error), retry)

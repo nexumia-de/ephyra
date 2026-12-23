@@ -6,9 +6,11 @@ from ephyra import NAME
 
 
 def main_menu_button(preferences=True):
-    """`preferences=False` leaves Preferences out: they need an account."""
+    """`preferences=False` leaves out Refresh and Preferences: they need
+    an account."""
     menu = Gio.Menu()
     if preferences:
+        menu.append("_Refresh", "app.refresh")
         menu.append("_Preferences", "app.preferences")
     menu.append("_Report a Problem…", "app.report-problem")
     menu.append(f"_About {NAME}", "app.about")

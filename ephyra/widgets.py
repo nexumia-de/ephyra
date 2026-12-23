@@ -1,5 +1,7 @@
 """Shared widgets: poster cards and card grids; spinner, loading and error
 pages come from phosh_toolkit."""
+from difflib import SequenceMatcher
+
 from gi.repository import Adw, GObject, Gtk, Pango
 from phosh_toolkit.widgets import (Ratio, error_page, loading_page,  # noqa: F401
                                    spinner)
@@ -16,11 +18,29 @@ LANDSCAPE_NATURAL_WIDTH = 210
 
 
 class Item(GObject.Object):
-    """A Jellyfin item (its JSON dict) in a Gio.ListStore."""
+    """A Jellyfin item (its JSON dict) in a Gio.ListStore; the card on
+    screen follows when `data` is set again."""
+
+    data = GObject.Property(type=object)
 
     def __init__(self, data):
         super().__init__()
         self.data = data
+
+
+def update_store(store, items):
+    """Show `items` (JSON dicts) in a store of Items. What stays is the
+    same Item as before, so the grid keeps its place."""
+    old = [store.get_item(i).data["Id"] for i in range(store.get_n_items())]
+    changes = SequenceMatcher(None, old, [item["Id"] for item in items],
+                              autojunk=False).get_opcodes()
+    # From the end: the positions before a change stay right.
+    for kind, start, end, first, last in reversed(changes):
+        if kind == "equal":
+            for i in range(end - start):
+                store.get_item(start + i).data = items[first + i]
+        else:
+            store.splice(start, end - start, [Item(d) for d in items[first:last]])
 
 
 def icon_for(item):
@@ -69,6 +89,8 @@ class Artwork(Gtk.Overlay):
 
     def show(self, images_, ref, width, icon):
         """ref: (item id, kind, tag) or None."""
+        if ref is not None and ref == self._key and self.picture.get_paintable():
+            return          # The same item again, with a new mark.
         self.placeholder.set_from_icon_name(icon)
         self.placeholder.set_visible(True)
         self.picture.set_paintable(None)
@@ -186,6 +208,23 @@ class CardFlow(Gtk.FlowBox):
         self.append(card)
 
 
+def keep_place(holder):
+    """Before the content of `holder` is replaced on a page that loads
+    again: GTK would move the focus of a card that goes away, the one
+    tapped last, to the page's first one and scroll there. The page
+    itself takes it."""
+    root = holder.get_root()
+    focus = root.get_focus() if root else None
+    if focus is not None and focus.is_ancestor(holder):
+        root.set_focus(holder.get_ancestor(Gtk.ScrolledWindow))
+
+
+def shown_width(clamp):
+    """The width of what `clamp` holds, 0 while it is empty."""
+    child = clamp.get_child()
+    return child.get_width() if child else 0
+
+
 def card_box(images_, items, on_activate, shape="poster"):
     """A CardFlow with all of `items`."""
     flow = CardFlow(images_, on_activate, shape)
@@ -200,8 +239,8 @@ class CardGrid(Gtk.GridView):
     def __init__(self, images_, store, on_activate, shape="poster"):
         factory = Gtk.SignalListItemFactory()
         factory.connect("setup", lambda f, li: li.set_child(Card(images_, shape)))
-        factory.connect("bind", lambda f, li: li.get_child().set_item(
-            li.get_item().data))
+        factory.connect("bind", self._bind)
+        factory.connect("unbind", self._unbind)
         super().__init__(model=Gtk.NoSelection(model=store), factory=factory,
                          min_columns=2, max_columns=12,
                          single_click_activate=True)
@@ -211,6 +250,17 @@ class CardGrid(Gtk.GridView):
         self.add_css_class("ephyra-grid")
         self.connect("activate", lambda grid, pos: on_activate(
             store.get_item(pos).data))
+
+    @staticmethod
+    def _bind(_factory, list_item):
+        card, item = list_item.get_child(), list_item.get_item()
+        card.set_item(item.data)
+        card.following = item.connect(
+            "notify::data", lambda item, _p: card.set_item(item.data))
+
+    @staticmethod
+    def _unbind(_factory, list_item):
+        list_item.get_item().disconnect(list_item.get_child().following)
 
 
 def section(title, child, action=None):

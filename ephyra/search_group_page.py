@@ -3,11 +3,12 @@ loaded a page at a time (docs/design.md, rule 4)."""
 from gi.repository import Adw, Gio, Gtk
 
 from ephyra import search_groups, widgets
+from ephyra.refresh import Fresh
 
 PAGE = 100
 
 
-class SearchGroupPage(Adw.NavigationPage):
+class SearchGroupPage(Fresh, Adw.NavigationPage):
     def __init__(self, window, term, group):
         super().__init__(title=group.title, tag="search-group")
         self.window, self.term, self.group = window, term, group
@@ -31,6 +32,8 @@ class SearchGroupPage(Adw.NavigationPage):
         self.banner.connect("button-clicked", lambda *_: self.load_more())
         view.add_top_bar(self.banner)
         self.set_child(view)
+        self._generation = 0
+        self.asked()
         self._add(group.found)
         # A tall window may show all of the first hits without scrolling.
         self.load_more()
@@ -49,18 +52,47 @@ class SearchGroupPage(Adw.NavigationPage):
         self.store.splice(self.store.get_n_items(), 0,
                           [widgets.Item(data) for data in items])
 
+    def refresh(self, done=None):
+        """The hits shown so far again, in one request."""
+        if self.window.offline.offline:
+            self.answered(alone=True, done=done)
+            return
+        self.asked()
+        self._generation += 1
+        generation = self._generation
+        self.loading = True
+        jellyfin = self.window.connection.jellyfin
+
+        def loaded(result, error):
+            if generation != self._generation:
+                return
+            self.loading = False
+            if error is None:
+                items = result.get("Items") or []
+                self._asked = len(items)
+                self._total = result.get("TotalRecordCount", 0) if items else 0
+                phone = self.group.phone if self._complete() else []
+                widgets.update_store(self.store, items + phone)
+            self.answered(error, done=done)
+        self.window.connection.call(
+            lambda: search_groups.ask(jellyfin, self.term, self.group.kind,
+                                      0, max(self._asked, PAGE)) or {}, loaded)
+
     def load_more(self):
         if self.loading or self._complete():
             return
         self.loading = True
         self.banner.set_revealed(False)
         jellyfin, start = self.window.connection.jellyfin, self._asked
+        generation = self._generation
         self.window.connection.call(
             lambda: search_groups.ask(jellyfin, self.term, self.group.kind,
                                       start, PAGE),
-            self._on_loaded)
+            lambda result, error: self._on_loaded(generation, result, error))
 
-    def _on_loaded(self, result, error):
+    def _on_loaded(self, generation, result, error):
+        if generation != self._generation:
+            return
         self.loading = False
         if error is not None:
             self.banner.set_title(str(error))

@@ -3,6 +3,7 @@ per library in the account file (docs/design.md, "Libraries")."""
 from gi.repository import Adw, Gio, GLib, Gtk
 
 from ephyra import widgets
+from ephyra.refresh import Fresh
 
 # Item types a library grid lists, by the library's collection type.
 LIBRARY_TYPES = {"movies": "Movie", "tvshows": "Series",
@@ -142,7 +143,7 @@ class SortActions(Gio.SimpleActionGroup):
         self.on_changed(self.view_id, opts)
 
 
-class LibraryView(Gtk.Stack):
+class LibraryView(Fresh, Gtk.Stack):
     """All items of a library, a page at a time, in the order and with
     the filters of `opts` (options()). A `view` without an id stands for
     all libraries of its kind (library_page.py)."""
@@ -153,6 +154,8 @@ class LibraryView(Gtk.Stack):
         self.store = Gio.ListStore.new(widgets.Item)
         self.total = None
         self.loading = False
+        # The cards are being loaded again; the end was reached meanwhile.
+        self._refreshing = self._more = False
         # Answers to an earlier sort order are dropped.
         self._generation = 0
         # The cards' own 3 px padding makes the 15 px of Home's sections.
@@ -175,7 +178,7 @@ class LibraryView(Gtk.Stack):
     def reload(self):
         """From the start, after the sort order or a filter changed."""
         self._generation += 1
-        self.loading = False
+        self.loading = self._refreshing = self._more = False
         self.total = None
         self.store.remove_all()
         self.scrolled.get_vadjustment().set_value(0)
@@ -184,33 +187,57 @@ class LibraryView(Gtk.Stack):
 
     def _on_edge(self, scrolled, position):
         if position == Gtk.PositionType.BOTTOM:
+            self._more = self._refreshing
             self.load_more()
+
+    def refresh(self, done=None):
+        """Load what is there again, in one request."""
+        if self.window.offline.offline and self.store.get_n_items():
+            self.answered(alone=True, done=done)
+            return
+        # The answer with the next page is dropped: ask for it after this.
+        if self.loading and not self._refreshing:
+            self._more = self.store.get_n_items() > 0
+        self._generation += 1
+        self.loading = self._refreshing = True
+        count = self.store.get_n_items()
+        # A new item may be the last one: with all cards there, nothing
+        # else would ask for it.
+        self._ask(0, count + PAGE if count == self.total else max(count, PAGE), done)
 
     def load_more(self):
         if self.loading or (self.total is not None
                             and self.store.get_n_items() >= self.total):
             return
         self.loading = True
+        self._ask(self.store.get_n_items(), PAGE)
+
+    def _ask(self, start, limit, done=None):
+        if not start:
+            self.asked()
         types = LIBRARY_TYPES.get(self.view.get("CollectionType"))
         sort, order, filters = query(self.opts)
         genre = self.opts["genre"] or None
         jellyfin = self.window.connection.jellyfin
         generation = self._generation
         self.window.connection.call(
-            lambda: jellyfin.items(self.view["Id"], self.store.get_n_items(),
-                                   PAGE, types, bool(types), sort=sort,
-                                   order=order, filters=filters,
+            lambda: jellyfin.items(self.view["Id"], start, limit, types, bool(types),
+                                   sort=sort, order=order, filters=filters,
                                    genres=genre),
-            lambda result, error: self._on_loaded(generation, result, error))
+            lambda result, error: self._on_loaded(generation, start, result,
+                                                  error, done))
 
-    def _on_loaded(self, generation, result, error):
+    def _on_loaded(self, generation, start, result, error, done):
         if generation != self._generation:
             return
-        self.loading = False
+        self.loading = self._refreshing = False
         if error is not None:
-            if self.store.get_n_items():
+            if start:
                 self.window.toast(str(error))
                 return
+            self.answered(error, done=done)
+            if self.store.get_n_items():
+                return          # What is there stays.
             old = self.get_child_by_name("error")
             if old:
                 self.remove(old)
@@ -219,10 +246,17 @@ class LibraryView(Gtk.Stack):
             self.set_visible_child_name("error")
             return
         self.total = result.get("TotalRecordCount", 0)
-        for data in result.get("Items", []):
-            self.store.append(widgets.Item(data))
+        items = result.get("Items", [])
+        if start:
+            self.store.splice(start, 0, [widgets.Item(data) for data in items])
+        else:
+            widgets.update_store(self.store, items)
+            self.answered(done=done)
         if self.store.get_n_items():
             self.set_visible_child_name("content")
+            if self._more:
+                self._more = False
+                self.load_more()
             return
         old = self.get_child_by_name("empty")
         if old:
