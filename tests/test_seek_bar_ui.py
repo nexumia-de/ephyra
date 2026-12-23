@@ -193,6 +193,19 @@ def test_touching_the_thumb_without_moving_it_does_not_jump(player, pointer):
     assert not player.seek_bar.held and player.jumps == []
 
 
+def test_a_drag_that_is_taken_away_puts_the_thumb_back(player, pointer):
+    """As a cancelled touch, which a mouse can't make: the bar goes away
+    under the pointer. Paused, the video itself does not move the thumb."""
+    player.media.pause()
+    wait(300)
+    drag(player, pointer, [0.3, 0.8])
+    assert player.scale.get_value() == pytest.approx(24, abs=1)
+    player.scale.set_visible(False)
+    wait(100)
+    assert not player.seek_bar.held and player.jumps == []
+    assert player.scale.get_value() == pytest.approx(player.position(), abs=0.1)
+
+
 def test_a_stream_that_cannot_jump_keeps_its_thumb(player, pointer):
     player.media.seekable = False
     drag(player, pointer, [0.5, 0.8])

@@ -780,7 +780,12 @@ class PlayerPage(Adw.NavigationPage):
         if self.stopped:
             return
         self._show_controls()
-        if not held and self.media and self.media.get_ended():
+        if held or not self.media:
+            return
+        # Let go without a jump (a touch the system took over): paused,
+        # nothing else would bring the thumb back to the video.
+        self.seek_bar.show_position(self.position())
+        if self.media.get_ended():
             # It ended meanwhile, and no jump back made it play again.
             self._on_ended()
 

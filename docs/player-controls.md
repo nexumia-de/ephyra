@@ -83,7 +83,8 @@ Code: `ephyra/seek_bar.py` (the bar and the time above it), `PlayerPage`
   next one until the bar is let go: a jump back then plays on, anything
   else ends it.
 - Touching the thumb without moving it does not jump, nor does a touch
-  the system takes over (`TOUCH_CANCEL`). A stream that can't jump keeps
+  the system takes over (`TOUCH_CANCEL`); the thumb then goes back to
+  where the video is, also while paused. A stream that can't jump keeps
   its thumb where the video is.
 - Press and release come from a `GtkEventControllerLegacy` in the capture
   phase: `GtkRange`'s own gestures claim the press, which ends any other
@@ -316,7 +317,9 @@ touch-sized controls.
 # Open
 
 - Dragging the seek bar with a finger on the phone: the tests have a mouse
-  pointer only, no touch.
+  pointer only. Touch events from Chromium through GTK's Broadway backend
+  dragged it with one jump (2026-12-23, by hand); a cancelled touch did not
+  come through there.
 
 - Albums with a real server: whether Jellyfin keeps a position for
   music tracks (Resume then goes on inside the track) or only marks
