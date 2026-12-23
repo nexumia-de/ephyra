@@ -144,6 +144,12 @@ button.ephyra-show-more:hover > label {
   border-radius: 999px;
 }
 
+/* Dragging the seek bar: the time it stands for, above the thumb. */
+.ephyra-seek-time {
+  padding: 3px 12px;
+  border-radius: 12px;
+}
+
 /* Spinner and "Converting on the server…" while a stream starts. */
 .ephyra-waiting {
   padding: 18px 24px;

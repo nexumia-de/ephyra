@@ -35,8 +35,11 @@ After `bash ../phosh-toolkit/setup.sh`:
 
 ```sh
 sudo apt-get install gir1.2-soup-3.0 gir1.2-secret-1 gir1.2-gstreamer-1.0 \
-  gstreamer1.0-plugins-good gstreamer1.0-libav python3-pytest python3-cairo xvfb
+  gstreamer1.0-plugins-good gstreamer1.0-libav python3-pytest python3-cairo xvfb libxtst6
 ```
+
+`libxtst6` moves the real pointer of the seek bar tests
+(`tests/pointer.py`); without it they are skipped.
 
 The cloud image's default `python3` (3.13) has no `gi`; use
 `/usr/bin/python3.12`.

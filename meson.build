@@ -55,6 +55,7 @@ python.install_sources(
   'ephyra/search_group_page.py',
   'ephyra/search_groups.py',
   'ephyra/search_page.py',
+  'ephyra/seek_bar.py',
   'ephyra/segments.py',
   'ephyra/series_header.py',
   'ephyra/sessions.py',
