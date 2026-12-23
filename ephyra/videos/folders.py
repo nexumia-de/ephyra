@@ -61,7 +61,9 @@ class VideoFolders(FolderList):
         account.video_folders = list(self.paths)
         account.video_folders_off = [p for p in self.paths if p in self.off]
         account.video_default_on = self.default_on
-        account.video_default_listed = self.default_path is not None
+        # A system without a Videos folder now is not the user removing it.
+        if self.videos_path:
+            account.video_default_listed = self.default_path is not None
 
 
 def rescan(videos, account, done=None):

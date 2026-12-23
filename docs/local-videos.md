@@ -35,7 +35,8 @@ add), `preferences_library.py`.
   `VideoFolders` (`videos/folders.py`) is the list; the account file keeps
   `video_folders`, `video_folders_off` (those switched off),
   `video_default_on` and `video_default_listed` (`~/Videos`). A file from
-  before #121 opens with the folders it had. The switches are here and
+  before #121 opens with the folders it had, and saving while the system
+  has no Videos folder does not count as removing it. The switches are here and
   not in the toolkit until a second app wants them. A folder inside
   another listed one is still scanned with that one when it is switched
   off or removed. The manifest has `--filesystem=xdg-videos:ro` for

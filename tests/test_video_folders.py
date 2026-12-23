@@ -96,6 +96,17 @@ def test_a_folder_added_again_is_on(home_videos, tmp_path):
     assert shown(reopened(listed)) == [(home_videos, True), (a, True)]
 
 
+def test_a_system_without_a_videos_folder_does_not_count_as_removing_it(home_videos, tmp_path,
+                                                                        monkeypatch):
+    a, account = card(tmp_path), settings.Account()
+    with monkeypatch.context() as without:
+        without.setattr(toolkit_folders.GLib, "get_user_special_dir", lambda kind: None)
+        listed = VideoFolders(account)
+        assert listed.add(a) and shown(listed) == [(a, True)]
+        listed.store(account)
+    assert shown(VideoFolders(account)) == [(home_videos, True), (a, True)]
+
+
 @pytest.mark.parametrize("default_on", [True, False])
 def test_the_account_file_of_v0_7_0_opens_with_the_same_folders(home_videos, tmp_path,
                                                                 default_on):
