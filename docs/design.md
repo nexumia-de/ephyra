@@ -61,7 +61,15 @@ widgets. Decision and trade-offs: [Jellyfin look](decisions/jellyfin-style.md).
    button, the library by Date Added, newest first and unfiltered, for
    that visit only: opened from the sidebar the library has its own
    order again, unless the order or a filter was changed during the
-   visit. Library grids keep Home's 12 px side
+   visit.
+   **Search** (#116) has a heading per kind, only for those with hits:
+   Movies, Shows, Episodes, Albums, Songs, then Collections, which are
+   the least searched for. Each shows two lines as on Home, episodes as
+   16:9 cards; Show All opens a page with every hit of that kind, the
+   search term under its title (`ephyra/search_group_page.py`). One
+   request finds everything when there are at most 60 hits; with more,
+   each kind is asked for by itself, so that a common word in episode
+   titles cannot push out a film (`ephyra/search_groups.py`). Library grids keep Home's 12 px side
    margin (15 px with the cards' own padding) and its window background:
    `gridview.ephyra-grid { background: none; }` replaces the grid view's
    own sheet, which looked like a darker panel in dark style (#90).

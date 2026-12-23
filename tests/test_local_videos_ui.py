@@ -182,12 +182,17 @@ def cards(page):
 def search(window, term):
     window.show_search()
     page = window.nav.get_visible_page()
-    page.store.remove_all()
+    page.stack.set_visible_child_name("start")
     page.entry.set_text(term)
     page._on_changed()
     run_until(lambda: page.stack.get_visible_child_name() in ("results", "empty"), 10)
-    run_until(lambda: len(cards(page)) == page.store.get_n_items(), 5)
+    run_until(lambda: cards(page), 5)
     return page
+
+
+def found(page):
+    """{heading: its items}"""
+    return {group.title: group.items for group in page.groups}
 
 
 def test_search_shows_the_videos_only_on_the_phone_after_the_servers(app, demo, monkeypatch, tree):
@@ -196,10 +201,10 @@ def test_search_shows_the_videos_only_on_the_phone_after_the_servers(app, demo, 
     run_until(lambda: window.main is not None and conn.state == REMOTE)
     run_until(lambda: window.offline.videos_matched, 10)
     page = search(window, "al")
-    names = [page.store.get_item(i).data["Name"] for i in range(page.store.get_n_items())]
+    names = {title: [i["Name"] for i in items] for title, items in found(page).items()}
     # The server's Harbour Tales once, the phone's Alien last, with its mark.
-    assert names[-1] == "Alien" and "Salt and Iron" in names
-    assert names.count("Harbour Tales") == 1
+    assert names["Movies"][-1] == "Alien" and "Salt and Iron" in names["Movies"]
+    assert names["Shows"] == ["Harbour Tales"]
     shown = dict(cards(page))
     assert shown["Alien"].phone.get_visible()
     assert shown["Alien"].phone.get_tooltip_text() == "Only on this phone"
@@ -208,7 +213,7 @@ def test_search_shows_the_videos_only_on_the_phone_after_the_servers(app, demo, 
     # Harbour Tales would come again: the folders are left out until then.
     window.offline.videos_matched = False
     page = search(window, "al")
-    items = [page.store.get_item(i).data for i in range(page.store.get_n_items())]
+    items = [i for group in found(page).values() for i in group]
     assert items and not any(i.get("LocalOnly") for i in items)
     window.destroy()
 

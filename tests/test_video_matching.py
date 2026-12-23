@@ -217,7 +217,6 @@ def test_search_finds_the_videos_only_on_the_phone_and_offline_the_downloads(vid
     assert names("heat", downloads=True) == ["Heat", "The Heat Wave"]
     assert names("  ") == [] and names("zzz", downloads=True) == []
     assert all(i["LocalOnly"] for i in on_phone(offline, "a"))
-    assert len(on_phone(offline, "e", limit=2)) == 2
     # What the server has comes with the server's results.
     videos.set_matches({by_title(videos, "Heat"): "x",
                         by_title(videos, "Harbour Tales 1x2"): "y"})

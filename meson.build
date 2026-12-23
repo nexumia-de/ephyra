@@ -43,6 +43,8 @@ python.install_sources(
   'ephyra/preferences_uploads.py',
   'ephyra/rotator.py',
   'ephyra/screen_off.py',
+  'ephyra/search_group_page.py',
+  'ephyra/search_groups.py',
   'ephyra/search_page.py',
   'ephyra/segments.py',
   'ephyra/series_header.py',
