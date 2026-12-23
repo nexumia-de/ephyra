@@ -97,7 +97,8 @@ fallback keeps the accent.
 ## A newer libadwaita
 
 What looks different with the runtime's libadwaita (CSS variables,
-`.osd`) can be tested here with conda-forge's packages (GTK 4.24 and
+`.osd`) and what its PyGObject does differently (a shown widget may have
+no Python object, `tests/test_shared_buttons_ui.py`) can be tested here with conda-forge's packages (GTK 4.24 and
 libadwaita 1.9 on 2026-12-23; host `conda.anaconda.org`; about 1 min).
 Nothing of it is part of the app.
 
