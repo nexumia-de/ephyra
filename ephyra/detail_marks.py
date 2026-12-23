@@ -4,7 +4,7 @@ the server, or offline in the downloads' outbox
 second tap brings back offers Undo (ephyra/marks.py)."""
 from gi.repository import Adw, GLib, Gtk
 
-from ephyra import detail_downloads
+from ephyra import detail_downloads, errors
 from ephyra.marks import Mark
 
 UNDO_SECONDS = 8
@@ -83,7 +83,7 @@ def _star(window, item_id, toggle):
 
     def done(result, error):
         if error is not None:
-            window.toast(str(error))
+            window.toast(errors.message(error))
             toggle.show_state(not state)
             return
         if isinstance(result, dict):
@@ -120,7 +120,7 @@ def _mark(window, item, toggle):
 
     def done(result, error):
         if error is not None:
-            window.toast(str(error))
+            window.toast(errors.message(error))
             toggle.show_state(not state)
             offline.smart.release()
             return
@@ -188,7 +188,7 @@ def _undo(window, mark, toggle, here=None):
 
     def done(answers, error):
         if error is not None:
-            _offer(window, f"Can\u2019t undo: {error}", "Try Again",
+            _offer(window, errors.because("Can\u2019t undo", error), "Try Again",
                    lambda: _undo(window, mark, toggle))
             return
         for item_id, data in answers.items():

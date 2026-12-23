@@ -6,7 +6,7 @@ from gi.repository import Adw, GObject, Gtk, Pango
 from phosh_toolkit.widgets import (Ratio, error_page, loading_page,  # noqa: F401
                                    spinner)
 
-from ephyra import images, text
+from ephyra import errors, images, text
 
 POSTER_WIDTH = 150      # two columns at 360 px
 LANDSCAPE_WIDTH = 150   # two per row at 360 px: 2 × (150 + 6 padding) + 12 + 24
@@ -282,6 +282,26 @@ def section(title, child, action=None):
     box.append(header)
     box.append(child)
     return box
+
+
+def show_load_error(stack, title, error, retry):
+    """Show the "error" page of `stack`: `title`, what `error` means for the
+    user, Try Again and, for a connection error, the technical message
+    behind Details."""
+    page = error_page(title, errors.message(error), retry)
+    technical = errors.details(error)
+    if technical:
+        button = page.get_child()
+        page.set_child(None)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
+        box.append(button)
+        box.append(details_toggle(technical))
+        page.set_child(box)
+    old = stack.get_child_by_name("error")
+    if old:
+        stack.remove(old)
+    stack.add_named(page, "error")
+    stack.set_visible_child_name("error")
 
 
 def details_toggle(details):

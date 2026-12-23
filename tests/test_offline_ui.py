@@ -231,10 +231,26 @@ def test_signing_out_can_keep_or_remove_the_downloads(app, demo, monkeypatch):
                         lambda alert, _parent: shown.append(alert))
     dialog._on_sign_out()
     assert shown[0].has_response("remove")
+    assert shown[0].get_body().startswith("You need your password to sign in again.")
     dialog._on_sign_out_response(None, "remove")
     assert window.offline is None and not conn.account.signed_in
     assert not len(Index(root))
     assert not (root / "items").exists() or not any((root / "items").rglob("*.mkv"))
+    window.destroy()
+
+
+def test_a_smart_download_says_so_under_its_name(app, demo, monkeypatch):
+    # Beside it, the word made "S1:E4 · Episode 4" wrap at 360 px (#127).
+    window, conn = window_for(app, demo, monkeypatch, seed=True)
+    run_until(lambda: window.main is not None and conn.state == REMOTE)
+    window.offline.index.get(EPISODE).smart = True
+    window.main.show("downloads")
+    page = window.main.content_pages["downloads"]
+    page._rebuild()
+    row = page._rows[EPISODE]
+    assert row.get_subtitle().endswith(" · Smart")
+    assert "Smart" not in page._rows[MOVIE].get_subtitle()
+    assert [text for text in labels(row) if text and "Smart" in text] == [row.get_subtitle()]
     window.destroy()
 
 
@@ -261,7 +277,9 @@ def test_one_try_again_while_an_error_page_shows(app, demo, monkeypatch):
     assert not main.banner.get_revealed()
     page = movies.get_child_by_name("error")
     assert page.get_title() == "Can’t Load the Library"
-    assert [w for w in walk(page) if isinstance(w, Gtk.Button)] == [page.get_child()]
+    # One to try again; the other shows the details.
+    _again, details = [w for w in walk(page) if isinstance(w, Gtk.Button)]
+    assert "Details" in labels(details)
     # Home still shows what it loaded: there the banner is the only button.
     main.show("home")
     assert main.banner.get_revealed()
@@ -274,7 +292,7 @@ def test_error_page_without_libraries_hides_the_banner(app, demo, monkeypatch):
     run_until(lambda: conn.state == OFFLINE)
     main = window.main
     run_until(lambda: main.stack.get_visible_child_name() == "error")
-    assert main.stack.get_visible_child().get_title() == "Can’t Reach the Server"
+    assert main.stack.get_visible_child().get_title() == "Can’t Load Your Libraries"
     assert not main.banner.get_revealed()
     window.destroy()
 

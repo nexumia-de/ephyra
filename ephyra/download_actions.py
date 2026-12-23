@@ -3,6 +3,7 @@ Undo toast, retrying, cancelling (docs/downloads.md). Removing acts at
 once; the files go when the toast has gone."""
 from gi.repository import Adw, GLib
 
+from ephyra import errors
 from ephyra.offline import manager
 
 
@@ -55,7 +56,7 @@ def add_all(window, items):
     def done(error):
         if error is not None and not told:
             told.append(error)
-            window.toast(f"Can\u2019t download: {error}")
+            window.toast(errors.because("Can\u2019t download", error))
     for item in items:
         window.offline.downloads.add(item, done=done)
 
@@ -121,7 +122,7 @@ def _ask_new_name(window, item_id):
         if response == "rename":
             window.offline.downloads.save_under_new_name(
                 item_id, lambda error: error is not None
-                and window.toast(f"Can\u2019t download: {error}"))
+                and window.toast(errors.because("Can\u2019t download", error)))
     dialog.connect("response", answered)
     dialog.present(window)
 

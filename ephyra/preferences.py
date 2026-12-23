@@ -164,7 +164,7 @@ class PreferencesDialog(Adw.PreferencesDialog):
     def _on_sign_out(self, *_):
         dialog = Adw.AlertDialog(
             heading="Sign Out?",
-            body="Home Cinema forgets your access token. The server address, "
+            body="You need your password to sign in again. The server address, "
                  "certificate and upload folder stay.")
         if self.connection_page.unsaved:
             dialog.set_body(dialog.get_body() + " Unsaved changes are discarded.")

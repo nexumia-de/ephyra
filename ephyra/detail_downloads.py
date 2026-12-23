@@ -3,7 +3,7 @@ episode, one per season with the state of its episode rows, and the
 Smart Downloads switch of a series (docs/downloads.md)."""
 from gi.repository import Adw, GLib, Gtk
 
-from ephyra import download_actions, text
+from ephyra import download_actions, errors, text
 from ephyra.offline import manager, smart, summary
 
 NOT_OFFLINE = "Not available offline"
@@ -58,7 +58,7 @@ def item_controls(window, item):
         state, _fraction = offline.downloads.state(item_id)
         if state == manager.NONE:
             offline.downloads.add(item, done=lambda error: error is not None
-                                  and window.toast(f"Can\u2019t download: {error}"))
+                                  and window.toast(errors.because("Can\u2019t download", error)))
         elif state in summary.STOPPED:
             download_actions.retry(window, item_id)
         elif state in (manager.READY, manager.UNAVAILABLE):

@@ -126,12 +126,8 @@ class DetailPage(Fresh, Adw.NavigationPage):
         if error is not None:
             if self._shown is not None:
                 return          # What is there stays.
-            old = self.stack.get_child_by_name("error")
-            if old:
-                self.stack.remove(old)
-            self.stack.add_named(widgets.error_page(
-                "Can\u2019t Load This", str(error), self.load), "error")
-            self.stack.set_visible_child_name("error")
+            widgets.show_load_error(self.stack, "Can\u2019t Load This", error,
+                                    self.load)
             return
         self.item, children, next_up = result
         self.window.offline.watching.learn([self.item, *children, *next_up])

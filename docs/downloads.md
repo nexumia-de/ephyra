@@ -225,7 +225,7 @@ Downloads). Movies are listed under "Movies", series with their episodes
 under "Shows", both sorted by name; a heading without downloads is left
 out. Each has size or progress ("Downloading 35 %", "Waiting for a
 network that is allowed", "Failed: … · tap to try again"); smart
-downloads are marked "Smart" and a series with Smart Downloads shows "3
+downloads say so under their name ("46 min · 1.2 GB · Smart", #127) and a series with Smart Downloads shows "3
 of 3 kept". Until all its downloads are finished a series says instead
 "4 episodes · 1 of 4 done", with "· 1 stopped" for failed or paused ones. A banner says when the queue waits for a sign-in or when
 smart downloads paused because the space limit was reached.

@@ -115,10 +115,9 @@ def test_tracks_and_choice():
     stream = playback.choose(ITEM, info, "dev", "tok")
     source = stream.source
     # External audio files are not in the played stream.
-    assert playback.audio_tracks(source) == [(1, "English - Vorbis"),
-                                             (2, "German - Vorbis")]
-    assert playback.subtitle_tracks(source) == [(4, "English - SRT"),
-                                                (5, "German - PGS (converted on the server)")]
+    assert playback.audio_tracks(source) == [(1, "English", ""), (2, "German", "")]
+    assert playback.subtitle_tracks(source) == [
+        (4, "English", ""), (5, "German", "Converted on the server")]
     assert stream.audio_position == 1
     assert stream.subtitle_path == "/Videos/abc/src/Subtitles/4/0/Stream.srt"
     report = stream.report(1)

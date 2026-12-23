@@ -6,7 +6,7 @@ import json
 
 from gi.repository import Adw, GObject, Gtk
 
-from ephyra import search_groups, widgets
+from ephyra import errors, search_groups, widgets
 from ephyra.card_rows import CardRows
 from ephyra.offline import search as phone_search
 from ephyra.refresh import Fresh
@@ -27,11 +27,11 @@ class SearchPage(Fresh, Adw.NavigationPage):
         self.stack = Gtk.Stack()
         self.start = Adw.StatusPage(icon_name="system-search-symbolic",
                                     title="Search Your Library")
+        self.empty = Adw.StatusPage(icon_name="system-search-symbolic",
+                                    title="No Results")
         self._show_mode()
         self.stack.add_named(self.start, "start")
-        self.stack.add_named(Adw.StatusPage(
-            icon_name="system-search-symbolic", title="No Results",
-            description="Try a different search"), "empty")
+        self.stack.add_named(self.empty, "empty")
         self.stack.add_named(widgets.loading_page(), "loading")
         # The results shown, as text.
         self._shown = None
@@ -51,6 +51,8 @@ class SearchPage(Fresh, Adw.NavigationPage):
         self.entry.set_placeholder_text("Search This Device" if offline else "Search Library")
         self.start.set_description("Offline · Finds downloads and videos on this device"
                                    if offline else None)
+        self.empty.set_description("Offline · Only this device was searched"
+                                   if offline else "Try a different search")
 
     def _on_shown(self, *_):
         self._show_mode()
@@ -62,7 +64,7 @@ class SearchPage(Fresh, Adw.NavigationPage):
 
     def refresh(self, done=None):
         """The same search again; its results stay until the answer."""
-        if self.stack.get_visible_child_name() in ("results", "empty"):
+        if self.stack.get_visible_child_name() in ("results", "empty", "error"):
             self._search(again=True, told=done)
         elif done is not None:
             done(None)
@@ -76,6 +78,10 @@ class SearchPage(Fresh, Adw.NavigationPage):
             self.stack.set_visible_child_name("start")
             return
         offline = self.window.offline
+        if offline.offline and not offline.has_local():
+            self._show_error(self.window.connection.error)
+            self.answered(alone=True, done=told)
+            return
         if offline.offline:
             self._show(term, {}, phone_search.on_phone(offline, term, downloads=True))
             self.answered(alone=True, done=told)
@@ -103,13 +109,26 @@ class SearchPage(Fresh, Adw.NavigationPage):
             mine = phone_search.on_phone(offline, term, downloads=alone,
                                          videos=alone or offline.videos_matched)
             if error is not None:
-                self.window.toast(str(error))
                 if alone and not mine:
-                    self.stack.set_visible_child_name("start")
+                    self._show_error(error)
                     return
+                self.window.toast(errors.message(error))
             self._show(term, answers, mine)
 
         self.window.connection.call(search, done)
+
+    def _show_error(self, error):
+        widgets.show_load_error(self.stack, "Can\u2019t Search", error,
+                                self._try_again)
+
+    def _try_again(self):
+        """Offline, look for the server first."""
+        if not self.window.offline.offline:
+            self._search()
+            return
+        self.stack.set_visible_child_name("loading")
+        self.window.connection.resolve(
+            lambda _error: self.window.offline and self._search())
 
     def _show(self, term, answers, phone):
         self.groups = search_groups.grouped(answers, phone)

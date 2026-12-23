@@ -200,12 +200,6 @@ class DownloadsPage(Gtk.Stack):
                             title_lines=2)
         row.set_subtitle(GLib.markup_escape_text(self._subtitle(record.id, jobs)))
         row.add_prefix(widgets.thumbnail(self.window.images, item, landscape=episode))
-        if record.smart:
-            tag = Gtk.Label(label="Smart", valign=Gtk.Align.CENTER,
-                            tooltip_text="Downloaded by Smart Downloads")
-            tag.add_css_class("caption")
-            tag.add_css_class("dimmed")
-            row.add_suffix(tag)
         remove = Gtk.Button(icon_name="user-trash-symbolic", valign=Gtk.Align.CENTER,
                             tooltip_text="Remove Download")
         remove.update_property([Gtk.AccessibleProperty.LABEL],
@@ -228,6 +222,8 @@ class DownloadsPage(Gtk.Stack):
         run = text.duration(item.get("RunTimeTicks"))
         if state == manager.READY and run:
             line = f"{run} · {line}"
+        if record and record.smart:
+            line = f"{line} · Smart"
         return line if record else ""
 
     def _on_activated(self, _row, item_id, item):

@@ -11,7 +11,7 @@ from ephyra import playback, subtitles
 log = logging.getLogger("ephyra.player")
 
 EVERY = 100   # ms between updates
-MARGIN = {False: 24, True: 104}   # below the video, above the controls
+EDGE = 24     # px from the bottom of the video while the controls are hidden
 
 
 class SubtitleView:
@@ -29,13 +29,14 @@ class SubtitleView:
         self.label = Gtk.Label(wrap=True, justify=Gtk.Justification.CENTER,
                                halign=Gtk.Align.CENTER, valign=Gtk.Align.END,
                                margin_start=12, margin_end=12,
-                               margin_bottom=MARGIN[False],
+                               margin_bottom=EDGE,
                                can_target=False, visible=False)
         for css in ("osd", "title-4", "ephyra-subtitle"):
             self.label.add_css_class(css)
 
-    def set_controls_visible(self, visible):
-        self.label.set_margin_bottom(MARGIN[visible])
+    def set_bottom(self, margin):
+        """Above the controls, or EDGE."""
+        self.label.set_margin_bottom(margin)
 
     def load(self, stream):
         """Fetch the subtitle `stream` has chosen, or clear it."""

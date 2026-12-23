@@ -83,3 +83,23 @@ thread than where it was created"), about one run in three.
 Host screenshots use libadwaita 1.5: the CSS variables in `style.css`
 print parser warnings and `.dimmed` has no effect; the `@define-color`
 fallback keeps the accent.
+
+## A newer libadwaita
+
+What looks different with the runtime's libadwaita (CSS variables,
+`.osd`) can be tested here with conda-forge's packages (GTK 4.24 and
+libadwaita 1.9 on 2026-12-23; host `conda.anaconda.org`; about 1 min).
+Nothing of it is part of the app.
+
+```sh
+mkdir -p /tmp/mm && cd /tmp/mm
+curl -sSL https://conda.anaconda.org/conda-forge/linux-64/micromamba-2.0.5-0.tar.bz2 | tar xj bin/micromamba
+MAMBA_ROOT_PREFIX=/tmp/mm/root ./bin/micromamba create -y -n gtk -c conda-forge python=3.12 pygobject libadwaita=1.9 "gtk4>=4.20" libsoup libsecret glib-networking gstreamer gst-plugins-base gst-plugins-good adwaita-icon-theme pytest
+```
+
+Then, in the checkout, with `PYTHONPATH` as above:
+
+```sh
+E=/tmp/mm/root/envs/gtk
+PATH=$E/bin:$PATH GI_TYPELIB_PATH=$E/lib/girepository-1.0 XDG_DATA_DIRS=$E/share:/usr/share GSETTINGS_SCHEMA_DIR=$E/share/glib-2.0/schemas GIO_MODULE_DIR=$E/lib/gio/modules GSK_RENDERER=cairo xvfb-run -a python -m pytest tests/test_player_buttons_ui.py
+```
