@@ -39,6 +39,7 @@ python.install_sources(
   'ephyra/library_page.py',
   'ephyra/main.py',
   'ephyra/main_menu.py',
+  'ephyra/marks.py',
   'ephyra/overview.py',
   'ephyra/playback.py',
   'ephyra/player.py',

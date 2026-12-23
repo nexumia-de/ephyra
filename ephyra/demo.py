@@ -428,9 +428,11 @@ def set_user_data(h, q, p, item_id):
         return h._json(None, 404)
     owner.user_data_calls.append(("POST UserData", item_id, p))
     data = owner.items[item_id].setdefault("UserData", {})
-    for key in ("Played", "PlaybackPositionTicks", "LastPlayedDate"):
-        if p and key in p:
+    for key in ("Played", "PlaybackPositionTicks", "PlayCount", "LastPlayedDate"):
+        # A null is ignored (UserDataManager.SaveUserData).
+        if p and p.get(key) is not None:
             data[key] = p[key]
+    count_up(owner, owner.items[item_id])
     h._json(data)
 
 
@@ -549,20 +551,53 @@ def report(h, q, p, path):
     h._json(None, 204)
 
 
+def mark(owner, item_id, change):
+    """Folder.MarkPlayed and MarkUnplayed: `change` for the user data of
+    every video in a folder, or of the item itself."""
+    item = owner.items[item_id]
+    videos = [i for i in owner.children(item_id, True) if not i.get("IsFolder")] \
+        if item.get("IsFolder") else [item]
+    for video in videos:
+        change(video.setdefault("UserData", {}))
+        count_up(owner, video)
+
+
+def count_up(owner, item):
+    """What the server works out from an item's data: how far it is
+    watched, and of the folders above whether all in them is."""
+    data = item["UserData"]
+    data.pop("PlayedPercentage", None)
+    if data.get("PlaybackPositionTicks") and item.get("RunTimeTicks"):
+        data["PlayedPercentage"] = round(
+            100 * data["PlaybackPositionTicks"] / item["RunTimeTicks"], 1)
+    folder = owner.items.get(item.get("ParentId"))
+    while folder is not None and folder["Type"] in ("Season", "Series"):
+        left = sum(not e.get("UserData", {}).get("Played")
+                   for e in owner.children(folder["Id"], True, "Episode"))
+        folder["UserData"].update(Played=not left, UnplayedItemCount=left)
+        folder = owner.items.get(folder.get("ParentId"))
+
+
 @route("POST", r"/UserPlayedItems/([0-9a-f]+)")
 def played(h, q, p, item_id):
-    data = h.owner.items[item_id]["UserData"]
-    data["Played"] = True
-    data["PlaybackPositionTicks"] = 0
-    if q.get("dateplayed"):
-        data["LastPlayedDate"] = q["dateplayed"]
+    def change(data):
+        # BaseItem.MarkPlayed: a date it had stays.
+        when = q.get("dateplayed") or data.get("LastPlayedDate") \
+            or "2026-12-23T12:00:00.0000000Z"
+        data.update(Played=True, PlaybackPositionTicks=0, LastPlayedDate=when,
+                    PlayCount=max(data.get("PlayCount", 0), 1))
+    mark(h.owner, item_id, change)
     h.owner.user_data_calls.append(("POST Played", item_id, q.get("dateplayed")))
-    h._json(data)
+    h._json(h.owner.items[item_id]["UserData"])
 
 
 @route("DELETE", r"/UserPlayedItems/([0-9a-f]+)")
 def unplayed(h, q, p, item_id):
-    h.owner.items[item_id]["UserData"]["Played"] = False
+    def change(data):
+        # BaseItem.MarkUnplayed.
+        data.update(Played=False, PlaybackPositionTicks=0, PlayCount=0)
+        data.pop("LastPlayedDate", None)
+    mark(h.owner, item_id, change)
     h.owner.user_data_calls.append(("DELETE Played", item_id, None))
     h._json(h.owner.items[item_id]["UserData"])
 

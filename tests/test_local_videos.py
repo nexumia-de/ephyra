@@ -225,6 +225,24 @@ def test_next_up_follows_the_last_watched_episode(videos):
     assert videos.series_items[harbour["Id"]]["UserData"]["Played"] is True
 
 
+def test_a_show_only_on_this_device_can_be_undone_too(tree, tmp_path):
+    videos = LocalVideos(tmp_path / "state")
+    videos.scan([str(tree)])
+    run_until(lambda: videos.has_videos())
+    show = next(i for i, s in videos.series_items.items() if s["Name"] == "Harbour Tales")
+    first, second, third = videos.episodes(show)
+    videos.mark(first["Id"], True)
+    videos.progress(second["Id"], 600, 2400)
+    kept = dict(videos.state)
+    before = videos.mark(show, True)
+    assert set(before) == {first["Id"], second["Id"], third["Id"]}
+    videos.favourite(third["Id"], True)
+    videos.put_back(before)
+    assert videos.state == {**kept, third["Id"]: {"IsFavorite": True}}
+    # Also after a restart.
+    assert LocalVideos(tmp_path / "state").state == videos.state
+
+
 def test_watching_keeps_position_and_played_on_the_phone_across_rescans(videos, tree, tmp_path):
     heat = next(m for m in VideoCatalog(videos).movies() if m["Name"] == "Heat")
     played, ticks = videos.progress(heat["Id"], 1200, 10200)

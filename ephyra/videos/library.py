@@ -222,12 +222,25 @@ class LocalVideos(GObject.Object):
 
     def mark(self, item_id, played):
         """Watched or not: a film, an episode, or all episodes of a season
-        or series."""
+        or series. Returns their state before, for put_back()."""
         ids = [item_id] if item_id in self.entries else [
             e["Id"] for e in self.episodes(item_id)]
+        before = {one: dict(self.state.get(one, {})) for one in ids}
         for one in ids:
             self.note(one, {"Played": bool(played), "PlaybackPositionTicks": 0},
                       changed=False)
+        self.emit("changed")
+        return before
+
+    def put_back(self, before):
+        """Undo mark(). A star given meanwhile stays."""
+        for item_id, data in before.items():
+            star = self.state.pop(item_id, {}).get("IsFavorite")
+            data = data if star is None else {**data, "IsFavorite": star}
+            if data:
+                self.state[item_id] = data
+        self._save_state()
+        self._build()
         self.emit("changed")
 
     def episodes(self, series_id, season_id=None):

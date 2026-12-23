@@ -100,14 +100,35 @@ class Watching:
             item_id, outbox.PLAYED if played else outbox.POSITION, ticks)
 
     def mark(self, item_id, played):
-        """Mark as watched or unwatched without the server."""
+        """Mark as watched or unwatched without the server. Returns
+        (before, undo): {item id: user data as it was} and a function that
+        takes it back, False when the server knows of the mark already and
+        has to be told."""
         if self.local_only(item_id):
-            self.videos.mark(item_id, played)
-            return
+            before = self.videos.mark(item_id, played)
+
+            def undo():
+                self.videos.put_back(before)
+                return True
+            return before, undo
+        record = self.downloads.index.get(item_id)
+        box = self.downloads.outbox
+        before, waiting = dict(record.user_data), box.get(item_id)
         self.note(item_id, {"Played": played, "PlaybackPositionTicks": 0})
-        self.downloads.outbox.record(
-            item_id, outbox.PLAYED if played else outbox.UNPLAYED)
+        box.record(item_id, outbox.PLAYED if played else outbox.UNPLAYED)
+        marked = box.get(item_id)
         self.downloads.emit("changed")
+
+        def undo():
+            self.note(item_id, {"Played": False, "PlaybackPositionTicks": 0,
+                                "LastPlayedDate": None, **before})
+            # Also while it is being sent: who knows how far that got.
+            known = self._sending or box.get(item_id) != marked
+            if not known:
+                box.put_back(item_id, waiting)
+            self.downloads.emit("changed")
+            return not known
+        return {item_id: before}, undo
 
     def send(self, done=None):
         """Send what waits, oldest first, once online. done() after."""

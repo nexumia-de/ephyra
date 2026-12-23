@@ -99,6 +99,19 @@ class Outbox:
                                      "at": stamp(at or now())}
             self.save()
 
+    def get(self, item_id):
+        with self._lock:
+            return self.entries.get(item_id)
+
+    def put_back(self, item_id, entry):
+        """What was waiting before the newest entry, None for nothing."""
+        with self._lock:
+            if entry is None:
+                self.entries.pop(item_id, None)
+            else:
+                self.entries[item_id] = entry
+            self.save()
+
     def pending(self):
         """(item id, entry), oldest first."""
         with self._lock:
