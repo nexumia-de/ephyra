@@ -986,11 +986,12 @@ class PlayerPage(Adw.NavigationPage):
         room for the seek bar's picture until the bar is let go."""
         if self.center is None:
             return
+        reach = self.seek_bar.reach
         height = self.transport.measure(Gtk.Orientation.VERTICAL, -1)[1]
         below = (self.overlay.get_height() - height) / 2
         self.center.set_reveal_child(self.view.get_reveal_bottom_bars()
                                      and not self.waiting.get_visible()
-                                     and self.seek_bar.reach <= below)
+                                     and (not reach or reach <= below))
 
     def _lift(self, controls):
         """Subtitles, skip button and up-next card stay above the controls
@@ -1129,6 +1130,8 @@ class PlayerPage(Adw.NavigationPage):
         self._hide_timeout = self._single_tap = 0
         self.seek_bubbles.stop()
         self.subtitle_view.stop()
+        if self.preview:
+            self.preview.stop()
         self.screen_off.stop()
         self.lost.stop()
         self._uninhibit()

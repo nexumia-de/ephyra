@@ -2,8 +2,12 @@
 interval, many of them in one JPEG, a tile
 (docs/player-controls.md#preview-picture). No GTK."""
 from dataclasses import dataclass
+from math import prod
 
 WANTED = 320    # px: the preview is 160 px wide, twice that for HiDPI
+# Pixels in one tile. It is decoded as a whole, 4 bytes each: 1280 px
+# pictures, 10 x 10 in a tile, would take 370 MB.
+LARGEST = 25_000_000
 
 
 @dataclass(frozen=True)
@@ -39,7 +43,8 @@ def parse(manifest, source_id):
         numbers = [info.get(key) for key in (
             "Width", "Height", "TileWidth", "TileHeight", "ThumbnailCount",
             "Interval")]
-        if all(isinstance(n, int) and n > 0 for n in numbers):
+        if (all(isinstance(n, int) and n > 0 for n in numbers)
+                and prod(numbers[:4]) <= LARGEST):
             found.append(Tiles(source_id, *numbers))
     if not found:
         return None

@@ -129,19 +129,19 @@ def test_only_the_tiles_needed_are_asked_for(pictures, player, pointer, demo):
         work, lambda *answer: answers.append(lambda: done(*answer)))
     drag(player, pointer, [0.05, 0.3, 0.5, 0.7, 0.9])
     run_until(lambda: answers and player.scale.get_value() > 25)
-    assert asked(demo) == [0]
+    assert asked(demo) == [1]
     assert player.preview.picture.get_visible() and shown(player) is None
     answers.pop(0)()
     assert shown(player) is None
     run_until(lambda: answers)
-    assert asked(demo) == [0, 4]
+    assert asked(demo) == [1, 4]
     answers.pop(0)()
     assert shows(player, int(player.scale.get_value()))
     # Back on a tile that is here already: no request.
-    pointer.move(player.scale, *at(player, 0.1))
+    pointer.move(player.scale, *at(player, 0.3))
     wait(50)
     assert shows(player, int(player.scale.get_value()))
-    assert asked(demo) == [0, 4]
+    assert asked(demo) == [1, 4]
     release(pointer)
 
 
@@ -196,6 +196,77 @@ def test_the_turned_player_makes_room_for_the_picture(pictures, player, pointer)
     assert not player.center.get_child_revealed()
     release(pointer)
     assert player.center.get_reveal_child()
+
+
+def test_a_missing_tile_brings_the_round_buttons_back(
+        pictures, player, pointer, demo):
+    """Turned, with the thumb held still: they made room for a picture
+    that does not come."""
+    player.rotator.props.rotated = True
+    run_until(lambda: player.overlay.get_width() > player.overlay.get_height())
+    ready(player)
+    wait(200)
+    demo.trickplay_tiles.clear()
+    answers, call = [], player.preview._call
+    player.preview._call = lambda work, done: call(
+        work, lambda *answer: answers.append(lambda: done(*answer)))
+    drag(player, pointer, [0.5, 0.6])
+    run_until(lambda: answers)
+    assert not player.center.get_reveal_child()
+    answers.pop(0)()
+    assert not player.preview.picture.get_visible()
+    assert player.center.get_reveal_child()
+    release(pointer)
+
+
+def test_a_failure_after_the_release_does_not_count_for_the_next_drag(
+        pictures, player, pointer, demo):
+    ready(player)
+    tiles = dict(demo.trickplay_tiles)
+    demo.trickplay_tiles.clear()
+    answers, call = [], player.preview._call
+    player.preview._call = lambda work, done: call(
+        work, lambda *answer: answers.append(lambda: done(*answer)))
+    drag(player, pointer, [0.5, 0.55])
+    run_until(lambda: answers)
+    release(pointer)
+    answers.pop(0)()
+    player.preview._call = call
+    demo.trickplay_tiles.update(tiles)
+    player.media.pause()
+    drag(player, pointer, [0.5, 0.55])
+    run_until(lambda: shows(player, int(player.scale.get_value())))
+    release(pointer)
+
+
+def test_a_closed_player_keeps_no_pictures(pictures, player, pointer):
+    ready(player)
+    drag(player, pointer, [0.5, 0.6])
+    run_until(lambda: shows(player, int(player.scale.get_value())))
+    release(pointer)
+    player.window.nav.pop()
+    run_until(lambda: player.stopped)
+    assert not player.preview._textures
+    assert player.preview.picture.get_paintable() is None
+
+
+def test_the_round_buttons_do_not_wait_for_the_first_layout(player, monkeypatch):
+    """A stream can start before the video's page was given its size."""
+    monkeypatch.setattr(player.overlay, "get_height", lambda: 0)
+    player._reveal_center()
+    assert player.center.get_reveal_child()
+
+
+def test_a_tap_on_the_bar_loads_no_picture(pictures, player, pointer, demo):
+    ready(player)
+    pointer.move(player.scale, *at(player, 0.6))
+    wait(50)
+    pointer.press()
+    wait(200)
+    assert player.seek_bar.bubble.get_visible()
+    assert not player.preview.picture.get_visible() and asked(demo) == []
+    release(pointer)
+    assert len(player.jumps) == 1
 
 
 def test_touching_the_thumb_loads_no_picture(pictures, player, pointer, demo):

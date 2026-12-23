@@ -123,17 +123,22 @@ high, kept inside the player's sides like the time.
 
 - **Only the time**, as before, without trickplay images, offline, for a
   video the server does not know, and for music. Also while the bar is
-  touched but not moved: that would load a tile for nothing.
+  touched but not moved further than GTK's drag threshold: a tap jumps at
+  once and would load a tile for nothing.
 - **One request at a time**: a tile that is not here yet leaves a black
   frame. When its answer comes and the thumb is on another tile by then,
   that one is asked for next, not the ones passed on the way. A tile the
   server does not send is not asked for again during the same drag.
-- Three tiles stay in memory while the player is open (about 20 MB each
-  as a texture); nothing is written to the disk.
+- Up to three tiles, at most 96 MB together, stay in memory while the
+  player is open (one of the server's default size takes about 23 MB);
+  nothing is written to the disk. Leaving the player drops them.
+- A width whose tiles have more than 25 million pixels is not used (640 px
+  at 16:9 and 10 × 10 just fits): a tile is decoded as a whole.
 - **Turned player** (360 px high): there are only 56 px between the round
   buttons in the middle and the time's place, too few for a picture one
   can recognise a scene in. The buttons fade out while the picture is
-  there and come back when the bar is let go. Upright and on the desktop
+  there and come back when the bar is let go or the tile does not come.
+  Upright and on the desktop
   there is room for both.
 - The outermost pixels of a picture are left out: scaling mixes the
   neighbours in the tile into them.

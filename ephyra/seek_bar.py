@@ -7,6 +7,7 @@ from ephyra import text
 
 PRESS = (Gdk.EventType.BUTTON_PRESS, Gdk.EventType.TOUCH_BEGIN)
 RELEASE = (Gdk.EventType.BUTTON_RELEASE, Gdk.EventType.TOUCH_END)
+MOVE = (Gdk.EventType.MOTION_NOTIFY, Gdk.EventType.TOUCH_UPDATE)
 CANCEL = (Gdk.EventType.TOUCH_CANCEL, Gdk.EventType.GRAB_BROKEN)
 SIDE = 12    # px between the time and the player's sides
 ABOVE = 18   # px between the time and the bar: clear of the bar's own edge
@@ -26,11 +27,14 @@ class SeekBar:
         self._seek = seek
         self._on_hold = on_hold
         self._preview = preview
+        if preview:
+            preview.on_gone = lambda: self._set_reach(0)
         # px from the bottom of the player to the top of the picture, 0
         # without one.
         self.reach = 0
         self._down = 0          # fingers and buttons on the bar
         self._target = None     # where a drag has got to, in seconds
+        self._pressed = None    # where the bar was touched, until it is a drag
         self.scale = Gtk.Scale(adjustment=Gtk.Adjustment(upper=1,
                                                          step_increment=10),
                                draw_value=False, hexpand=True)
@@ -63,13 +67,19 @@ class SeekBar:
 
     def _on_event(self, controller, _event):
         # PyGObject hands the signal's event over as None.
-        kind = controller.get_current_event().get_event_type()
+        event = controller.get_current_event()
+        kind = event.get_event_type()
         if kind in PRESS:
             self._down += 1
             if self._down == 1:
+                self._pressed = event.get_position()[1:]
                 self._on_hold(True)
                 if self._seekable():
-                    self._show_time(self.scale.get_value(), picture=False)
+                    self._show_time(self.scale.get_value())
+        elif kind in MOVE:
+            if self._pressed and self.scale.drag_check_threshold(
+                    *map(int, self._pressed + event.get_position()[1:])):
+                self._pressed = None
         elif kind in RELEASE and self._down > 1:
             self._down -= 1
         elif kind in RELEASE:
@@ -83,6 +93,7 @@ class SeekBar:
             return
         target, self._target = self._target, None
         self._down = 0
+        self._pressed = None
         self.bubble.set_visible(False)
         self.reach = 0
         if self._preview:
@@ -103,10 +114,10 @@ class SeekBar:
             self._seek(value)
         return Gdk.EVENT_PROPAGATE
 
-    def _show_time(self, seconds, picture=True):
+    def _show_time(self, seconds):
         """The time above the thumb and the picture above the time, both
-        kept inside the player's sides. No `picture` before the thumb
-        moved: that tile would be loaded for nothing."""
+        kept inside the player's sides. No picture for a tap: its tile
+        would be loaded for nothing."""
         self.bubble.set_label(text.clock(seconds))
         if self.bubble.get_parent() is None:
             # Now, to be above everything else, the music's cover included.
@@ -115,7 +126,7 @@ class SeekBar:
             self._overlay.add_overlay(self.bubble)
         self.bubble.set_visible(True)
         duration = self.scale.get_adjustment().get_upper()
-        if self._preview and picture:
+        if self._preview and not self._pressed:
             self._preview.show(seconds, duration)
         # The scale's own coordinates start inside its padding, its bounds
         # outside.
@@ -141,6 +152,9 @@ class SeekBar:
             width, tall = self._preview.size
             self._place(self._preview.picture, width, centre, above + height + GAP)
             reach = above + height + GAP + tall
+        self._set_reach(reach)
+
+    def _set_reach(self, reach):
         if reach != self.reach:
             self.reach = reach
             self._on_hold(True)

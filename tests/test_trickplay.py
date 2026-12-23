@@ -46,6 +46,16 @@ def test_the_smallest_sharp_width_is_chosen():
     assert width(160, 240) == 240
 
 
+def test_a_tile_too_large_for_a_phone_is_not_used():
+    huge, large = info(width=1280, height=720), info(width=640, height=360)
+    assert trickplay.parse({SOURCE: {"1280": huge}}, SOURCE) is None
+    assert trickplay.parse({SOURCE: {"1280": huge, "640": large}},
+                           SOURCE).width == 640
+    small = info(width=240, height=135)
+    assert trickplay.parse({SOURCE: {"1280": huge, "240": small}},
+                           SOURCE).width == 240
+
+
 @pytest.mark.parametrize("manifest", [
     None, {}, {SOURCE: {}}, {SOURCE: None}, {"other": {"320": info()}},
     {SOURCE: {"320": info(Interval=0)}}, {SOURCE: {"320": info(height=0)}},

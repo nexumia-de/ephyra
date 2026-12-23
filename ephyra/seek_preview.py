@@ -10,7 +10,9 @@ from ephyra import trickplay
 log = logging.getLogger("ephyra.player")
 
 WIDTH, HEIGHT = 160, 120    # px the picture fits into
-KEEP = 3                    # tiles in memory; one takes about 20 MB
+KEEP = 3                    # tiles in memory
+MEMORY = 96_000_000         # bytes they may take together; one of the
+                            # server's default size takes about 23 MB
 
 
 class SeekPreview:
@@ -18,6 +20,8 @@ class SeekPreview:
     images it never shows."""
 
     def __init__(self, call, jellyfin):
+        # Called when a picture goes away by itself: its tile did not come.
+        self.on_gone = lambda: None
         self._call = call
         self._jellyfin = jellyfin
         self._tiles = None
@@ -66,8 +70,17 @@ class SeekPreview:
     def hide(self):
         """The bar was let go; an answer still on its way shows nothing."""
         self._wanted = None
-        self._failed.clear()
+        # A new set: the answer still on its way adds to the old one.
+        self._failed = set()
         self.picture.set_visible(False)
+
+    def stop(self):
+        """The player was left. Its page may stay in memory for longer; the
+        tiles do not."""
+        self.hide()
+        self._tiles = None
+        self._textures.clear()
+        self.picture.set_paintable(None)
 
     def _update(self):
         index, column, row = self._wanted
@@ -82,7 +95,7 @@ class SeekPreview:
         self.picture.set_visible(index not in self._failed)
 
     def _fetch(self, index):
-        tiles, jellyfin = self._tiles, self._jellyfin
+        tiles, jellyfin, failed = self._tiles, self._jellyfin, self._failed
         self._loading = True
 
         def work():
@@ -91,17 +104,29 @@ class SeekPreview:
 
         def arrived(texture, error):
             self._loading = False
+            if self._tiles is None:
+                return      # stopped
             if error is not None:
                 log.info("trickplay tile %s: %s", index, error)
-                self._failed.add(index)
+                failed.add(index)
             else:
                 self._textures[index] = texture
-                while len(self._textures) > KEEP:
-                    self._textures.popitem(last=False)
+                self._drop_old()
             # The thumb may be elsewhere by now: its tile is next.
             if self._wanted is not None:
                 self._update()
+                if not self.picture.get_visible():
+                    self.on_gone()
         self._call(work, arrived)
+
+    def _drop_old(self):
+        """Keep the tiles used last, always the newest."""
+        def size():
+            return sum(t.get_width() * t.get_height() * 4
+                       for t in self._textures.values())
+        while len(self._textures) > 1 and (len(self._textures) > KEEP
+                                           or size() > MEMORY):
+            self._textures.popitem(last=False)
 
     def _cut(self, texture, column, row):
         """The one picture out of its tile, at the size it is shown,
