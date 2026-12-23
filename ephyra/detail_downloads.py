@@ -133,7 +133,7 @@ def show_states(window, listbox, rows):
     def update():
         jobs = downloads.media_jobs()
         for episode, row in rows:
-            parts = (text.duration(episode.get("RunTimeTicks")),
+            parts = (text.length(episode),
                      download_actions.short_status(window, episode["Id"], jobs))
             row.set_subtitle(GLib.markup_escape_text(" · ".join(p for p in parts if p)))
 
