@@ -153,52 +153,68 @@ class Card(Gtk.Box):
         self.update_property([Gtk.AccessibleProperty.LABEL], [label])
 
 
-def card_box(images_, items, on_activate, shape="poster"):
-    """A FlowBox of cards for short lists (home sections)."""
-    flow = Gtk.FlowBox(homogeneous=True,
-                       max_children_per_line=12, row_spacing=18,
-                       column_spacing=12,
-                       selection_mode=Gtk.SelectionMode.NONE,
-                       activate_on_single_click=True, valign=Gtk.Align.START)
-    flow.set_min_children_per_line(2)
-    for item in items:
-        card = Card(images_, shape)
+class CardFlow(Gtk.FlowBox):
+    """Wrapping lines of cards, for short lists."""
+
+    def __init__(self, images_, on_activate, shape="poster"):
+        super().__init__(homogeneous=True, min_children_per_line=2,
+                         max_children_per_line=12, row_spacing=18,
+                         column_spacing=12,
+                         selection_mode=Gtk.SelectionMode.NONE,
+                         activate_on_single_click=True, valign=Gtk.Align.START)
+        self.images, self.shape = images_, shape
+        self.connect("child-activated",
+                     lambda f, child: on_activate(child.get_child().item))
+
+    def add_item(self, item):
+        card = Card(self.images, self.shape)
         card.set_item(item)
-        flow.append(card)
-    flow.connect("child-activated",
-                 lambda f, child: on_activate(child.get_child().item))
+        self.append(card)
+
+
+def card_box(images_, items, on_activate, shape="poster"):
+    """A CardFlow with all of `items`."""
+    flow = CardFlow(images_, on_activate, shape)
+    for item in items:
+        flow.add_item(item)
     return flow
 
 
 class CardGrid(Gtk.GridView):
-    """A recycling grid of poster cards for whole libraries."""
+    """A recycling grid of cards for whole libraries."""
 
-    def __init__(self, images_, store, on_activate):
+    def __init__(self, images_, store, on_activate, shape="poster"):
         factory = Gtk.SignalListItemFactory()
-        factory.connect("setup", lambda f, li: li.set_child(Card(images_)))
+        factory.connect("setup", lambda f, li: li.set_child(Card(images_, shape)))
         factory.connect("bind", lambda f, li: li.get_child().set_item(
             li.get_item().data))
         super().__init__(model=Gtk.NoSelection(model=store), factory=factory,
                          min_columns=2, max_columns=12,
                          single_click_activate=True)
+        if shape == "landscape":
+            # Columns by natural width, as in a CardFlow (#91).
+            self.set_hscroll_policy(Gtk.ScrollablePolicy.NATURAL)
         self.add_css_class("ephyra-grid")
         self.connect("activate", lambda grid, pos: on_activate(
             store.get_item(pos).data))
 
 
 def section(title, child, action=None):
-    """Heading with an optional "Show All" button above `child`."""
+    """Heading with an optional "Show All" button (`show_all`, else None)
+    above `child`."""
     box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
     header = Gtk.Box(spacing=6)
     label = Gtk.Label(label=title, xalign=0, hexpand=True,
                       ellipsize=Pango.EllipsizeMode.END)
     label.add_css_class("title-4")
     header.append(label)
+    box.show_all = None
     if action:
         button = Gtk.Button(label="Show All", valign=Gtk.Align.CENTER)
         button.add_css_class("flat")
         button.connect("clicked", lambda *_: action())
         header.append(button)
+        box.show_all = button
     box.append(header)
     box.append(child)
     return box

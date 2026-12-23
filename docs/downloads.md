@@ -252,7 +252,8 @@ the downloads and the videos of the video folders by name
 
 - **Home** shows a "Downloaded" row (movies, and the next unwatched
   downloaded episode of each series) whenever there are downloads,
-  online too.
+  online too, there after Continue Watching and Next Up
+  ([two lines, then Show All](design.md)).
 - **Detail pages** of downloaded items, their series and seasons come
   from the index through `Catalog`, which answers like the `Jellyfin`
   methods the pages call. Seasons list only downloaded episodes.

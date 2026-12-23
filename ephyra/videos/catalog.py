@@ -3,6 +3,11 @@ dicts as `Jellyfin.item()`, `seasons()`, `episodes()` and `next_up()`
 (like ephyra/offline/catalog.py for downloads). No GTK."""
 from phosh_toolkit.http import NETWORK, HttpError
 
+# Sections of Home with videos of the folders (ephyra/home.py).
+CONTINUE_WATCHING = "Continue Watching"
+NEXT_UP = "Next Up"
+ON_THIS_PHONE = "On This Phone"
+
 
 def _order(item):
     return (item.get("ParentIndexNumber") or 0, item.get("IndexNumber") or 0)
@@ -59,7 +64,8 @@ class VideoCatalog:
 
     def row(self, limit=24):
         """"On This Phone" on Home: films and series, started ones
-        first; not those the server has (they are on the server's rows)."""
+        first; not those the server has (they are on the server's rows).
+        All of them with `limit` None (its Show All page)."""
         started = [m for m in self.movies() if not _not_started(m)]
         started += [e for e in self.next_up(limit) if not _not_started(e)]
         rest = [m for m in self.movies() if _not_started(m)] + self.series()
@@ -77,20 +83,20 @@ class VideoCatalog:
     def waiting(self):
         """The next episodes of series only on the phone that were
         started: for Next Up on Home."""
-        return [e for e in self.next_up() if not self.videos.matched(e["Id"])
+        return [e for e in self.next_up(None) if not self.videos.matched(e["Id"])
                 and any(_played(o) for o in self.episodes(e["SeriesId"]))]
 
     def with_home(self, sections):
         """The server's Home sections [(title, items, shape, view id)]
         with the videos only on the phone added to Continue Watching (by
         when they were watched) and Next Up."""
-        added = {"Continue Watching": self.resume(), "Next Up": self.waiting()}
+        added = {CONTINUE_WATCHING: self.resume(), NEXT_UP: self.waiting()}
         out = []
         for title, found, *rest in sections:
             mine = added.get(title)
             if mine:
                 found = list(found) + mine
-                if title == "Continue Watching":
+                if title == CONTINUE_WATCHING:
                     found.sort(key=lambda i: (i.get("UserData") or {}).get(
                         "LastPlayedDate") or "", reverse=True)
             out.append((title, found, *rest))

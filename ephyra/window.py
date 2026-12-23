@@ -11,6 +11,7 @@ from ephyra.offline.service import Offline
 from ephyra.player import PlayerPage
 from ephyra.search_page import SearchPage
 from ephyra.setup import SetupPage
+from ephyra.shelf_page import ShelfPage
 
 
 class Window(Adw.ApplicationWindow):
@@ -118,6 +119,10 @@ class Window(Adw.ApplicationWindow):
         if self.main and not isinstance(self.nav.get_visible_page(), SearchPage):
             self.nav.push(SearchPage(self))
 
+    def show_shelf(self, title):
+        """All cards of a Home section (ShelfPage)."""
+        self.nav.push(ShelfPage(self, title))
+
     def show_item(self, item):
         if item.get("Type") == "CollectionFolder" and self.main:
             self.nav.pop_to_page(self.main)
@@ -159,7 +164,7 @@ class Window(Adw.ApplicationWindow):
             stack = self.nav.get_navigation_stack()
             for i in range(stack.get_n_items()):
                 page = stack.get_item(i)
-                if isinstance(page, DetailPage):
+                if isinstance(page, (DetailPage, ShelfPage)):
                     page.refresh()
             if self.main:
                 self.main.refresh()

@@ -49,8 +49,19 @@ widgets. Decision and trade-offs: [Jellyfin look](decisions/jellyfin-style.md).
    (`LANDSCAPE_NATURAL_WIDTH`), so with room they are wider than posters,
    as in Jellyfin's clients: at 1000×700 three per row of about 215 px
    above four posters of about 157 px (#91). No horizontal carousels:
-   Jellyfin's scrolling rows become wrapping grids, and sections with
-   more items have "Show All". Library grids keep Home's 12 px side
+   Jellyfin's scrolling rows become wrapping grids.
+   **Home** (#115) has the most wanted first (toolkit P10): Continue
+   Watching, Next Up, Downloaded, On This Phone, then Latest … of each
+   library; offline only the two in the middle. A section shows two
+   lines of cards, whatever fits on a line (`ephyra/card_rows.py`):
+   four on the phone, where Continue Watching has three lines (six).
+   One with more items has **Show All**: Downloaded opens the Downloads
+   page; Continue Watching, Next Up and On This Phone a page with all
+   their cards (`ephyra/shelf_page.py`); Latest …, which always has the
+   button, the library by Date Added, newest first and unfiltered, for
+   that visit only: opened from the sidebar the library has its own
+   order again, unless the order or a filter was changed during the
+   visit. Library grids keep Home's 12 px side
    margin (15 px with the cards' own padding) and its window background:
    `gridview.ephyra-grid { background: none; }` replaces the grid view's
    own sheet, which looked like a darker panel in dark style (#90).

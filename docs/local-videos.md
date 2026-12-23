@@ -117,7 +117,8 @@ handed over the same way once the server lists it.
 
 **Home**: videos only on the phone are added to Continue Watching (by
 when they were watched, among the server's) and Next Up (the next episode
-of a started series), `VideoCatalog.with_home`.
+of a started series), `VideoCatalog.with_home`. On This Phone follows
+these and Downloaded; its Show All page lists every film and series.
 
 # Search
 
