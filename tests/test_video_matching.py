@@ -11,7 +11,7 @@ from phosh_toolkit.http import NETWORK, HttpError
 from conftest import run_until
 from ephyra.api import Jellyfin
 from ephyra.demo import PASSWORD
-from ephyra.offline.search import on_phone
+from ephyra.offline.search import favorites, on_phone
 from ephyra.videos import handover, matching
 from ephyra.videos.catalog import VideoCatalog
 from ephyra.videos.library import LocalVideos
@@ -155,6 +155,34 @@ def test_the_server_is_asked_and_the_state_handed_over(videos, jellyfin, demo):
     # Without the server every video counts on the phone again.
     videos.set_matches({})
     assert "Moth Season" in [i["Name"] for i in catalog.row()]
+
+
+def test_the_star_of_a_show_goes_to_the_server_with_its_last_episode(videos, jellyfin, demo):
+    harbour = next(i for i, s in videos.series_items.items() if s["Name"] == "Harbour Tales")
+    loose = next(i for i, s in videos.series_items.items() if s["Name"] == "Loose Show")
+    server = next(i for i in demo.items.values()
+                  if i["Type"] == "Series" and i["Name"] == "Harbour Tales")
+    offline = SimpleNamespace(videos=videos)
+    for show in (harbour, loose):
+        videos.favourite(show, True)
+    # An episode the server does not have: the show stays the phone's.
+    extra = {**videos.entries[by_title(videos, "Harbour Tales 2x1")], "id": "local-extra",
+             "number": 99}
+    videos.entries["local-extra"] = extra
+    videos._build()
+    matches, handed = look_up(jellyfin, videos.entries.values(), dict(videos.state))
+    assert handed == [] and not server["UserData"].get("IsFavorite")
+    videos.set_matches(matches, handed)
+    assert [i["Id"] for i in favorites(offline)] == [harbour, loose]
+    # The server has all of it: it gets the star, the phone forgets it.
+    del videos.entries["local-extra"]
+    videos._build()
+    matches, handed = look_up(jellyfin, videos.entries.values(), dict(videos.state))
+    assert handed == [harbour] and harbour not in matches
+    assert server["UserData"]["IsFavorite"]
+    videos.set_matches(matches, handed)
+    assert set(videos.state) == {loose}
+    assert [i["Id"] for i in favorites(offline)] == [loose]
 
 
 def test_home_gets_the_phones_started_videos(videos):

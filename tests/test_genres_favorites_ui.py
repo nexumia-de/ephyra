@@ -248,6 +248,26 @@ def test_a_star_on_a_video_only_on_the_phone_counts(app, demo, monkeypatch, tree
     window.destroy()
 
 
+def test_a_star_on_a_show_only_on_the_phone_counts(app, demo, monkeypatch, tree):  # noqa: F811
+    use_folder(tree)
+    window, main = opened(app, demo, monkeypatch)
+    videos = window.offline.videos
+
+    def loose():
+        return next((s for s in videos.series_items.values() if s["Name"] == "Loose Show"), None)
+    run_until(loose, 10)
+    view = favorites(main)
+    star(detail(window, loose())).set_active(True)
+    run_until(lambda: "Loose Show" in labels(view))
+    window.nav.pop()
+    # Still on when the page is opened again, and off again with a tap.
+    again = star(detail(window, loose()))
+    assert again.get_active()
+    again.set_active(False)
+    run_until(lambda: "Loose Show" not in labels(view))
+    window.destroy()
+
+
 def test_without_the_server_favorites_are_those_on_the_phone(app, demo, monkeypatch):
     next(i for i in demo.library["items"]
          if i["Id"] == EPISODE)["UserData"]["IsFavorite"] = True

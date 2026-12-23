@@ -22,12 +22,13 @@ def series_folder(jellyfin, entry, uploaded):
 
 def look_up(jellyfin, entries, state, uploaded=None):
     """Match `entries` (the scanned entries) to the server's films and
-    episodes and hand over `state` ({entry id: user data}) of the matched
-    ones. Returns ({entry id: server id}, [entry ids whose state the
+    episodes and hand over `state` ({entry or series id: user data}) of
+    the matched ones, of a series once all its episodes are matched.
+    Returns ({entry id: server id}, [entry and series ids whose state the
     server has now]). A failed hand-over keeps that state for the next
     time. `uploaded`: {entry id: path} of what Ephyra uploaded."""
     entries = list(entries)
-    found = {}
+    found, whole = {}, {}
     if any(e.get("kind") == "movie" for e in entries):
         found.update(matching.movies(entries, jellyfin.provider_items("Movie"),
                                      uploaded))
@@ -36,15 +37,16 @@ def look_up(jellyfin, entries, state, uploaded=None):
         episodes = {show["Id"]: jellyfin.episodes_from(show["Id"])
                     for show in {s["Id"]: s for s in shows.values()}.values()}
         found.update(matching.episodes(entries, shows, episodes))
+        whole = matching.whole_series(entries, shows, found)
     handed = []
     at = outbox.stamp(outbox.now())
-    for entry_id, item in found.items():
-        if entry_id not in state:
+    for local_id, item in {**found, **whole}.items():
+        if local_id not in state:
             continue
         try:
-            handover.send(jellyfin, item["Id"], state[entry_id], item.get("UserData"), at)
+            handover.send(jellyfin, item["Id"], state[local_id], item.get("UserData"), at)
         except HttpError as e:
-            log.info("video state of %s not handed over: %s", entry_id, e)
+            log.info("video state of %s not handed over: %s", local_id, e)
             continue
-        handed.append(entry_id)
+        handed.append(local_id)
     return {entry_id: item["Id"] for entry_id, item in found.items()}, handed
