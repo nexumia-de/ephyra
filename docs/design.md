@@ -214,6 +214,16 @@ widgets. Decision and trade-offs: [Jellyfin look](decisions/jellyfin-style.md).
    series; "this device", not "this phone", since the app also runs on a
    desktop. "Unknown Series", the name of a show whose files do not tell
    it, stays: it is part of the ids and folders of what is kept.
+   **Errors** (#127, `ephyra/errors.py`): when the server cannot be
+   reached, pages, toasts and banners say "The server can’t be reached"
+   instead of an address and the system's message. Error pages
+   (`widgets.show_load_error`) have that message behind **Details**, as
+   the player does. An answer of the server ("Server error 500") and a
+   proxy that asks for its login keep their own text; the forms where
+   one can correct the address (Welcome, Connection, uploads) show the
+   full message. Search without the server and with nothing on this
+   device shows such a page with Try Again, not "No Results"; offline
+   without hits it says that only this device was searched.
 9. **Not Jellyfin's brand.** No Jellyfin logo, wordmark or icon
    anywhere; the app icon is Ephyra's own (an eight-armed young
    jellyfish). The About dialog and the metainfo say Ephyra is not

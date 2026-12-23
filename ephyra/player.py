@@ -4,7 +4,7 @@ reported to the server."""
 import logging
 from datetime import datetime
 
-from gi.repository import Adw, Gdk, GLib, Gtk
+from gi.repository import Adw, Gdk, GLib, GObject, Gtk
 
 from phosh_toolkit import route
 from phosh_toolkit.media import Media
@@ -19,7 +19,7 @@ from ephyra.seek_bar import SeekBar
 from ephyra.sessions import Sessions
 from ephyra.skipper import Skipper
 from ephyra.stream_health import StallWatch, is_connection_error
-from ephyra.subtitle_view import SubtitleView
+from ephyra.subtitle_view import EDGE, SubtitleView
 from ephyra.taps import SeekBubbles, tap_action, tap_zone  # noqa: F401 (tests)
 from ephyra.settings_sheet import SettingsSheet, quality_group, track_groups
 
@@ -137,6 +137,7 @@ class PlayerPage(Adw.NavigationPage):
             title = audio_view.window_title(item, queue)
         header = Adw.HeaderBar(title_widget=Adw.WindowTitle(
             title=title[0], subtitle=title[1]))
+        header.add_css_class("ephyra-player-header")
         self.fullscreen_button = Gtk.Button(icon_name="view-fullscreen-symbolic",
                                             tooltip_text="Fullscreen",
                                             visible=self.is_video)
@@ -144,12 +145,6 @@ class PlayerPage(Adw.NavigationPage):
                                                ["Fullscreen"])
         self.fullscreen_button.connect("clicked", lambda *_: self.toggle_fullscreen())
         header.pack_end(self.fullscreen_button)
-        self.next_button = Gtk.Button(icon_name="media-skip-forward-symbolic",
-                                      tooltip_text="Next Episode", visible=False)
-        self.next_button.update_property([Gtk.AccessibleProperty.LABEL],
-                                         ["Next Episode"])
-        self.next_button.connect("clicked", lambda *_: self.play_next())
-        header.pack_end(self.next_button)
         self.rotate_button = Gtk.Button(icon_name="object-rotate-left-symbolic",
                                         visible=self.is_video)
         self.rotate_button.connect("clicked", lambda *_: self.toggle_rotation())
@@ -163,6 +158,9 @@ class PlayerPage(Adw.NavigationPage):
                                              ["Playback Settings"])
         self.settings_button.connect("clicked", lambda *_: self.open_settings())
         header.pack_end(self.settings_button)
+        for button in (self.fullscreen_button, self.rotate_button,
+                       self.settings_button):
+            button.add_css_class("ephyra-touch")
         # The osd colours sit on a box around the header: a header bar in a
         # toolbar view has no background and inherits its colour.
         self.top_bar = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
@@ -171,11 +169,14 @@ class PlayerPage(Adw.NavigationPage):
         if self.is_video:
             self.stack.connect("notify::visible-child-name",
                                self._update_top_bar)
-        self.view.add_bottom_bar(self._controls())
+        self.bottom_bar = self._controls()
+        self.view.add_bottom_bar(self.bottom_bar)
         self.rotator = Rotator(self.view)
         self.rotator.props.rotated = rotated
         self.rotator.connect("notify::portrait", self._on_portrait)
+        self.rotator.connect("notify::narrow", self._update_fullscreen_button)
         self._update_rotate_button()
+        self._update_fullscreen_button()
         self.set_child(self.rotator)
 
         # On the overlay, not the picture: taps on the buttons above the
@@ -254,7 +255,19 @@ class PlayerPage(Adw.NavigationPage):
         end = Gtk.Box(spacing=12)
         end.append(self.ends_label)
         end.append(self.duration_label)
+        # Far from Fullscreen, which was missed for it in the header (#127).
+        self.next_button = self._button("media-skip-forward-symbolic",
+                                        "Next Episode", self.play_next)
+        self.next_button.add_css_class("circular")
+        self.next_button.add_css_class("ephyra-touch")
+        self.next_button.add_css_class("ephyra-next")
+        self.next_button.set_visible(False)
+        end.append(self.next_button)
         row = Gtk.CenterBox()
+        if self.item.get("Type") == "Episode":
+            # The button comes a moment after the video: keep its room, so
+            # that the seek bar does not move under a finger.
+            row.set_size_request(-1, 26)     # .ephyra-next in style.css
         row.set_start_widget(self.position_label)
         row.set_end_widget(end)
         bar.append(row)
@@ -268,13 +281,11 @@ class PlayerPage(Adw.NavigationPage):
         self.play_button = self._button("media-playback-start-symbolic", "Play",
                                         self.toggle_play)
         self.play_button.add_css_class("circular")
-        buttons.append(self._button("media-seek-backward-symbolic",
-                                    f"Back {SKIP_BACK} Seconds",
-                                    lambda: self.skip(-SKIP_BACK)))
+        buttons.append(self._skip_button("media-seek-backward-symbolic",
+                                         "Back", SKIP_BACK, -SKIP_BACK))
         buttons.append(self.play_button)
-        buttons.append(self._button("media-seek-forward-symbolic",
-                                    f"Forward {SKIP_FORWARD} Seconds",
-                                    lambda: self.skip(SKIP_FORWARD)))
+        buttons.append(self._skip_button("media-seek-forward-symbolic",
+                                         "Forward", SKIP_FORWARD, SKIP_FORWARD))
         if self.is_video:
             buttons.add_css_class("ephyra-transport")
             for button in (buttons.get_first_child(), buttons.get_last_child()):
@@ -376,6 +387,21 @@ class PlayerPage(Adw.NavigationPage):
         button.add_css_class("flat")
         button.update_property([Gtk.AccessibleProperty.LABEL], [label])
         button.connect("clicked", lambda *_: callback())
+        return button
+
+    def _skip_button(self, icon, direction, seconds, step):
+        """With the seconds under the arrow: the two differ, and a tooltip
+        never shows on touch."""
+        button = self._button(icon, f"{direction} {seconds} Seconds",
+                              lambda: self.skip(step))
+        number = Gtk.Label(label=str(seconds))
+        number.add_css_class("caption-heading")
+        number.add_css_class("numeric")
+        content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL,
+                          valign=Gtk.Align.CENTER)
+        content.append(Gtk.Image(icon_name=icon))
+        content.append(number)
+        button.set_child(content)
         return button
 
     # --- start -------------------------------------------------------
@@ -531,6 +557,15 @@ class PlayerPage(Adw.NavigationPage):
             button.add_css_class("suggested-action")
             button.connect("clicked", lambda *_: self._retry_transcoded())
             box.append(button)
+        if self.is_video:
+            # The bar with Next Episode is hidden now.
+            following = Gtk.Button(label="Next Episode",
+                                   halign=Gtk.Align.CENTER)
+            following.add_css_class("pill")
+            following.connect("clicked", lambda *_: self.play_next())
+            self.next_button.bind_property("visible", following, "visible",
+                                           GObject.BindingFlags.SYNC_CREATE)
+            box.append(following)
         if details:
             box.append(widgets.details_toggle(details))
             log.warning("playback details: %s", details)
@@ -834,6 +869,13 @@ class PlayerPage(Adw.NavigationPage):
         self.fullscreen_button.set_tooltip_text(label)
         self.fullscreen_button.update_property([Gtk.AccessibleProperty.LABEL],
                                                [label])
+        self._update_fullscreen_button()
+
+    def _update_fullscreen_button(self, *_):
+        """Not on a narrow player, where Rotate goes fullscreen; but always
+        a way out of fullscreen."""
+        self.fullscreen_button.set_visible(self.is_video and (
+            not self.rotator.props.narrow or self.window.is_fullscreen()))
 
     def toggle_rotation(self):
         """Turn the player sideways in a portrait window, and back. Turning
@@ -931,12 +973,20 @@ class PlayerPage(Adw.NavigationPage):
             # Nothing to play or skip yet while the stream starts; the
             # buttons would also cover the waiting message.
             self.center.set_reveal_child(visible and not self.waiting.get_visible())
-        self.subtitle_view.set_controls_visible(visible)
-        self.skipper.set_controls_visible(visible)
+        self._lift(visible)
         self.set_cursor(None)
         if self._hide_timeout:
             GLib.source_remove(self._hide_timeout)
         self._hide_timeout = GLib.timeout_add_seconds(HIDE_AFTER, self._autohide)
+
+    def _lift(self, controls):
+        """Subtitles, skip button and up-next card stay above the controls
+        while they show; the bar is higher with Next Episode in it."""
+        margin = EDGE
+        if controls:
+            margin = 17 + self.bottom_bar.measure(Gtk.Orientation.VERTICAL, -1)[0]
+        self.subtitle_view.set_bottom(margin)
+        self.skipper.set_bottom(margin)
 
     def _autohide(self):
         if self.seek_bar.held:
@@ -954,8 +1004,7 @@ class PlayerPage(Adw.NavigationPage):
         self.view.set_reveal_bottom_bars(False)
         if self.center is not None:
             self.center.set_reveal_child(False)
-        self.subtitle_view.set_controls_visible(False)
-        self.skipper.set_controls_visible(False)
+        self._lift(False)
         self.set_cursor(Gdk.Cursor.new_from_name("none"))
 
     def _on_key(self, controller, keyval, keycode, state):

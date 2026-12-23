@@ -2,7 +2,7 @@
 per library in the account file (docs/design.md, "Libraries")."""
 from gi.repository import Adw, Gio, GLib, Gtk
 
-from ephyra import widgets
+from ephyra import errors, widgets
 from ephyra.refresh import Fresh
 
 # Item types a library grid lists, by the library's collection type.
@@ -233,17 +233,13 @@ class LibraryView(Fresh, Gtk.Stack):
         self.loading = self._refreshing = False
         if error is not None:
             if start:
-                self.window.toast(str(error))
+                self.window.toast(errors.message(error))
                 return
             self.answered(error, done=done)
             if self.store.get_n_items():
                 return          # What is there stays.
-            old = self.get_child_by_name("error")
-            if old:
-                self.remove(old)
-            self.add_named(widgets.error_page("Can\u2019t Load the Library",
-                                              str(error), self.load_more), "error")
-            self.set_visible_child_name("error")
+            widgets.show_load_error(self, "Can\u2019t Load the Library", error,
+                                    self.load_more)
             return
         self.total = result.get("TotalRecordCount", 0)
         items = result.get("Items", [])

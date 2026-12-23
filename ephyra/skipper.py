@@ -6,13 +6,11 @@ import logging
 from gi.repository import Gtk
 
 from ephyra import segments
+from ephyra.subtitle_view import EDGE
 from ephyra.upnext import UpNextCard
 
 log = logging.getLogger("ephyra.skipper")
 
-# Above the controls while they show, near the edge otherwise; the same
-# heights as the subtitles.
-MARGIN = {False: 24, True: 104}
 WIDE = 480    # px from which the up-next card shows the episode's still
 
 
@@ -44,7 +42,7 @@ class Skipper:
         self.card = UpNextCard(images_)
         self.card.connect("play", lambda *_: self._play_next())
         self.card.connect("cancel", lambda *_: self.cancel())
-        self.set_controls_visible(False)
+        self.set_bottom(EDGE)
 
     @property
     def overlays(self):
@@ -130,9 +128,10 @@ class Skipper:
         self.cancelled = True
         self.card.withdraw()
 
-    def set_controls_visible(self, visible):
+    def set_bottom(self, margin):
+        """Above the controls, or EDGE; the same as the subtitles."""
         for widget in self.overlays:
-            widget.set_margin_bottom(MARGIN[visible])
+            widget.set_margin_bottom(margin)
 
     def hide(self):
         self.card.withdraw()

@@ -2,7 +2,7 @@
 loaded a page at a time (docs/design.md, rule 4)."""
 from gi.repository import Adw, Gio, Gtk
 
-from ephyra import search_groups, widgets
+from ephyra import errors, search_groups, widgets
 from ephyra.refresh import Fresh
 
 PAGE = 100
@@ -95,7 +95,7 @@ class SearchGroupPage(Fresh, Adw.NavigationPage):
             return
         self.loading = False
         if error is not None:
-            self.banner.set_title(str(error))
+            self.banner.set_title(errors.message(error))
             self.banner.set_revealed(True)
             return
         result = result or {}

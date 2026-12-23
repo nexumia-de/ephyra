@@ -293,12 +293,8 @@ class MainPage(Adw.NavigationPage):
             page.show_options(opts)
 
     def _show_error(self, error, retry):
-        page = widgets.error_page("Can\u2019t Reach the Server", str(error), retry)
-        old = self.stack.get_child_by_name("error")
-        if old:
-            self.stack.remove(old)
-        self.stack.add_named(page, "error")
-        self.stack.set_visible_child_name("error")
+        widgets.show_load_error(self.stack, "Can\u2019t Load Your Libraries",
+                                error, retry)
 
     def _showing_error(self):
         """Whether the content is an error page with its own Retry."""

@@ -81,13 +81,8 @@ class ShelfPage(Fresh, Adw.NavigationPage):
             offline.watching.learn(items)
             self._show(self.with_phone(items))
         elif self._shown is None:   # Else what is there stays.
-            old = self.stack.get_child_by_name("error")
-            if old:
-                self.stack.remove(old)
-            title = f"Can\u2019t Load {self.get_title()}"
-            self.stack.add_named(widgets.error_page(title, str(error), self.refresh),
-                                 "error")
-            self.stack.set_visible_child_name("error")
+            widgets.show_load_error(self.stack, f"Can\u2019t Load {self.get_title()}",
+                                    error, self.refresh)
         self.answered(error, done=done)
 
     def _show(self, items):

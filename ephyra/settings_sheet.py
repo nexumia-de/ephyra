@@ -60,8 +60,9 @@ class SettingsSheet(Gtk.Revealer):
 
     def open(self, groups, wide, switches=()):
         """`switches`: (title, active, callback(active)), on top across the
-        whole width. `groups`: (title, [(value, label)], current,
-        callback, why nothing can be chosen or ""); side by side when `wide` (landscape), stacked
+        whole width. `groups`: (title, [(value, label)] or
+        [(value, label, detail)], current, callback, why nothing can be
+        chosen or ""); side by side when `wide` (landscape), stacked
         otherwise."""
         while child := self.list.get_first_child():
             self.list.remove(child)
@@ -117,7 +118,7 @@ def quality_group(stream, bitrate, on_quality, may_convert):
 def _group(title, choices, current, callback, blocked):
     group = Adw.PreferencesGroup(title=title, description=blocked)
     first = None
-    for value, label in choices:
+    for value, label, *detail in choices:
         check = Gtk.CheckButton(active=value == current, valign=Gtk.Align.CENTER)
         if first is None:
             first = check
@@ -125,8 +126,9 @@ def _group(title, choices, current, callback, blocked):
             check.set_group(first)
         check.connect("toggled", lambda b, v=value:
                       b.get_active() and callback(v))
-        row = Adw.ActionRow(title=label, activatable_widget=check,
-                            sensitive=not blocked)
+        # Track titles come from the file: no markup.
+        row = Adw.ActionRow(use_markup=False, title=label, subtitle="".join(detail),
+                            activatable_widget=check, sensitive=not blocked)
         row.set_title_lines(2)
         row.add_prefix(check)
         group.add(row)

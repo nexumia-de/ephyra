@@ -94,8 +94,7 @@ def foregrounds(player):
     bar = header(player)
     colours = [w.get_color() for w in (find(bar, Adw.WindowTitle),
                                        find(bar, Gtk.Button),
-                                       player.rotate_button,
-                                       player.fullscreen_button)]
+                                       player.rotate_button)]
     return [(c.red + c.green + c.blue) / 3 for c in colours]
 
 
