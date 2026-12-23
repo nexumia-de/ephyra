@@ -10,8 +10,8 @@ from ephyra.downloads_page import DownloadsPage
 from ephyra.favorites_view import FavoritesView
 from ephyra.genres import GenreSection
 from ephyra.home import HomeView
-from ephyra.library import (LATEST, LIBRARY_TYPES, LibraryView, SortActions,
-                            filtered, options, sort_menu)
+from ephyra.library import (LIBRARY_TYPES, LibraryView, SortActions, SortSection,
+                            filtered, latest, options, sort_menu)
 from ephyra.main_menu import main_menu_button
 from ephyra.refresh import Fresh
 
@@ -74,10 +74,11 @@ class MainPage(Adw.NavigationPage):
         # Sort order and filters of the library on screen (library.py).
         self.sort_actions = SortActions(self.conn, self._on_sort_changed)
         self.insert_action_group("library", self.sort_actions)
+        self.sort_by = SortSection()
         self.genres = GenreSection(self.conn)
         self.sort_button = Gtk.MenuButton(
             icon_name="view-sort-descending-symbolic",
-            menu_model=sort_menu(self.genres),
+            menu_model=sort_menu(self.sort_by, self.genres),
             tooltip_text=SORT_AND_FILTER, visible=False)
         self.sort_button.update_property([Gtk.AccessibleProperty.LABEL],
                                          [SORT_AND_FILTER])
@@ -233,8 +234,8 @@ class MainPage(Adw.NavigationPage):
         self.show(row.key)
         self.split.set_show_content(True)
 
-    def show(self, key, latest=False):
-        """Show "home", "downloads", "favorites" or a library by id; with `latest`
+    def show(self, key, newest=False):
+        """Show "home", "downloads", "favorites" or a library by id; with `newest`
         ("Show All" of its newest items on Home) the newest first and
         unfiltered, for this visit only: its own order is kept."""
         places = {name: title for name, title, _ in PLACES}
@@ -242,7 +243,7 @@ class MainPage(Adw.NavigationPage):
         library = key not in places
         if library:
             view = next(v for v in self.views if v["Id"] == key)
-            opts = LATEST if latest else options(self.conn.account, key)
+            opts = latest(view) if newest else options(self.conn.account, view)
         if key not in self.content_pages:
             if key == "home":
                 page = HomeView(self.window, self)
@@ -268,6 +269,7 @@ class MainPage(Adw.NavigationPage):
         self.content_title.set_title(title)
         self.content_title.set_subtitle("")
         if library:
+            self.sort_by.show(view)
             self.sort_actions.show(key, opts)
             self.genres.show(key, LIBRARY_TYPES.get(view.get("CollectionType")),
                              opts["genre"])

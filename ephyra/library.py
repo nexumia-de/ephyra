@@ -16,24 +16,43 @@ SORTS = (("SortName", "Name", "Ascending"),
          ("DateCreated", "Date Added", "Descending"),
          ("PremiereDate", "Release Date", "Descending"),
          ("CommunityRating", "Rating", "Descending"))
+# Libraries of shows, after Date Added, which is the day the show itself
+# was added: the day of its newest episode (docs/design.md, rule 4).
+LAST_EPISODE = ("DateLastContentAdded", "Last Episode Added", "Descending")
 # Jellyfin's ItemFilter values with the menu label.
 FILTERS = (("IsUnplayed", "Unplayed"), ("IsFavorite", "Favorites"))
 DEFAULT = {"sort": "SortName", "order": "Ascending", "filters": [], "genre": ""}
-# "Show All" of a "Latest …" section on Home: the same items first,
-# without the library's own filters. Never saved by itself.
-LATEST = {"sort": "DateCreated", "order": "Descending", "filters": [], "genre": ""}
 
 
-def options(account, view_id):
+def sorts(view):
+    """The entries of SORTS a library offers, with LAST_EPISODE for shows."""
+    if view.get("CollectionType") != "tvshows":
+        return SORTS
+    return SORTS[:2] + (LAST_EPISODE,) + SORTS[2:]
+
+
+def natural_order(sort):
+    return next(o for s, _, o in (*SORTS, LAST_EPISODE) if s == sort)
+
+
+def latest(view):
+    """The options for "Show All" of a "Latest …" section on Home: the same
+    items first, without the library's own filters. Never saved by itself."""
+    shows = view.get("CollectionType") == "tvshows"
+    return dict(DEFAULT, sort=LAST_EPISODE[0] if shows else "DateCreated",
+                order="Descending")
+
+
+def options(account, view):
     """The sort order and filters of a library; unknown values from an
     older or edited account file fall back to the defaults."""
-    stored = account.library_options.get(view_id) or {}
+    stored = account.library_options.get(view["Id"]) or {}
     sort = stored.get("sort")
-    if sort not in {s for s, _, _ in SORTS}:
+    if sort not in {s for s, _, _ in sorts(view)}:
         sort = DEFAULT["sort"]
     order = stored.get("order")
     if order not in ("Ascending", "Descending"):
-        order = next(o for s, _, o in SORTS if s == sort)
+        order = natural_order(sort)
     known = {f for f, _ in FILTERS}
     filters = [f for f in stored.get("filters") or [] if f in known]
     genre = stored.get("genre")
@@ -56,13 +75,27 @@ def query(opts):
     return sort, opts["order"], ",".join(opts["filters"]) or None
 
 
-def sort_menu(genres):
-    """`genres`: the section with the Genre submenu (genres.GenreSection)."""
+class SortSection(Gio.Menu):
+    """The menu section with what the library on screen can be sorted by."""
+
+    def __init__(self):
+        super().__init__()
+        self._sorts = None
+
+    def show(self, view):
+        if sorts(view) == self._sorts:
+            return
+        self._sorts = sorts(view)
+        self.remove_all()
+        for value, label, _ in self._sorts:
+            self.append(label, f"library.sort::{value}")
+
+
+def sort_menu(sort_by, genres):
+    """`sort_by`: a SortSection; `genres`: the section with the Genre
+    submenu (genres.GenreSection)."""
     menu = Gio.Menu()
-    sorts = Gio.Menu()
-    for value, label, _ in SORTS:
-        sorts.append(label, f"library.sort::{value}")
-    menu.append_section("Sort By", sorts)
+    menu.append_section("Sort By", sort_by)
     order = Gio.Menu()
     order.append("Ascending", "library.order::Ascending")
     order.append("Descending", "library.order::Descending")
@@ -121,7 +154,7 @@ class SortActions(Gio.SimpleActionGroup):
         name = action.get_name()
         if name == "sort":
             opts["sort"] = value.get_string()
-            opts["order"] = next(o for s, _, o in SORTS if s == opts["sort"])
+            opts["order"] = natural_order(opts["sort"])
         elif name in ("order", "genre"):
             opts[name] = value.get_string()
         else:

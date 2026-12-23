@@ -142,7 +142,7 @@ class HomeView(Fresh, Gtk.Stack):
 
     def _show_all(self, title, view_id):
         if view_id is not None:
-            self.main.show(view_id, latest=True)
+            self.main.show(view_id, newest=True)
         elif title == DOWNLOADED:
             self.main.show("downloads")
         else:

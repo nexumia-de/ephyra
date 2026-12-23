@@ -134,11 +134,84 @@ def test_show_all_of_the_newest_opens_the_library_by_date_added(app, full, monke
     assert main.sort_actions.get_action_state("sort").get_string() == "SortName"
     assert main.sort_button.has_css_class("accent")
     # A choice made during such a visit is kept as the menu shows it.
-    main.show(movies_id, latest=True)
+    main.show(movies_id, newest=True)
     main.sort_actions.activate_action("order", GLib.Variant("s", "Ascending"))
     assert account.library_options[movies_id] == {
         "sort": "DateCreated", "order": "Ascending", "filters": [],
         "genre": ""}
+
+
+def sort_labels(main):
+    """The Sort By section of the menu as it is on screen."""
+    section = main.sort_button.get_menu_model().get_item_link(0, "section")
+    return [section.get_item_attribute_value(n, "label").get_string()
+            for n in range(section.get_n_items())]
+
+
+@pytest.fixture
+def old_show_new_episode(demo):
+    """"Night Market" is the older show and has the newest episode; "Empty
+    Stage" was added last and has no episode yet."""
+    shows = {i["Name"]: i for i in demo.library["items"] if i["Type"] == "Series"}
+    old, new = shows["Night Market"], shows["Harbour Tales"]
+    for show, added, episode in ((old, "2020-01-01", "2020-01-02"),
+                                 (new, "2026-06-01", "2026-06-02")):
+        show["DateCreated"] = f"{added}T00:00:00Z"
+        for item in demo.children(show["Id"], True, "Episode"):
+            item["DateCreated"] = f"{episode}T00:00:00Z"
+    demo.children(old["Id"], True, "Episode")[-1]["DateCreated"] = "2026-12-20T00:00:00Z"
+    empty = dict(new, Id="e" * 32, Name="Empty Stage",
+                 DateCreated="2026-12-22T00:00:00Z")
+    demo.library["items"].append(empty)
+    demo.items[empty["Id"]] = empty
+    return demo
+
+
+def test_show_all_of_the_latest_shows_starts_with_the_newest_episode(
+        app, old_show_new_episode, monkeypatch):
+    window, home = home_of(app, old_show_new_episode, monkeypatch)
+    main, account = window.main, window.connection.account
+    movies_id, shows_id = main.views[0]["Id"], main.views[1]["Id"]
+    show_all(home, "Latest Shows").emit("clicked")
+    shows = main.content_pages[shows_id]
+    run_until(lambda: shows.store.get_n_items() == 3)
+    assert names(shows) == ["Night Market", "Harbour Tales", "Empty Stage"]
+    sort = main.sort_actions
+    assert sort.get_action_state("sort").get_string() == "DateLastContentAdded"
+    assert sort_labels(main) == ["Name", "Date Added", "Last Episode Added",
+                                 "Release Date", "Rating"]
+    # The day the show itself was added is still there to choose.
+    sort.activate_action("sort", GLib.Variant("s", "DateCreated"))
+    run_until(lambda: names(shows) == ["Empty Stage", "Harbour Tales", "Night Market"])
+    # Chosen in the menu it is kept, newest first.
+    sort.activate_action("sort", GLib.Variant("s", "DateLastContentAdded"))
+    assert account.library_options[shows_id] == {
+        "sort": "DateLastContentAdded", "order": "Descending", "filters": [],
+        "genre": ""}
+    # Movies have no episodes.
+    main.show(movies_id)
+    assert sort_labels(main) == ["Name", "Date Added", "Release Date", "Rating"]
+    main.show(shows_id)
+    assert "Last Episode Added" in sort_labels(main)
+    run_until(lambda: names(shows)[:1] == ["Night Market"])
+
+
+def test_saved_orders_of_a_library_still_open(app, demo, monkeypatch):
+    window, _home = home_of(app, demo, monkeypatch)
+    main, account = window.main, window.connection.account
+    movies_id, shows_id = main.views[0]["Id"], main.views[1]["Id"]
+    # Saved before shows had an order of their own.
+    account.library_options[shows_id] = {
+        "sort": "DateCreated", "order": "Ascending", "filters": ["IsUnplayed"]}
+    main.show(shows_id)
+    assert main.sort_actions.opts == {
+        "sort": "DateCreated", "order": "Ascending", "filters": ["IsUnplayed"],
+        "genre": ""}
+    # An order the library does not offer falls back to the default.
+    account.library_options[movies_id] = {"sort": "DateLastContentAdded"}
+    main.show(movies_id)
+    assert main.sort_actions.opts["sort"] == "SortName"
+    assert main.sort_actions.opts["order"] == "Ascending"
 
 
 def test_show_all_of_the_downloads_opens_their_page(app, demo, monkeypatch):
