@@ -93,6 +93,9 @@ on plain HTTP is entered as `http://192.168.1.10:8096`.
 - Every request sets it with `soup_message_set_tls_client_certificate`
   before sending[^soup-cert], so libsoup presents it when the server
   asks. It is also sent to the local address if that one asks.
+  Since phosh-toolkit `v0.22.0` the client gives it to each new
+  connection before the handshake, so a request never waits for the main
+  loop there (nexumia-de/phosh-toolkit#208).
 - **Missing certificate**, recognised in three forms: GIO's
   `CERTIFICATE_REQUIRED`; with TLS 1.3 a received alert "Certificate is
   required" (the handshake completes before the server checks, verified
