@@ -1,7 +1,5 @@
 """What a search asks of the server and how the hits are grouped
 (issue #116), without widgets."""
-import pytest
-
 from ephyra import search_groups
 
 
@@ -23,9 +21,27 @@ def hits(kind, count, name="Night"):
             for n in range(count)]
 
 
+def call(fn, done):
+    """connection.call, answered at once."""
+    try:
+        result, error = fn(), None
+    except OSError as e:
+        result, error = None, e
+    done(result, error)
+
+
+def fetched(library, wanted=lambda: True):
+    """(answers, error) of a search for "night"."""
+    told = []
+    search_groups.fetch(call, library, "night", lambda *result: told.append(result),
+                        wanted)
+    assert len(told) == 1
+    return told[0]
+
+
 def test_a_search_with_few_hits_is_one_request():
     library = Library(hits("Episode", 3) + hits("Movie", 1) + hits("Audio", 2))
-    groups = search_groups.grouped(search_groups.fetch(library, "night", {}), [])
+    groups = search_groups.grouped(fetched(library)[0], [])
     assert [(g.title, len(g.items), g.complete) for g in groups] == [
         ("Movies", 1, True), ("Episodes", 3, True), ("Songs", 2, True)]
     assert len(library.requests) == 1
@@ -34,7 +50,7 @@ def test_a_search_with_few_hits_is_one_request():
 def test_many_episodes_do_not_crowd_out_a_film():
     library = Library(hits("Episode", 90) + hits("Movie", 1, "The Night")
                       + hits("Series", 2) + hits("BoxSet", 1))
-    groups = search_groups.grouped(search_groups.fetch(library, "night", {}), [])
+    groups = search_groups.grouped(fetched(library)[0], [])
     assert [(g.title, len(g.items), g.total) for g in groups] == [
         ("Movies", 1, 1), ("Shows", 2, 2), ("Episodes", search_groups.FIRST, 90),
         ("Collections", 1, 1)]
@@ -43,11 +59,28 @@ def test_many_episodes_do_not_crowd_out_a_film():
 
 def test_an_outdated_search_asks_no_more():
     library = Library(hits("Episode", 90))
-    search_groups.fetch(library, "night", {}, lambda: False)
+    fetched(library, lambda: False)
     assert len(library.requests) == 1
 
 
-def test_a_failed_request_keeps_what_was_found_before():
+def test_the_kinds_are_asked_for_at_the_same_time():
+    library, calls, told = Library(hits("Episode", 90)), [], []
+    current = True
+    search_groups.fetch(lambda *asked: calls.append(asked), library, "night",
+                        lambda *result: told.append(result), lambda: current)
+    call(*calls.pop())
+    # All are on their way before one of them is answered.
+    assert len(calls) == len(search_groups.KINDS) and not told
+    for asked in calls[:-1]:
+        call(*asked)
+    assert len(library.requests) == 6 and not told
+    # One still waiting for a free worker is not sent for an old term.
+    current = False
+    call(*calls[-1])
+    assert len(library.requests) == 6 and len(told) == 1
+
+
+def test_a_failed_request_keeps_what_the_first_one_found():
     library = Library(hits("Movie", 30) + hits("Series", 2) + hits("Episode", 90))
     ask_library = library.items
 
@@ -56,15 +89,14 @@ def test_a_failed_request_keeps_what_was_found_before():
             raise OSError("gone")
         return ask_library(**query)
     library.items = items
-    answers = {}
-    with pytest.raises(OSError):
-        search_groups.fetch(library, "night", answers)
+    answers, error = fetched(library)
+    assert isinstance(error, OSError)
     groups = search_groups.grouped(answers, [])
-    # Films were asked for by themselves; the others are from the first
-    # answer (60 of 122 hits), with Show All because more may exist.
+    # The shows are from the first answer (60 of 122 hits), with Show All
+    # because more may exist; the others were asked for by themselves.
     assert [(g.title, len(g.found), g.complete) for g in groups] == [
         ("Movies", search_groups.FIRST, False), ("Shows", 2, False),
-        ("Episodes", 28, False)]
+        ("Episodes", search_groups.FIRST, False)]
 
 
 def test_the_hits_on_the_phone_follow_the_servers_of_their_kind():

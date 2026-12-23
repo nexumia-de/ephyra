@@ -104,6 +104,9 @@ class Connection(Router):
             self.save()
 
     def unauthorized(self):
+        # Requests made at the same time are refused one after another.
+        if not self.signed_in:
+            return
         self.sign_out(tell_server=False)
         self.emit("signed-out")
 

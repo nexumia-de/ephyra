@@ -72,7 +72,11 @@ widgets. Decision and trade-offs: [Jellyfin look](decisions/jellyfin-style.md).
    search term under its title (`ephyra/search_group_page.py`). One
    request finds everything when there are at most 60 hits; with more,
    each kind is asked for by itself, so that a common word in episode
-   titles cannot push out a film (`ephyra/search_groups.py`). When one
+   titles cannot push out a film (`ephyra/search_groups.py`). These six
+   requests run at the same time, on the shared workers with their open
+   connections (#137), and the results appear once, when all are
+   answered: shown before, a film found later would push the cards down
+   under the finger. When one
    of these requests fails, a toast says so and what was found before
    stays; a Show All page that cannot load more has a banner with Try
    Again. While nothing is typed the page lists the last five searches

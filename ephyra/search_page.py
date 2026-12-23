@@ -107,15 +107,13 @@ class SearchPage(Fresh, Adw.NavigationPage):
         if not again:
             self.stack.set_visible_child_name("loading")
         generation = self._generation
-        jellyfin = self.window.connection.jellyfin
-        answers = {}
+        connection = self.window.connection
 
-        def search():
-            return search_groups.fetch(
-                jellyfin, term, answers, lambda: generation == self._generation)
+        def wanted():
+            return generation == self._generation and self.window.offline is not None
 
-        def done(_result, error):
-            if generation != self._generation or self.window.offline is None:
+        def done(answers, error):
+            if not wanted():
                 return
             self.answered(error, done=told)
             if error is not None and again:
@@ -133,7 +131,7 @@ class SearchPage(Fresh, Adw.NavigationPage):
                 self.window.toast(errors.message(error))
             self._show(term, answers, mine)
 
-        self.window.connection.call(search, done)
+        search_groups.fetch(connection.call, connection.jellyfin, term, done, wanted)
 
     def _search_for(self, term):
         """A tap on one of the last searches."""

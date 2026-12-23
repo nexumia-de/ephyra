@@ -180,3 +180,12 @@ def test_proxy_forwards_ranges_through_mtls(mtls_demo, pki, trust, monkeypatch):
         proxy.stop()
     method, path, headers = mtls_demo.requests[-1]
     assert path.endswith("/stream") and f'Token="{TOKEN}"' in headers["Authorization"]
+
+
+def test_requests_refused_together_sign_out_once(request):
+    conn = request.getfixturevalue("signed_in")
+    told = []
+    conn.connect("signed-out", lambda *_: told.append(True))
+    conn.unauthorized()
+    conn.unauthorized()
+    assert told == [True] and not conn.signed_in
