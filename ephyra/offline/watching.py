@@ -36,6 +36,7 @@ class Watching:
         if self.local_only(item_id):
             self.videos.note(item_id, data)
             return
+        self.downloads.index.note_star(item_id, data)
         record = self.downloads.index.get(item_id)
         if record is None or not data:
             return
@@ -48,11 +49,12 @@ class Watching:
 
     def learn(self, items):
         """Items just loaded from the server: keep what they say about
-        downloaded ones, except where the outbox still holds something
-        newer for the server."""
+        downloaded ones (of a series its star), except where the outbox
+        still holds something newer for the server."""
         changed = False
         waiting = self.downloads.outbox
         for item in items or ():
+            self.downloads.index.note_star(item.get("Id"), item.get("UserData"))
             record = self.downloads.index.get(item.get("Id"))
             data = item.get("UserData")
             if (record is not None and data and data != record.user_data

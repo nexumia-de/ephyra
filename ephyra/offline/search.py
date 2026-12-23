@@ -1,7 +1,7 @@
 """Search what is on the phone (docs/local-videos.md#search): films,
 series and episodes of the video folders that the server does not have,
-and, without the server, the downloads too. The same item dicts as the
-server's search; pure, no GTK."""
+and, without the server, the downloads too; by name or by their star.
+The same item dicts as the server's search; pure, no GTK."""
 from phosh_toolkit.http import HttpError
 
 from ephyra.videos.matching import key
@@ -11,6 +11,14 @@ _RANK = {"Series": 1, "Episode": 2}       # films and other videos first
 
 def _hit(item, wanted):
     return wanted in key(item.get("Name"))
+
+
+def favorites(offline, downloads=False):
+    """Items on the phone with a star, by name; `downloads` as in
+    on_phone()."""
+    found = _videos(offline) + (_downloads(offline) if downloads else [])
+    return sorted((i for i in found if (i.get("UserData") or {}).get("IsFavorite")),
+                  key=lambda i: str(i.get("SortName") or i.get("Name") or "").casefold())
 
 
 def _videos(offline):

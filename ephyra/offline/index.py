@@ -274,6 +274,18 @@ class Index:
         if record is not None and data is not None:
             record.user_data = {**record.user_data, **data}
 
+    def note_star(self, item_id, data):
+        """Keep the star of a series or season from the server's user
+        data; the rest of its snapshot stays as downloaded."""
+        parent = self.parents.get(item_id)
+        if parent is None or "IsFavorite" not in (data or {}):
+            return
+        kept = parent.get("UserData") or {}
+        if bool(kept.get("IsFavorite")) != bool(data["IsFavorite"]):
+            self.parents[item_id] = dict(parent, UserData=dict(
+                kept, IsFavorite=bool(data["IsFavorite"])))
+            self.save()
+
     # --- files ------------------------------------------------------------
 
     def unreferenced(self, record):

@@ -119,8 +119,8 @@ def test_without_the_server_the_app_opens_on_the_downloads_and_goes_on_when_it_i
     # The libraries stay in the sidebar, not available; search finds the
     # downloads (test_local_videos_ui.py).
     rows = [main.sidebar_list.get_row_at_index(i) for i in range(5)]
-    assert [r.key for r in rows if r][:2] == ["home", "downloads"]
-    assert not rows[2].get_sensitive() and rows[2].get_tooltip_text() == "Not available offline"
+    assert [r.key for r in rows if r][:3] == ["home", "downloads", "favorites"]
+    assert not rows[3].get_sensitive() and rows[3].get_tooltip_text() == "Not available offline"
     assert main.search.get_sensitive()
     # Home: only what is on the phone.
     main.show("home")
@@ -173,7 +173,7 @@ def test_without_the_server_the_app_opens_on_the_downloads_and_goes_on_when_it_i
         assert call[1] == EPISODE and call[2]["LastPlayedDate"] == entry["at"]
         assert call[2]["PlaybackPositionTicks"] == entry["ticks"]
         run_until(lambda: not main.offline_mode)
-        assert main.sidebar_list.get_row_at_index(2).get_sensitive()
+        assert main.sidebar_list.get_row_at_index(3).get_sensitive()
     finally:
         back.stop()
     window.destroy()

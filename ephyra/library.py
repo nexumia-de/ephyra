@@ -17,10 +17,10 @@ SORTS = (("SortName", "Name", "Ascending"),
          ("CommunityRating", "Rating", "Descending"))
 # Jellyfin's ItemFilter values with the menu label.
 FILTERS = (("IsUnplayed", "Unplayed"), ("IsFavorite", "Favorites"))
-DEFAULT = {"sort": "SortName", "order": "Ascending", "filters": []}
+DEFAULT = {"sort": "SortName", "order": "Ascending", "filters": [], "genre": ""}
 # "Show All" of a "Latest …" section on Home: the same items first,
 # without the library's own filters. Never saved by itself.
-LATEST = {"sort": "DateCreated", "order": "Descending", "filters": []}
+LATEST = {"sort": "DateCreated", "order": "Descending", "filters": [], "genre": ""}
 
 
 def options(account, view_id):
@@ -35,7 +35,14 @@ def options(account, view_id):
         order = next(o for s, _, o in SORTS if s == sort)
     known = {f for f, _ in FILTERS}
     filters = [f for f in stored.get("filters") or [] if f in known]
-    return {"sort": sort, "order": order, "filters": filters}
+    genre = stored.get("genre")
+    return {"sort": sort, "order": order, "filters": filters,
+            "genre": genre if isinstance(genre, str) else ""}
+
+
+def filtered(opts):
+    """Whether something is left out."""
+    return bool(opts["filters"] or opts["genre"])
 
 
 def query(opts):
@@ -48,7 +55,8 @@ def query(opts):
     return sort, opts["order"], ",".join(opts["filters"]) or None
 
 
-def sort_menu():
+def sort_menu(genres):
+    """`genres`: the section with the Genre submenu (genres.GenreSection)."""
     menu = Gio.Menu()
     sorts = Gio.Menu()
     for value, label, _ in SORTS:
@@ -62,14 +70,15 @@ def sort_menu():
     for value, label in FILTERS:
         show.append(label, f"library.{value}")
     menu.append_section("Show Only", show)
+    menu.append_section(None, genres)
     return menu
 
 
 class SortActions(Gio.SimpleActionGroup):
-    """library.sort, library.order, one toggle per filter and
-    library.show-all (all filters off), for the library on screen
-    (`view_id`). A change is saved together with the rest of what the
-    menu shows (`opts`), then on_changed(view_id, opts)."""
+    """library.sort, library.order, one toggle per filter, library.genre
+    ("" for all) and library.show-all (all filters off), for the library
+    on screen (`view_id`). A change is saved together with the rest of
+    what the menu shows (`opts`), then on_changed(view_id, opts)."""
 
     def __init__(self, conn, on_changed):
         super().__init__()
@@ -78,7 +87,7 @@ class SortActions(Gio.SimpleActionGroup):
         self.opts = DEFAULT
         self._setting = False
         string = GLib.VariantType("s")
-        for name in ("sort", "order"):
+        for name in ("sort", "order", "genre"):
             action = Gio.SimpleAction.new_stateful(name, string,
                                                    GLib.Variant("s", ""))
             action.connect("change-state", self._on_change)
@@ -98,6 +107,7 @@ class SortActions(Gio.SimpleActionGroup):
         self._setting = True
         self.lookup_action("sort").set_state(GLib.Variant("s", opts["sort"]))
         self.lookup_action("order").set_state(GLib.Variant("s", opts["order"]))
+        self.lookup_action("genre").set_state(GLib.Variant("s", opts["genre"]))
         for value, _ in FILTERS:
             self.lookup_action(value).set_state(
                 GLib.Variant("b", value in opts["filters"]))
@@ -111,8 +121,8 @@ class SortActions(Gio.SimpleActionGroup):
         if name == "sort":
             opts["sort"] = value.get_string()
             opts["order"] = next(o for s, _, o in SORTS if s == opts["sort"])
-        elif name == "order":
-            opts["order"] = value.get_string()
+        elif name in ("order", "genre"):
+            opts[name] = value.get_string()
         else:
             filters = [f for f in opts["filters"] if f != name]
             if value.get_boolean():
@@ -123,9 +133,7 @@ class SortActions(Gio.SimpleActionGroup):
     def _show_all(self):
         if self.view_id is None:
             return
-        opts = dict(self.opts)
-        opts["filters"] = []
-        self._save(opts)
+        self._save(dict(self.opts, filters=[], genre=""))
 
     def _save(self, opts):
         self.conn.account.library_options[self.view_id] = opts
@@ -136,7 +144,8 @@ class SortActions(Gio.SimpleActionGroup):
 
 class LibraryView(Gtk.Stack):
     """All items of a library, a page at a time, in the order and with
-    the filters of `opts` (options())."""
+    the filters of `opts` (options()). A `view` without an id stands for
+    all libraries of its kind (library_page.py)."""
 
     def __init__(self, window, view, opts):
         super().__init__(transition_type=Gtk.StackTransitionType.CROSSFADE)
@@ -184,12 +193,14 @@ class LibraryView(Gtk.Stack):
         self.loading = True
         types = LIBRARY_TYPES.get(self.view.get("CollectionType"))
         sort, order, filters = query(self.opts)
+        genre = self.opts["genre"] or None
         jellyfin = self.window.connection.jellyfin
         generation = self._generation
         self.window.connection.call(
             lambda: jellyfin.items(self.view["Id"], self.store.get_n_items(),
                                    PAGE, types, bool(types), sort=sort,
-                                   order=order, filters=filters),
+                                   order=order, filters=filters,
+                                   genres=genre),
             lambda result, error: self._on_loaded(generation, result, error))
 
     def _on_loaded(self, generation, result, error):
@@ -218,8 +229,9 @@ class LibraryView(Gtk.Stack):
             self.remove(old)
         page = Adw.StatusPage(icon_name=widgets.icon_for(self.view),
                               title="Empty Library")
-        if self.opts["filters"]:
+        if filtered(self.opts):
             page.set_title("No Matching Items")
+        if filtered(self.opts) and self.view["Id"]:
             page.set_description("No item matches the Show Only filters")
             button = Gtk.Button(label="Show All Items", halign=Gtk.Align.CENTER,
                                 action_name="library.show-all")

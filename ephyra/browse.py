@@ -1,5 +1,5 @@
-"""The library: a sidebar with Home, Downloads and the user's libraries,
-and the page of the chosen one."""
+"""The library: a sidebar with Home, Downloads, Favorites and the user's
+libraries, and the page of the chosen one."""
 from gi.repository import Adw, Gio, Gtk, Pango
 
 from phosh_toolkit import route
@@ -7,11 +7,18 @@ from phosh_toolkit import route
 from ephyra import NAME, widgets
 from ephyra.connection import CONNECTING, OFFLINE
 from ephyra.downloads_page import DownloadsPage
+from ephyra.favorites_view import FavoritesView
+from ephyra.genres import GenreSection
 from ephyra.home import HomeView
-from ephyra.library import LATEST, LibraryView, SortActions, options, sort_menu
+from ephyra.library import (LATEST, LIBRARY_TYPES, LibraryView, SortActions,
+                            filtered, options, sort_menu)
 
 NOT_OFFLINE = "Not available offline"
 SORT_AND_FILTER = "Sort and Filter"
+# The sidebar's rows above the libraries: key, title, icon.
+PLACES = (("home", "Home", "go-home-symbolic"),
+          ("downloads", "Downloads", "folder-download-symbolic"),
+          ("favorites", "Favorites", "starred-symbolic"))
 
 
 def state_text(conn):
@@ -67,12 +74,16 @@ class MainPage(Adw.NavigationPage):
         # Sort order and filters of the library on screen (library.py).
         self.sort_actions = SortActions(self.conn, self._on_sort_changed)
         self.insert_action_group("library", self.sort_actions)
+        self.genres = GenreSection(self.conn)
         self.sort_button = Gtk.MenuButton(
-            icon_name="view-sort-descending-symbolic", menu_model=sort_menu(),
+            icon_name="view-sort-descending-symbolic",
+            menu_model=sort_menu(self.genres),
             tooltip_text=SORT_AND_FILTER, visible=False)
         self.sort_button.update_property([Gtk.AccessibleProperty.LABEL],
                                          [SORT_AND_FILTER])
-        self.content_header = Adw.HeaderBar()
+        # With the active genre of a library as subtitle.
+        self.content_title = Adw.WindowTitle(title="Home")
+        self.content_header = Adw.HeaderBar(title_widget=self.content_title)
         self.content_header.pack_end(search)
         self.content_header.pack_end(self.sort_button)
         content_view = Adw.ToolbarView()
@@ -145,8 +156,8 @@ class MainPage(Adw.NavigationPage):
     def _build_sidebar(self):
         while row := self.sidebar_list.get_row_at_index(0):
             self.sidebar_list.remove(row)
-        self._add_row("go-home-symbolic", "Home", "home")
-        self._add_row("folder-download-symbolic", "Downloads", "downloads")
+        for key, title, icon in PLACES:
+            self._add_row(icon, title, key)
         for view in self.views:
             row = self._add_row(widgets.icon_for(view), view["Name"], view["Id"])
             if self.offline_mode:
@@ -169,24 +180,27 @@ class MainPage(Adw.NavigationPage):
         self.split.set_show_content(True)
 
     def show(self, key, latest=False):
-        """Show "home", "downloads" or a library by id; with `latest`
+        """Show "home", "downloads", "favorites" or a library by id; with `latest`
         ("Show All" of its newest items on Home) the newest first and
         unfiltered, for this visit only: its own order is kept."""
-        keys = ["home", "downloads"] + [v["Id"] for v in self.views]
+        places = {name: title for name, title, _ in PLACES}
+        keys = list(places) + [v["Id"] for v in self.views]
         for i, name in enumerate(keys):
             row = self.sidebar_list.get_row_at_index(i)
             if row and name == key:
                 self.sidebar_list.select_row(row)
-        library = key not in ("home", "downloads")
+        library = key not in places
         if library:
+            view = next(v for v in self.views if v["Id"] == key)
             opts = LATEST if latest else options(self.conn.account, key)
         if key not in self.content_pages:
             if key == "home":
                 page = HomeView(self.window, self)
             elif key == "downloads":
                 page = DownloadsPage(self.window)
+            elif key == "favorites":
+                page = FavoritesView(self.window)
             else:
-                view = next(v for v in self.views if v["Id"] == key)
                 page = LibraryView(self.window, view, opts)
             self.content_pages[key] = page
             self.stack.add_named(page, key)
@@ -194,18 +208,25 @@ class MainPage(Adw.NavigationPage):
                 page.connect("notify::visible-child", self._update_banner)
         elif library:
             self.content_pages[key].show_options(opts)
+        if key == "favorites":
+            self.content_pages[key].load()
         self.stack.set_visible_child_name(key)
         self.sort_button.set_visible(library)
+        title = view["Name"] if library else places[key]
+        self.content.set_title(title)
+        self.content_title.set_title(title)
+        self.content_title.set_subtitle("")
         if library:
             self.sort_actions.show(key, opts)
-            self._update_sort_button(opts)
-        names = {"home": "Home", "downloads": "Downloads"}
-        self.content.set_title(names.get(key) or next(
-            v["Name"] for v in self.views if v["Id"] == key))
+            self.genres.show(key, LIBRARY_TYPES.get(view.get("CollectionType")),
+                             opts["genre"])
+            self._update_filtered(opts)
 
-    def _update_sort_button(self, opts):
-        """The sort button stands out while a Show Only filter is on."""
-        on = bool(opts["filters"])
+    def _update_filtered(self, opts):
+        """The sort button stands out while a filter is on; the header
+        names the genre."""
+        self.content_title.set_subtitle(opts["genre"])
+        on = filtered(opts)
         if on:
             self.sort_button.add_css_class("accent")
         else:
@@ -215,16 +236,17 @@ class MainPage(Adw.NavigationPage):
         self.sort_button.update_property([Gtk.AccessibleProperty.LABEL], [tip])
 
     def _on_sort_changed(self, key, opts):
-        self._update_sort_button(opts)
+        self._update_filtered(opts)
         page = self.content_pages.get(key)
         if page is not None:
             page.show_options(opts)
 
     def refresh(self):
         """After playback: reload what shows progress."""
-        page = self.content_pages.get("home")
-        if page is not None:
-            page.load()
+        for key in ("home", "favorites"):
+            page = self.content_pages.get(key)
+            if page is not None:
+                page.load()
 
     def _show_error(self, error, retry):
         page = widgets.error_page("Can\u2019t Reach the Server", str(error), retry)
