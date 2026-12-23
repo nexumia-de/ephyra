@@ -1,5 +1,6 @@
-"""Connect and sign in: the server address, the client certificate and
-the home network (docs/connection.md). The connection form
+"""Connect and sign in: the server address and the client certificate,
+then Connect; the home network is optional and folded away below it
+(setup_home.py, docs/connection.md). The connection form
 (phosh_toolkit.connection_form) is also the "Connection" page of the
 preferences."""
 from gi.repository import Adw, GLib, Gtk
@@ -7,6 +8,8 @@ from phosh_toolkit.connection_form import ConnectionForm, describe_error
 from phosh_toolkit.form_message import FormMessage
 
 from ephyra import USER_AGENT, connection, settings
+from ephyra.main_menu import main_menu_button
+from ephyra.setup_home import HomeNetworkSection
 
 
 def connection_form(window, account):
@@ -26,8 +29,17 @@ def _busy_button(label):
     return button
 
 
+def _header_bar(**properties):
+    """With the main menu: Report a Problem is needed most by someone who
+    can't get past these pages (#119)."""
+    header = Adw.HeaderBar(**properties)
+    header.pack_end(main_menu_button(preferences=False))
+    return header
+
+
 class SetupPage(Adw.NavigationPage):
-    """First page: where the server is."""
+    """First page: where the server is. Connect is in view without
+    scrolling at 360×720 (#119)."""
 
     def __init__(self, window):
         super().__init__(title="Connect to Jellyfin", tag="setup")
@@ -36,8 +48,8 @@ class SetupPage(Adw.NavigationPage):
         self.form = connection_form(window, conn.account)
         page = Adw.PreferencesPage()
         intro = Adw.PreferencesGroup()
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
-        box.append(Gtk.Image(icon_name=window.app_icon, pixel_size=96))
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        box.append(Gtk.Image(icon_name=window.app_icon, pixel_size=64))
         title = Gtk.Label(label="Welcome to Home Cinema", wrap=True,
                           justify=Gtk.Justification.CENTER)
         title.add_css_class("title-1")
@@ -48,17 +60,28 @@ class SetupPage(Adw.NavigationPage):
         box.append(description)
         intro.add(box)
         page.add(intro)
-        for group in self.form.groups:
-            page.add(group)
+        page.add(self.form.server)
         actions = Adw.PreferencesGroup()
         self.button = _busy_button("Connect")
         self.button.connect("clicked", self._on_connect)
         actions.add(self.button)
         page.add(actions)
+        self.home = HomeNetworkSection(self.form)
+        for group in self.home.groups:
+            page.add(group)
         view = Adw.ToolbarView(content=page)
-        view.add_top_bar(Adw.HeaderBar(show_title=False))
+        view.add_top_bar(_header_bar(show_title=False))
         self.set_child(view)
         self.form.remote.connect("entry-activated", self._on_connect)
+        self.connect("map", lambda *_: GLib.idle_add(self._unfocus))
+
+    def _unfocus(self):
+        # GTK focuses the first field when the window opens: the on-screen
+        # keyboard would cover the page before anyone taps it.
+        focus = self.window.get_focus()
+        if isinstance(focus, Gtk.Editable) and focus.is_ancestor(self):
+            self.window.set_focus(None)
+        return GLib.SOURCE_REMOVE
 
     def _on_connect(self, *_):
         def done(answers, http):
@@ -101,7 +124,7 @@ class SignInPage(Adw.NavigationPage):
             row.connect("changed", lambda *_: self.message.clear())
         self.user.connect("entry-activated", lambda *_: self.password.grab_focus())
         view = Adw.ToolbarView(content=page)
-        view.add_top_bar(Adw.HeaderBar())
+        view.add_top_bar(_header_bar())
         self.set_child(view)
         self.connect("shown", lambda *_: self.user.grab_focus())
 
