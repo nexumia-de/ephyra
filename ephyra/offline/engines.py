@@ -97,9 +97,15 @@ class Engines:
     def get(self, job_id):
         return self.media.get(job_id) or self.images.get(job_id)
 
-    def add(self, job):
-        engine = self.images if plan.parse(job.id)[0] == plan.IMAGE else self.media
-        return engine.add(job)
+    def add_many(self, jobs):
+        """Queue `jobs` with one write of each engine's queue file. The
+        media engine goes first: it raises for a target it refuses, and
+        then nothing is queued (the images' names are hashes)."""
+        media, images = [], []
+        for job in jobs:
+            (images if plan.parse(job.id)[0] == plan.IMAGE else media).append(job)
+        self.media.add_many(media)
+        self.images.add_many(images)
 
     def cancel(self, job_id):
         return self.media.cancel(job_id) or self.images.cancel(job_id)
