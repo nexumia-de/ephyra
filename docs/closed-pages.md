@@ -4,7 +4,7 @@ title: Closed pages are freed
 description: How closed pages and dialogs leave the memory (the toolkit's closing.Closer), what a new page or widget has to observe, what still stays and what was measured.
 tags: [memory, navigation, gtk, pygobject]
 resource: ../ephyra/window.py
-generated: { by: claude-code/2.1.332, at: 2026-12-23T19:40:00Z }
+generated: { by: claude-code/2.1.332, at: 2026-12-23T20:40:00Z }
 sources:
   - id: ephyra-160
     resource: https://github.com/nexumia-de/ephyra/issues/160
@@ -26,6 +26,9 @@ one `closing.Closer("ephyra")`; it follows the navigation view and the
 window's dialogs, and every `nav.replace()` goes through
 `closer.replace()`.[^ephyra-160] That frees the main page after Sign Out
 too, with Home, Downloads, Favorites and the libraries in it.[^ephyra-170]
+A page replaced with the keyboard focus in its back button (the player at
+every next track or episode, the sign-in page) is freed since the pinned
+`v0.24.0`: the toolkit moves the focus to the new page first.[^toolkit-232]
 
 # For a new page or widget
 
@@ -66,12 +69,13 @@ too, with Home, Downloads, Favorites and the libraries in it.[^ephyra-170]
 
 # What still stays
 
-* A page that is **replaced** with the keyboard focus in it: the player at
-  every next track or episode, the sign-in page. It is empty, only the
-  page object and some small widgets are left. The cause is in the
-  toolkit;[^toolkit-232] the tests take the focus out first.
 * With GTK 4.14, not 4.24: a page of the main page whose Try Again has the
   focus while another page takes its place, now and then on a busy machine.
+* With libadwaita 1.5, not 1.9: the emptied frame of a dialog that has the
+  focus while it closes, now and then on a busy machine.
+
+The toolkit moves the focus only for pages of the navigation view, so the
+tests of these two take it out themselves (`window.set_focus(None)`).
 
 # Measured
 
