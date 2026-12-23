@@ -388,3 +388,17 @@ def test_the_catalog_answers_like_the_server_from_what_is_downloaded(tmp_path):
     assert catalog.following(catalog.item(episode(1, season=2)["Id"])) is None
     with pytest.raises(HttpError):
         catalog.item("0" * 32)
+
+
+@pytest.mark.parametrize("states, expected", [
+    ([], ("none", 0, 0, 0)),
+    (["ready", "none", "queued"], ("none", 1, 0, 3)),
+    (["ready", "queued", "failed"], ("downloading", 1, 1, 3)),
+    (["ready", "downloading"], ("downloading", 1, 0, 2)),
+    (["ready", "failed", "paused"], ("failed", 1, 2, 3)),
+    (["ready", "unavailable"], ("unavailable", 1, 0, 2)),
+    (["ready", "ready"], ("ready", 2, 0, 2)),
+])
+def test_several_downloads_have_one_state(states, expected):
+    from ephyra.offline.summary import summary
+    assert tuple(summary(states)) == expected

@@ -216,7 +216,7 @@ class DetailPage(Adw.NavigationPage):
             row.append(button)
         box.append(row)
         if item.get("MediaType") == "Video" and not only:
-            box.append(detail_downloads.item_button(self.window, item))
+            box.append(detail_downloads.item_controls(self.window, item))
         elif only and item.get("MediaType") == "Video":
             box.append(detail_uploads.button(self.window, item))
             box.append(detail_uploads.phone_mark(self.window, item))
@@ -240,8 +240,11 @@ class DetailPage(Adw.NavigationPage):
     def _rows(self, items, episode=False, track=False):
         listbox = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
         listbox.add_css_class("boxed-list")
-        for child in items:
-            listbox.append(self._row(child, episode, track))
+        rows = [(child, self._row(child, episode, track)) for child in items]
+        for _child, row in rows:
+            listbox.append(row)
+        if episode:
+            detail_downloads.show_states(self.window, listbox, rows)
         return listbox
 
     def _row(self, child, episode, track):
