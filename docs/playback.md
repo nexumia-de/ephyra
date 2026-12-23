@@ -51,7 +51,8 @@ sources:
 - **Bitrate**: `MaxStreamingBitrate` from the preferences, separately
   for home (default *Original*) and away (default *4 Mbit/s*), so a
   movie plays untouched on the home Wi-Fi and is converted on mobile
-  data.
+  data. The player's [quality](player-controls.md#quality) replaces it
+  for one video and the episodes played on from it.
 - **Tracks**: `AudioStreamIndex` and `SubtitleStreamIndex` are left out
   at first, so the server picks them from the user's language and
   subtitle settings; the answer names its pick in the media source's
@@ -219,8 +220,9 @@ What the server does (read at commit `06695fb`, 2026-11-04):
 What Ephyra does:
 
 - Every stream the player chose is stopped on the server when it is
-  left: page closed, reload (other audio in a converted stream, picture
-  subtitle on or off), Convert on the Server, and the error page (right
+  left: page closed, reload (another quality, other audio in a converted
+  stream, picture subtitle on or off), Convert on the Server, and the
+  error page (right
   when GStreamer fails, not only when the page is left; after a
   [lost connection](#connection-lost) once the server can hear it).
   Also before

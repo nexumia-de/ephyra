@@ -20,7 +20,7 @@ from ephyra.skipper import Skipper
 from ephyra.stream_health import StallWatch, is_connection_error
 from ephyra.subtitle_view import SubtitleView
 from ephyra.taps import SeekBubbles, tap_action, tap_zone  # noqa: F401 (tests)
-from ephyra.settings_sheet import SettingsSheet
+from ephyra.settings_sheet import SettingsSheet, quality_group, track_groups
 
 log = logging.getLogger("ephyra.player")
 
@@ -33,10 +33,13 @@ RESTART_AFTER = 5      # seconds into a track: Previous Track restarts it
 
 class PlayerPage(Adw.NavigationPage):
     def __init__(self, window, item, start=0, force_transcode=False,
-                 rotated=False, rotation_fullscreen=False, queue=None):
+                 rotated=False, rotation_fullscreen=False, queue=None,
+                 quality=None):
         """`rotated`, `rotation_fullscreen`: carried over from the
         episode before, so the next one plays turned as it was. `queue`:
-        the album's tracks (TrackQueue), played on after this one."""
+        the album's tracks (TrackQueue), played on after this one.
+        `quality`: the bitrate chosen in the player, also carried over;
+        None: the preferences' one for the route."""
         super().__init__(title=item.get("Name", ""), tag="player")
         self.window = window
         self.conn = window.connection
@@ -67,6 +70,8 @@ class PlayerPage(Adw.NavigationPage):
         # language settings, subtitle -1 is off.
         self.audio_index = None
         self.subtitle_index = None
+        self.quality = quality
+        self._asked_bitrate = None   # what the current stream was asked with
         self.is_video = item.get("MediaType") != "Audio"
         self.queue = queue
         self.offline = window.offline
@@ -148,7 +153,7 @@ class PlayerPage(Adw.NavigationPage):
                                         visible=self.is_video)
         self.rotate_button.connect("clicked", lambda *_: self.toggle_rotation())
         header.pack_end(self.rotate_button)
-        # Autoplay, audio and subtitles in one sheet, as in streaming apps'
+        # Autoplay, tracks and quality in one sheet, as in streaming apps'
         # settings menus (docs/player-controls.md#playback-settings).
         self.settings_button = Gtk.Button(icon_name="emblem-system-symbolic",
                                           tooltip_text="Playback Settings",
@@ -286,39 +291,32 @@ class PlayerPage(Adw.NavigationPage):
                 self.previous_track, lambda: self.play_track(1))
         return buttons
 
-    def _tracks(self):
+    def _settings_groups(self):
         if not self.stream or not self.is_video:
-            return [], []
-        return (playback.audio_tracks(self.stream.source),
-                playback.subtitle_tracks(self.stream.source))
+            return []
+        groups = track_groups(self.stream, self.choose_subtitle,
+                              self.choose_audio)
+        if not self.is_local:
+            groups.append(quality_group(self.stream, self._asked_bitrate,
+                                        self.choose_quality))
+        return groups
 
     def _update_settings_button(self):
-        audio, subtitles = self._tracks()
-        self.settings_button.set_visible(len(audio) > 1 or bool(subtitles)
+        self.settings_button.set_visible(bool(self._settings_groups())
                                          or self._has_next())
 
     def _has_next(self):
         return self.is_video and self.skipper.next_episode is not None
 
     def open_settings(self):
-        audio, subtitles = self._tracks()
-        groups = []
-        if len(audio) > 1:
-            groups.append(("Audio", audio, self.stream.audio_index,
-                           self.choose_audio))
-        if subtitles:
-            current = self.stream.subtitle_index
-            if current is None or current < 0:
-                current = -1
-            groups.append(("Subtitles", [(-1, "Off")] + subtitles, current,
-                           self.choose_subtitle))
         switches = []
         if self._has_next():
             switches.append(("Autoplay Next Episode", self.skipper.auto_next,
                              self.set_auto_next))
         self._hide_controls()
         # Side by side when there is room (landscape), stacked otherwise.
-        self.sheet.open(groups, self.overlay.get_width() >= 600, switches)
+        self.sheet.open(self._settings_groups(),
+                        self.overlay.get_width() >= 600, switches)
 
     def close_settings(self):
         self.sheet.close()
@@ -363,6 +361,15 @@ class PlayerPage(Adw.NavigationPage):
             self.subtitle_view.load(self.stream)
             self._report("Progress")
 
+    def choose_quality(self, bitrate):
+        """For this video and the episodes played on from it; the
+        preferences stay as they are."""
+        if self.stream is None or bitrate == self._asked_bitrate:
+            return
+        self.quality = bitrate
+        self.close_settings()
+        self._reload()
+
     def _button(self, icon, label, callback):
         button = Gtk.Button(icon_name=icon, tooltip_text=label)
         button.add_css_class("flat")
@@ -379,6 +386,8 @@ class PlayerPage(Adw.NavigationPage):
         return self.offline.watching.local_only(self.item["Id"])
 
     def bitrate(self):
+        if self.quality is not None:
+            return self.quality
         account = self.conn.account
         return (account.quality_home if self.conn.state == route.LOCAL
                 else account.quality_away)
@@ -398,7 +407,8 @@ class PlayerPage(Adw.NavigationPage):
             return
         # The track indexes count only with their media source.
         source = replace[0].media_source_id if replace else None
-        self.sessions.open(self._on_stream, self.item, self.bitrate(),
+        self._asked_bitrate = self.bitrate()
+        self.sessions.open(self._on_stream, self.item, self._asked_bitrate,
                            audio=self.audio_index, subtitle=self.subtitle_index,
                            force=self.force_transcode, replace=replace,
                            source=source)
@@ -488,8 +498,8 @@ class PlayerPage(Adw.NavigationPage):
         self.media.set_playing(not self.paused)
 
     def _reload(self):
-        """Ask the server again (other audio in a converted stream, burned
-        subtitles on or off) and go on from the current position."""
+        """Ask the server again (another quality, other audio in a converted
+        stream, burned subtitles on or off) and go on from the current position."""
         if self.started:
             self.start = self.position()
         replace = self._end_stream()
@@ -690,8 +700,8 @@ class PlayerPage(Adw.NavigationPage):
     # --- next episode ----------------------------------------------------
 
     def play_next(self):
-        """Replace this player by one for the next episode, turned and
-        fullscreen as this one."""
+        """Replace this player by one for the next episode, turned,
+        fullscreen and in the quality chosen here as this one."""
         episode = self.skipper.next_episode
         if episode is None or self.stopped:
             return
@@ -703,7 +713,8 @@ class PlayerPage(Adw.NavigationPage):
         self._keep_window = True
         self._on_hidden()
         self.window.play_instead(self, episode, rotated=rotated,
-                                 rotation_fullscreen=rotation_fullscreen)
+                                 rotation_fullscreen=rotation_fullscreen,
+                                 quality=self.quality)
 
     def play_track(self, step):
         """Replace this player by one for the album's track `step` on."""

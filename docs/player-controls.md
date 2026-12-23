@@ -148,15 +148,15 @@ Code: `Account.auto_next` and `Account.play_screen_off`
 # Playback settings
 
 The header's **Playback Settings** button (`emblem-system-symbolic`;
-video only, shown when there is more than one audio track, any
-subtitle, or a next episode) opens a sheet inside the player
+always there for a streamed video; for a file on this device only with
+more than one audio track, any subtitle, or a next episode) opens a sheet inside the player
 (`ephyra/settings_sheet.py`, formerly the Audio and Subtitles sheet):
 the Autoplay Next Episode switch on top across the whole width, then
-radio rows for the audio tracks and for the
-subtitles with **Off** first, titled with Jellyfin's `DisplayTitle`
-("German - AC3 - 5.1"). Side by side when the player is at least
+radio rows for the subtitles with **Off** first, the audio tracks (both
+titled with Jellyfin's `DisplayTitle`, "German - AC3 - 5.1") and the
+[quality](#quality): what is used most comes first (#125). Side by side when the player is at least
 600 px wide (turned phone, desktop), stacked otherwise; long lists
-scroll. A track choice (not the switch), a tap beside the sheet, its close button or Escape
+scroll. A choice in a group (not the switch), a tap beside the sheet, its close button or Escape
 closes it (it covers the bottom of the video, where the subtitle shows).
 While closed it takes no taps (`can_target` false): the closed revealer
 still covered the whole video and swallowed the taps meant for the
@@ -172,6 +172,25 @@ screenshots) doesn't have it.
 It is a sheet in the player and not a popover, because popovers are
 separate surfaces and would not turn with the player. What happens on
 a choice: [playback](playback.md#audio-and-subtitles).
+
+## Quality
+
+The choices of Preferences → General → Streaming Quality
+(`settings.QUALITIES`), the one the stream was asked for with checked,
+so nobody has to know whether the phone counts as At Home or Away (#125).
+
+- A choice asks the server for the stream again and goes on at the same
+  position, with the same tracks, and paused if it was paused.
+- It counts for this video and the next episodes played on from it
+  (`PlayerPage.quality`), also when the route changes meanwhile. The
+  preferences stay as they are and count again for the next video that
+  is opened.
+- A file on this device has no such group.
+- When the user's account may not have videos converted
+  (`SupportsTranscoding` false), the group says so and its rows can't be
+  chosen: a limit below the file's bitrate would end the video with an
+  error page, and without a limit nothing changes. The group stays
+  visible, so there is a place that explains it.
 
 # Rotate to landscape
 
@@ -281,7 +300,16 @@ touch-sized controls.
   with minimize and maximize adds 74 px and overflows 360 px, which
   Phosh does not show.
 
+- 2026-12-23, cloud container (GTK 4.14, libadwaita 1.5):
+  `tests/test_player_quality_ui.py` against the demo server, which
+  records the bitrate asked for but converts nothing. Sheet rendered
+  under Xvfb at 360×720, 720×360 (dark) and 1000×700.
+
 # Open
+
+- On the phone, with a real server: changing the quality while a video
+  stutters on mobile data, and how long the converted stream takes to go
+  on.
 
 - Albums with a real server: whether Jellyfin keeps a position for
   music tracks (Resume then goes on inside the track) or only marks

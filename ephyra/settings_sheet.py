@@ -1,7 +1,12 @@
 """The Playback Settings sheet that slides up inside the player: switches
-such as autoplay, then the audio and subtitle tracks
+such as autoplay, then subtitles, audio and the streaming quality
 (docs/player-controls.md#playback-settings)."""
 from gi.repository import Adw, Gtk
+
+from ephyra import playback
+from ephyra.settings import QUALITIES
+
+CANT_CONVERT = "Your Jellyfin user may not have videos converted"
 
 
 class SettingsSheet(Gtk.Revealer):
@@ -55,8 +60,8 @@ class SettingsSheet(Gtk.Revealer):
 
     def open(self, groups, wide, switches=()):
         """`switches`: (title, active, callback(active)), on top across the
-        whole width. `groups`: (title, [(index, label)], current,
-        callback); side by side when `wide` (landscape), stacked
+        whole width. `groups`: (title, [(value, label)], current,
+        callback, why nothing can be chosen or ""); side by side when `wide` (landscape), stacked
         otherwise."""
         while child := self.list.get_first_child():
             self.list.remove(child)
@@ -84,18 +89,43 @@ class SettingsSheet(Gtk.Revealer):
         self.set_reveal_child(False)
 
 
-def _group(title, tracks, current, callback):
-    group = Adw.PreferencesGroup(title=title)
+def track_groups(stream, on_subtitle, on_audio):
+    """The groups of the tracks there is a choice of."""
+    groups = []
+    subtitles = playback.subtitle_tracks(stream.source)
+    if subtitles:
+        current = stream.subtitle_index
+        if current is None or current < 0:
+            current = -1
+        groups.append(("Subtitles", [(-1, "Off")] + subtitles, current,
+                       on_subtitle, ""))
+    audio = playback.audio_tracks(stream.source)
+    if len(audio) > 1:
+        groups.append(("Audio", audio, stream.audio_index, on_audio, ""))
+    return groups
+
+
+def quality_group(stream, bitrate, on_quality):
+    """The choices of the preferences. Without the right to convert, a
+    limit would only end the video with an error."""
+    allowed = stream.source.get("SupportsTranscoding", True)
+    return ("Quality", QUALITIES, bitrate, on_quality,
+            "" if allowed else CANT_CONVERT)
+
+
+def _group(title, choices, current, callback, blocked):
+    group = Adw.PreferencesGroup(title=title, description=blocked)
     first = None
-    for index, label in tracks:
-        check = Gtk.CheckButton(active=index == current, valign=Gtk.Align.CENTER)
+    for value, label in choices:
+        check = Gtk.CheckButton(active=value == current, valign=Gtk.Align.CENTER)
         if first is None:
             first = check
         else:
             check.set_group(first)
-        check.connect("toggled", lambda b, i=index:
-                      b.get_active() and callback(i))
-        row = Adw.ActionRow(title=label, activatable_widget=check)
+        check.connect("toggled", lambda b, v=value:
+                      b.get_active() and callback(v))
+        row = Adw.ActionRow(title=label, activatable_widget=check,
+                            sensitive=not blocked)
         row.set_title_lines(2)
         row.add_prefix(check)
         group.add(row)
