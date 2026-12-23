@@ -46,6 +46,9 @@ class Account:
     # "genre"}; the genre is missing in older files
     # (ephyra/library.py).
     library_options: dict = field(default_factory=dict)
+    # The last search terms, newest first (ephyra/recent_searches.py);
+    # missing in older files, gone after Sign Out.
+    recent_searches: list = field(default_factory=list)
     # Downloads for offline use (docs/downloads.md): quality key of
     # ephyra/offline/quality.py, network condition of
     # phosh_toolkit.download_network, space limit in bytes (0: none).
