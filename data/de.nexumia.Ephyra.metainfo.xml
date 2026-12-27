@@ -50,31 +50,84 @@
   </supports>
   <screenshots>
     <screenshot type="default">
-      <caption>Downloads, continue watching, next episodes and the newest movies</caption>
-      <image>https://github.com/nexumia-de/ephyra/releases/download/v0.7.0/home-phone-light.png</image>
+      <caption>Continue watching, next episodes, downloads and the newest movies</caption>
+      <image>https://github.com/nexumia-de/ephyra/releases/download/v0.8.0/home-phone-light.png</image>
     </screenshot>
     <screenshot>
-      <caption>Downloads, continue watching, next episodes and the newest movies</caption>
-      <image>https://github.com/nexumia-de/ephyra/releases/download/v0.7.0/home-desktop-light.png</image>
-    </screenshot>
-    <screenshot>
-      <caption>A movie library</caption>
-      <image>https://github.com/nexumia-de/ephyra/releases/download/v0.7.0/movies-phone-light.png</image>
+      <caption>Continue watching, next episodes, downloads and the newest movies</caption>
+      <image>https://github.com/nexumia-de/ephyra/releases/download/v0.8.0/home-desktop-light.png</image>
     </screenshot>
     <screenshot>
       <caption>A movie library</caption>
-      <image>https://github.com/nexumia-de/ephyra/releases/download/v0.7.0/movies-desktop-light.png</image>
+      <image>https://github.com/nexumia-de/ephyra/releases/download/v0.8.0/movies-phone-light.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>A movie library</caption>
+      <image>https://github.com/nexumia-de/ephyra/releases/download/v0.8.0/movies-desktop-light.png</image>
     </screenshot>
     <screenshot>
       <caption>Movies and episodes on the phone, to watch without a connection</caption>
-      <image>https://github.com/nexumia-de/ephyra/releases/download/v0.7.0/downloads-phone-light.png</image>
+      <image>https://github.com/nexumia-de/ephyra/releases/download/v0.8.0/downloads-phone-light.png</image>
     </screenshot>
     <screenshot>
       <caption>Movies and episodes on the phone, to watch without a connection</caption>
-      <image>https://github.com/nexumia-de/ephyra/releases/download/v0.7.0/downloads-desktop-light.png</image>
+      <image>https://github.com/nexumia-de/ephyra/releases/download/v0.8.0/downloads-desktop-light.png</image>
     </screenshot>
   </screenshots>
   <releases>
+    <release version="0.8.0" date="2026-12-27">
+      <description>
+        <ul>
+          <li>Libraries can be filtered by genre, and a genre on the page of a movie, show or album opens everything of that genre.</li>
+          <li>Favorites in the sidebar shows the movies, shows and episodes you gave a star, from all libraries.</li>
+          <li>The streaming quality can be changed while watching, in the player’s Playback Settings.</li>
+          <li>The empty search page lists your last five searches, and a tap searches again.</li>
+          <li>New films and shows appear while the app is open, or at once with Refresh in the main menu (F5).</li>
+          <li>Search also finds movies and shows in your video folders, and works offline for them and for downloads.</li>
+          <li>Dragging the seek bar of a video shows a picture of the scene you are heading for, if the server has preview images.</li>
+          <li>Movies and shows that are only on the phone can be uploaded to your server, with what you watched of them.</li>
+          <li>After an update a message leads to what is new, and What's New in the main menu shows it again.</li>
+          <li>The download quality choices say how much space an hour takes, and Remove All Downloads has a row of its own.</li>
+          <li>The button on error pages says “Try Again”, like everywhere else in the app.</li>
+          <li>The first page shows Connect right below the server address and has the menu with Report a Problem.</li>
+          <li>Home starts with Continue Watching and Next Up, keeps each section short, and Show All opens the rest.</li>
+          <li>Show All of the latest shows starts with the newest episodes; shows can be sorted by Last Episode Added.</li>
+          <li>Posters in a library have more space between them, like on Home.</li>
+          <li>The app says “Movies”, “Shows” and “this device” everywhere.</li>
+          <li>The player’s skip buttons show their seconds, its buttons are larger, and Next Episode is below the seek bar.</li>
+          <li>Search results are grouped into movies, shows, episodes, albums and songs, and Show All lists every match.</li>
+          <li>A season shows how many of its episodes are downloaded, and each episode whether it is on this device.</li>
+          <li>Dragging the seek bar shows the time you are heading for and jumps once, when you let go.</li>
+          <li>Series and season pages show how much of a started episode is left, and a season has its own Play button.</li>
+          <li>Pages say plainly when the server can’t be reached; the technical message is behind Details.</li>
+          <li>Smart downloads leave more room for the episode’s name.</li>
+          <li>The player shows a spinner while a slow stream catches up, also after a jump.</li>
+          <li>Sidebar rows and the round buttons for playing, marking and removing are larger and easier to hit.</li>
+          <li>Audio and subtitle tracks are named by their language, without technical terms.</li>
+          <li>Marking a show, a season or a started movie as played or unplayed can be undone.</li>
+          <li>The upload folder is now set up in the preferences under Library, next to the libraries that uploads go to.</li>
+          <li>Every video folder in the preferences, the Videos folder included, can now be switched off or removed.</li>
+          <li>A client certificate that is changed or removed now counts at once, not only after a restart.</li>
+          <li>With a client certificate, connecting to the server no longer waits while the app is busy.</li>
+          <li>Home Cinema no longer uses more and more memory while you open and close pages, videos and the preferences.</li>
+          <li>When the connection to the server is lost, the player says so and goes on where it stopped once the server is back.</li>
+          <li>Fixed a possible crash when the app contacts the server again after about a minute without a request.</li>
+          <li>The Downloads page lists series under their own “Shows” heading instead of under “Movies”, sorted by name.</li>
+          <li>A power cut right after Move Downloads no longer damages a download.</li>
+          <li>What was watched or marked as played now shows at once on Home, in the libraries and on its own page.</li>
+          <li>Pages that could not load without a connection load by themselves when it is back.</li>
+          <li>Play Now on the next episode’s card stands out from Cancel again.</li>
+          <li>Fixed a rare case where a video stored on this device never started to play and no error was shown.</li>
+          <li>With the light style, the back button, title and buttons above a video can be seen.</li>
+          <li>Fixed two cases where the app froze for good when a video was stopped.</li>
+          <li>Search is off whenever you are offline and nothing is on this device.</li>
+          <li>Search says when the server can’t be reached instead of “No Results”.</li>
+          <li>The placeholder icon of a season or movie without a picture is no longer cut off in lists.</li>
+          <li>A star on a show that is only on this device is kept, and the show appears in Favorites.</li>
+          <li>Closing the preferences with changes to the connection that are not saved yet now asks whether to save them.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.7.0" date="2026-12-22">
       <description>
         <ul>
