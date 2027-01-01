@@ -3,7 +3,7 @@ type: Playbook
 title: Development environment
 description: Hosts the cloud environment needs, host packages, and how to run, test, screenshot and build Ephyra.
 tags: [development, environment, hosts, testing]
-generated: { by: claude-code/2.1.357, at: 2026-12-23T13:30:00Z }
+generated: { by: claude-code/2.1.358, at: 2027-01-01T18:45:00Z }
 ---
 
 # Hosts
@@ -62,6 +62,34 @@ minutes in a cloud session (2026-12-23); runs with different test files
 can go side by side (four at once: 90 seconds). Never start the tests with `dbus-run-session` alone
 inside a real session: the user's document portal may be unmounted
 ([why](../../phosh-toolkit/docs/check-command.md#the-session-of-the-tests)).
+
+# Tests in the shipped runtime
+
+`scripts/check.sh` tests on Ubuntu's GTK 4.14; users get the GNOME 51
+runtime. To run the suite, or the named files, inside the built app
+([how it works](../../phosh-toolkit/docs/runtime-tests.md)):
+
+```sh
+dbus-run-session flatpak-builder --user --install --disable-rofiles-fuse --force-clean build-dir de.nexumia.Ephyra.yml
+../phosh-toolkit/scripts/test-in-runtime.sh de.nexumia.Ephyra tests/test_ui.py
+```
+
+It tests the checkout's code with the `phosh_toolkit` of the installed
+build, and needs a toolkit with the fix for
+nexumia-de/phosh-toolkit#314 (newer than `v0.33.0`): before, a player
+test hangs. On 2027-01-01 the whole suite passed that way in a cloud
+session (x86_64, toolkit commit `4e28fcd`, test files split over four
+runs); aarch64 was not tried. CI does not run it yet (#186).
+
+What differs there and matters to a test:
+
+- The video has a sink that draws and keeps time. On Ubuntu the frames
+  are dropped and the position runs ahead of the clock, so "the position
+  has passed x" can be true there without a reason.
+- A jump lands on the key frame before its target, in both. In
+  `tests/data/media/tracks.mkv` these are at 0, 12.8 and 25.6 s.
+- Each frame of the video makes the widgets around it redraw, and until
+  that is done a `Gtk.WidgetPaintable` of them is empty.
 
 # Run, test, screenshot
 

@@ -69,19 +69,31 @@ def header(player):
     return find(player.view, Adw.HeaderBar)
 
 
+def drawn(widget):
+    """`widget` as a render node. GTK has none while a redraw is pending,
+    e.g. for the next frame of the video, so this waits for one."""
+    nodes = []
+
+    def found():
+        snapshot = Gtk.Snapshot()
+        Gtk.WidgetPaintable.new(widget).snapshot(
+            snapshot, widget.get_width(), widget.get_height())
+        nodes.append(snapshot.to_node())
+        return nodes[-1] is not None
+    run_until(found)
+    return nodes[-1]
+
+
 def grey_levels(player):
     """(background, brightest) grey of the header as drawn, 0 to 255; the
     background is the grey most of its pixels have."""
+    node = drawn(player.view)
     bar = header(player)
-    width, height = player.view.get_width(), player.view.get_height()
-    snapshot = Gtk.Snapshot()
-    Gtk.WidgetPaintable.new(player.view).snapshot(snapshot, width, height)
     ok, point = bar.compute_point(player.view, Graphene.Point())
     assert ok
     area = Graphene.Rect()
     area.init(point.x, point.y, bar.get_width(), bar.get_height())
-    texture = player.get_native().get_renderer().render_texture(
-        snapshot.to_node(), area)
+    texture = player.get_native().get_renderer().render_texture(node, area)
     # Texture.download() fills a copy of the buffer in PyGObject.
     data, _stride = Gdk.TextureDownloader.new(texture).download_bytes()
     data = data.get_data()
