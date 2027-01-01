@@ -123,6 +123,7 @@ python.install_sources(
   'ephyra/videos/scanner.py',
   'ephyra/videos/server.py',
   'ephyra/videos/stream.py',
+  'ephyra/videos/upload_login.py',
   'ephyra/videos/upload_plan.py',
   'ephyra/videos/uploads.py',
   subdir: 'ephyra/videos',

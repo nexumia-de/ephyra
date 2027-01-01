@@ -23,10 +23,11 @@ from phosh_toolkit.router import CONNECTING
 from phosh_toolkit.uploads import Uploader, UploadJob
 from phosh_toolkit.webdav import EXISTS
 
-from ephyra import keyring, settings
+from ephyra import settings
 from ephyra.offline.index import write_json
 from ephyra.videos import upload_plan
 from ephyra.videos.server import series_folder
+from ephyra.videos.upload_login import UploadLogin
 
 log = logging.getLogger("ephyra.uploads")
 
@@ -91,6 +92,8 @@ class Uploads(GObject.Object):
         self._preparing = set()         # entry ids being looked up
         self._route = None              # the last route to the server
         self._handlers = []
+        # Nothing is sent before the keyring has answered.
+        self._login = UploadLogin(self._on_login)
         self.uploader = Uploader(self.root, self._folder(), self._from_worker)
 
     # --- life -------------------------------------------------------------
@@ -113,6 +116,7 @@ class Uploads(GObject.Object):
         for emitter, handler in self._handlers:
             emitter.disconnect(handler)
         self._handlers = []
+        self._login.close()
         self.uploader.stop()
 
     @property
@@ -122,12 +126,16 @@ class Uploads(GObject.Object):
     def _folder(self):
         """The engine's request function: the upload folder through the
         server's own client (certificate, proxy login)."""
-        user, password = upload_channel.Credentials(keyring.KEYRING).get()
-        return upload_channel.Folder(self.conn.jellyfin.http,
-                                     self.conn.account.upload_url, user, password)
+        return upload_channel.Folder(self.conn.jellyfin.http, self.conn.account.upload_url,
+                                     self._login.user, self._login.password)
 
     def configure(self):
-        """The address or the login changed in the preferences."""
+        """The address or the login changed in the preferences. The queue
+        goes on once the login is read."""
+        self._login.read()
+        self.update_allowed()
+
+    def _on_login(self):
         self.uploader.send = self._folder()
         self.update_allowed()
         self.uploader.resume()
@@ -140,9 +148,10 @@ class Uploads(GObject.Object):
         if self.conn.state != CONNECTING:
             self._route = self.conn.state if self.conn.state in (
                 route.LOCAL, route.REMOTE) else None
-        self.uploader.set_allowed(self.configured and download_network.allowed(
-            account.upload_network, True if watcher is None else watcher.available,
-            download_network.metered(), self._route))
+        self.uploader.set_allowed(
+            self.configured and self._login.known and download_network.allowed(
+                account.upload_network, True if watcher is None else watcher.available,
+                download_network.metered(), self._route))
         self.emit("changed")
 
     # --- the library an upload goes to --------------------------------------
@@ -155,8 +164,6 @@ class Uploads(GObject.Object):
     def set_library(self, kind, library, folder, done):
         """Keep the choice if its folder is there; done(error). Not
         Connection.call: a refusal of the upload folder is no sign-out."""
-        send = self.uploader.send
-
         def checked(_result, error):
             if error is None:
                 account = self.conn.account
@@ -165,7 +172,8 @@ class Uploads(GObject.Object):
                 self.conn.save()
                 self.emit("changed")
             done(error)
-        tasks.run(check_folder, checked, send, folder)
+        self._login.then(lambda: tasks.run(
+            check_folder, checked, self.uploader.send, folder))
 
     # --- adding -------------------------------------------------------------
 
@@ -184,12 +192,12 @@ class Uploads(GObject.Object):
         if not entries:
             done(None)
             return
-        jellyfin, send, uploaded = self.conn.jellyfin, self.uploader.send, self.paths()
+        jellyfin, uploaded = self.conn.jellyfin, self.paths()
         folders = {e["kind"]: self.library(KINDS[e["kind"]])["folder"] for e in entries}
         self._preparing |= {e["id"] for e in entries}
         self.emit("changed")
 
-        def prepare():
+        def prepare(send):
             for folder in set(folders.values()):
                 check_folder(send, folder)
             shows = {}
@@ -209,7 +217,7 @@ class Uploads(GObject.Object):
                          for entry, files in plans or () if entry["id"] in wanted])
             self.emit("changed")
             done(error)
-        tasks.run(prepare, prepared)
+        self._login.then(lambda: tasks.run(prepare, prepared, self.uploader.send))
 
     def _queue(self, plans):
         """Queue the files of [(entry, its files, the library's folder)]

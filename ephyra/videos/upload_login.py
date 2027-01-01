@@ -1,0 +1,48 @@
+"""The login of the upload folder as uploads.py uses it: read from the
+keyring in a worker, since the keyring's unlock prompt would freeze the
+window (docs/uploads.md#the-login). No GTK."""
+from phosh_toolkit import tasks, upload_channel
+
+from ephyra import keyring
+
+
+class UploadLogin:
+    """`changed()` is called on the main loop when a read() has arrived,
+    unless a newer one is on its way: that one counts."""
+
+    def __init__(self, changed):
+        self.user = self.password = ""
+        self._changed = changed
+        self._closed = False
+        self._reading = None
+        self.read()
+
+    def read(self):
+        """Ask the keyring (again), after an earlier question."""
+        self._reading = tasks.Answer(
+            upload_channel.Credentials(keyring.KEYRING).get, self._on_read,
+            after=self._reading)
+
+    @property
+    def known(self):
+        """Whether user and password are what the keyring has now."""
+        return self._reading.arrived
+
+    def _on_read(self, login, _error):
+        if self._closed or not self.known:
+            return
+        self.user, self.password = login or ("", "")
+        self._changed()
+
+    def then(self, callback):
+        """Call back once the login is known: at once when it is, not at
+        all after close()."""
+        if self._closed:
+            return
+        if self.known:
+            callback()
+        else:
+            self._reading.then(lambda: self.then(callback))
+
+    def close(self):
+        self._closed = True

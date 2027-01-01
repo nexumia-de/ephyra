@@ -60,6 +60,17 @@ def demo():
 
 
 @pytest.fixture
+def prompt(monkeypatch):
+    """The keyring as one that may have to be unlocked first."""
+    from prompting import Prompt
+    found = Prompt()
+    found.install(monkeypatch)
+    yield found
+    found.answered.set()
+    assert not found.refused
+
+
+@pytest.fixture
 def queue_writes(monkeypatch):
     """The names of the queue files of downloads and uploads, one entry
     for each time one was written whole."""

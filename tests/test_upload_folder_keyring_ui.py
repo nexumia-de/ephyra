@@ -1,0 +1,208 @@
+"""The upload folder's page in the preferences with a keyring that has to
+be unlocked first (#181): the window never waits for it, a login that
+arrives late is no unsaved change, and what was typed is saved once the
+keyring has answered. Needs a display. What this does not show: a real
+keyring's prompt (prompting.py only waits like one)."""
+import os
+
+import pytest
+
+from conftest import run_until
+
+if not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
+    pytest.skip("needs a display", allow_module_level=True)
+
+from phosh_toolkit import upload_channel  # noqa: E402
+
+from ephyra import keyring, settings  # noqa: E402
+from ephyra.preferences import PreferencesDialog  # noqa: E402
+from test_preferences_ui import answer, asked, saved, wait, window  # noqa: E402,F401
+
+LOGIN = ("me", "secret")
+STORE = ("store", upload_channel.KIND)
+
+
+@pytest.fixture
+def folder(window, webdav):  # noqa: F811
+    """The address of the upload folder that is set up, with a login."""
+    account = window.connection.account
+    account.upload_url = webdav.url
+    window.connection.save()
+    upload_channel.Credentials(keyring.KEYRING).set(*LOGIN)
+    window.offline.uploads.configure()
+    run_until(lambda: window.offline.uploads.uploader.send._auth)
+    return webdav.url
+
+
+def open_dialog(window):  # noqa: F811
+    dialog = PreferencesDialog(window)
+    dialog.show_uploads()
+    dialog.present(window)
+    run_until(dialog.upload_folder.form.address.get_mapped)
+    wait(0.5)
+    return dialog
+
+
+def closed(window):  # noqa: F811
+    return window.get_visible_dialog() is None
+
+
+def login(prompt):
+    prompt.strict = False
+    return upload_channel.Credentials(keyring.KEYRING).get()
+
+
+@pytest.mark.parametrize("late", (False, True))
+def test_a_saved_login_is_no_unsaved_change(window, folder, prompt, late):  # noqa: F811
+    prompt.strict = True
+    if late:
+        prompt.ask()
+    dialog = open_dialog(window)
+    form = dialog.upload_folder.form
+    if late:
+        assert form.user.get_text() == "" and dialog.get_can_close()
+        prompt.answered.set()
+    run_until(lambda: form.reading.arrived)
+    assert (form.user.get_text(), form.password.get_text()) == LOGIN
+    assert not dialog.upload_folder.unsaved and dialog.get_can_close()
+    dialog.close()
+    run_until(lambda: closed(window))
+    assert STORE not in prompt.calls and login(prompt) == LOGIN
+
+
+def test_closing_before_the_login_arrives_asks_nothing(window, folder, prompt, capfd):  # noqa: F811
+    prompt.ask()
+    dialog = open_dialog(window)
+    dialog.close()
+    run_until(lambda: closed(window))
+    prompt.answered.set()
+    wait(0.5)
+    assert closed(window) and saved().upload_url == folder
+    assert login(prompt) == LOGIN and "Traceback" not in capfd.readouterr().err
+
+
+def test_leaving_the_page_saves_once_the_keyring_has_answered(window, folder, prompt):  # noqa: F811
+    dialog = open_dialog(window)
+    page, form = dialog.upload_folder, dialog.upload_folder.form
+    run_until(lambda: form.reading.arrived)
+    prompt.ask()
+    form.address.set_text(folder + "/movies")
+    form.password.set_text("new")
+    dialog.pop_subpage()
+    run_until(lambda: prompt.calls)
+    # Other preferences save the account meanwhile: nothing is half saved.
+    window.connection.save()
+    assert page.unsaved and page.keeping and not dialog.get_can_close()
+    assert saved().upload_url == folder == page.row.get_subtitle()
+    # A second save in between writes nothing a second time.
+    assert page.save()
+    wait(0.2)
+    prompt.answered.set()
+    run_until(lambda: not page.keeping)
+    wait(0.2)
+    assert prompt.calls.count(STORE) == 1
+    assert saved().upload_url == folder + "/movies" == page.row.get_subtitle()
+    assert not page.unsaved and dialog.get_can_close()
+    send = window.offline.uploads.uploader.send
+    assert send.url == folder + "/movies/"
+    assert login(prompt) == ("me", "new")
+    dialog.close()
+    run_until(lambda: closed(window))
+
+
+def test_closing_saves_once_the_keyring_has_answered(window, folder, prompt):  # noqa: F811
+    """The address is typed before the saved login is even read: it stays."""
+    prompt.ask()
+    dialog = open_dialog(window)
+    dialog.upload_folder.form.address.set_text(folder + "/movies")
+    dialog.close()      # without a question
+    run_until(lambda: closed(window))
+    assert dialog.waiting and saved().upload_url == folder
+    prompt.answered.set()
+    run_until(lambda: not dialog.waiting)
+    assert saved().upload_url == folder + "/movies"
+    run_until(lambda: window.offline.uploads.uploader.send.url == folder + "/movies/")
+    assert login(prompt) == LOGIN
+
+
+@pytest.mark.parametrize("last", ("/shows", ""), ids=("another", "back"))
+def test_the_last_of_two_saves_wins(window, folder, prompt, last):  # noqa: F811
+    dialog = open_dialog(window)
+    page = dialog.upload_folder
+    run_until(lambda: page.form.reading.arrived)
+    prompt.ask()
+    page.form.address.set_text(folder + "/movies")
+    page.form.user.set_text("other")
+    assert page.save()
+    run_until(lambda: prompt.calls)
+    page.form.address.set_text(folder + last)
+    page.form.user.set_text("me")
+    dialog.close()
+    run_until(lambda: closed(window))
+    prompt.answered.set()
+    run_until(lambda: not dialog.waiting)
+    assert saved().upload_url == folder + last and login(prompt) == LOGIN
+    run_until(lambda: window.offline.uploads.uploader.send.url == folder + last + "/")
+
+
+@pytest.mark.parametrize("close", (False, True))
+def test_an_account_that_cannot_be_written_says_why(window, folder, prompt,  # noqa: F811
+                                                    monkeypatch, close):
+    def refuse(self, account):
+        raise OSError(28, "No space left on device")
+    toasts = []
+    monkeypatch.setattr(window, "toast", toasts.append)
+    dialog = open_dialog(window)
+    page = dialog.upload_folder
+    run_until(lambda: page.form.reading.arrived)
+    with monkeypatch.context() as patch:
+        patch.setattr(settings.Store, "save", refuse)
+        prompt.ask()
+        page.form.address.set_text(folder + "/movies")
+        if close:
+            dialog.close()
+            run_until(lambda: closed(window))
+        else:
+            page.save()
+        prompt.answered.set()
+        run_until(lambda: not page.keeping)
+    text = "Upload folder not saved: No space left on device"
+    if close:
+        assert toasts == [text]
+    else:
+        assert page.form.message.text == text and not toasts
+        assert page.row.get_subtitle() == "Not saved: No space left on device"
+        dialog.close()
+        run_until(lambda: closed(window))
+    # Uploads use it all the same, and the next change of a setting saves it.
+    window.connection.save()
+    assert saved().upload_url == folder + "/movies"
+
+
+def test_another_server_does_not_get_a_folder_saved_late(window, folder, prompt):  # noqa: F811
+    dialog = open_dialog(window)
+    page = dialog.upload_folder
+    run_until(lambda: page.form.reading.arrived)
+    prompt.ask()
+    page.form.address.set_text(folder + "/movies")
+    dialog.close()
+    run_until(lambda: closed(window))
+    account = window.connection.account
+    account.server_id, account.upload_url = "another", ""
+    prompt.answered.set()
+    run_until(lambda: not page.keeping)
+    assert account.upload_url == ""
+    account.server_id = ""
+
+
+def test_a_wrong_address_is_refused_while_the_keyring_prompts(window, folder, prompt):  # noqa: F811
+    prompt.ask()
+    dialog = open_dialog(window)
+    dialog.upload_folder.form.address.set_text("ftp://nowhere")
+    dialog.close()
+    alert = asked(window)
+    prompt.answered.set()
+    run_until(lambda: dialog.upload_folder.form.reading.arrived)
+    answer(alert, "discard")
+    run_until(lambda: closed(window))
+    assert saved().upload_url == folder and login(prompt) == LOGIN

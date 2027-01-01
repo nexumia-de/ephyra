@@ -1,5 +1,7 @@
 """Uploads in the preferences (docs/uploads.md), all on the Library page:
 the upload folder on a page of its own, the libraries and the network."""
+from dataclasses import replace
+
 from gi.repository import Adw, GLib, Gtk
 from phosh_toolkit.route import AddressError
 from phosh_toolkit.upload_form import UploadForm
@@ -32,23 +34,30 @@ class UploadFolder:
         self.row = Adw.ActionRow(title="Upload Folder", activatable=True)
         self.row.add_suffix(Gtk.Image(icon_name="go-next-symbolic"))
         self.row.connect("activated", lambda *_: self.open())
-        self._saved = self._values()
+        self._keeping = None    # the values that are on their way to the keyring
         self._update_row()
         known = self._dialog    # not self: the form would keep itself
+
+        def changed(*_):        # also when the form fills in the saved login
+            if known() is not None:
+                known().update_can_close()
         for entry in (self.form.address, self.form.user, self.form.password):
-            entry.connect("changed", lambda *_: known().update_can_close())
+            entry.connect("changed", changed)
 
     @property
     def dialog(self):
         return self._dialog()
 
-    def _values(self):
-        return (self.form.address.get_text().strip(),
-                self.form.user.get_text().strip(), self.form.password.get_text())
-
     @property
     def unsaved(self):
-        return self._values() != self._saved
+        """True until what was changed is kept, not only until save(); also
+        when it was changed back meanwhile."""
+        return self.form.unsaved or self.keeping
+
+    @property
+    def keeping(self):
+        """Whether save() still waits for the keyring."""
+        return self._keeping is not None
 
     def open(self):
         if self.page.get_parent() is None:
@@ -57,24 +66,57 @@ class UploadFolder:
 
     def save(self):
         """Save what was changed. False, with the reason on the page and in
-        the row, for an address that can't be used."""
+        the row, for an address that can't be used. Otherwise True: the
+        keyring may still ask to be unlocked then, so the rest follows in a
+        worker, also when the dialog is closed meanwhile."""
         if not self.unsaved:
             self._update_row()
             return True
-        account = self.window.connection.account
         try:
-            self.form.apply(account)
+            values = self.form.values()
         except AddressError as e:
             self.form.message.show(str(e), self.form.address)
             self._update_row(f"Not saved: {e}")
             return False
-        self.window.connection.save()
-        if self.window.offline is not None:     # signed out meanwhile
-            self.window.offline.uploads.configure()
-        self._saved = self._values()
-        self._update_row()
-        self.dialog.update_can_close()
+        if values != self._keeping:     # else the same is on its way
+            self._keep(values)
         return True
+
+    def _keep(self, values):
+        conn = self.window.connection
+        # Until the login is kept the account stays as it is: the address
+        # and the login of two folders must not be used together.
+        account, server = replace(conn.account), conn.account.server_id
+
+        def kept(error):
+            if self._keeping is not values:
+                return      # a newer save() follows, and the login is its own
+            self._keeping = None
+            if conn.account.server_id != server:
+                return      # signed in elsewhere: not that server's folder
+            if error is None:
+                conn.account.upload_url = account.upload_url
+                if self.window.offline is not None:     # signed out meanwhile
+                    self.window.offline.uploads.configure()
+                try:
+                    conn.save()
+                except OSError as e:
+                    error = e
+            self._show_kept(error)
+
+        self._keeping = values
+        self.form.apply(account, kept)
+
+    def _show_kept(self, error):
+        reason = error and (getattr(error, "strerror", None) or error)
+        if self.dialog is None or self.dialog.closed:
+            if reason:
+                self.window.toast(f"Upload folder not saved: {reason}")
+            return
+        if reason:
+            self.form.message.show(f"Upload folder not saved: {reason}")
+        self._update_row(reason and f"Not saved: {reason}")
+        self.dialog.update_can_close()
 
     def _on_left(self, *_):
         # Not when the dialog went with the page: it asked about changes.

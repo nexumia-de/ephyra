@@ -39,7 +39,8 @@ every next track or episode, the sign-in page) is freed since the pinned
   emptied.
 * An answer that needs the form of a closed dialog: the property `waiting`
   is true until it came (`PreferencesDialog`, while Save and Reconnect
-  asks the server or the keyring).
+  asks the server or the keyring, or the keyring keeps the login of the
+  upload folder).
 * A widget whose own children call it (`Overview`, `LibraryView`, the
   sections of `HomeView`, the rows of `DownloadsPage`), an object whose
   widgets call it (`Skipper`, `SeekBar`, `HomeNetworkSection`) and an
