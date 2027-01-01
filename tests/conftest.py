@@ -125,12 +125,21 @@ def trust(pki):
     return Gio.TlsFileDatabase.new(str(pki / "ca.pem"))
 
 
+def connected(store):
+    """A Connection to the account in `store` once the keyring, which it
+    asks in a worker at the start, has answered."""
+    from ephyra import connection
+    conn = connection.Connection(store, watch=False)
+    run_until(lambda: not conn.reading_login)
+    return conn
+
+
 @pytest.fixture
 def signed_in(demo, tmp_path):
     """A Connection signed in to the demo server, route found."""
     from phosh_toolkit.route import REMOTE
 
-    from ephyra import connection, keyring, settings
+    from ephyra import keyring, settings
     from ephyra.demo import TOKEN
     store = settings.Store(tmp_path / "account.json")
     account = store.load()
@@ -141,7 +150,7 @@ def signed_in(demo, tmp_path):
     account.user_id = library["user"]["Id"]
     store.save(account)
     keyring.store(keyring.TOKEN, TOKEN)
-    conn = connection.Connection(store, watch=False)
+    conn = connected(store)
     conn.resolve()
     run_until(lambda: conn.state == REMOTE)
     return conn

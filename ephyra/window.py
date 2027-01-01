@@ -15,6 +15,7 @@ from ephyra.refresh import Refresher
 from ephyra.search_page import SearchPage
 from ephyra.setup import SetupPage
 from ephyra.shelf_page import ShelfPage
+from ephyra.start_page import StartPage
 
 
 class Window(Adw.ApplicationWindow):
@@ -57,11 +58,11 @@ class Window(Adw.ApplicationWindow):
 
         connection.connect("signed-out", self._on_signed_out)
         connection.connect("proxy-login", self._on_proxy_login)
-        if connection.signed_in:
-            self.show_library()
-            connection.resolve()
+        connection.connect("login-read", self._on_login_read)
+        if connection.reading_login:
+            self.nav.replace([self._start_page()])
         else:
-            self.show_setup()
+            self._on_login_read(connection)
         self.connect("close-request", lambda *_: self.proxy.stop())
         self.connect("destroy", lambda *_: self._close_main())
         self.connect("destroy", lambda *_: self._stop_offline())
@@ -75,6 +76,26 @@ class Window(Adw.ApplicationWindow):
         self.toasts.add_toast(Adw.Toast(title=GLib.markup_escape_text(message)))
 
     # --- pages -------------------------------------------------------
+
+    def _start_page(self):
+        return StartPage(self, self.connection.read_login, self.show_setup)
+
+    def _on_login_read(self, connection):
+        """The keyring has answered at the start, maybe only once its unlock
+        prompt was (docs/connection.md#the-start-and-sign-out)."""
+        if connection.signed_in:
+            # First: the route may have been looked for, in vain, without
+            # the certificate.
+            connection.resolve()
+            self.show_library()
+        elif connection.keyring_failed:
+            page = self.nav.get_visible_page()
+            if not isinstance(page, StartPage):
+                page = self._start_page()
+                self.nav.replace([page])
+            page.show_failed()
+        else:
+            self.show_setup()
 
     def show_setup(self):
         self._close_main()

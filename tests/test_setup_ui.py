@@ -5,7 +5,7 @@ import os
 
 import pytest
 
-from conftest import run_until
+from conftest import connected, run_until
 
 if not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
     pytest.skip("needs a display", allow_module_level=True)
@@ -18,7 +18,7 @@ from gi.repository import Gtk  # noqa: E402
 
 from phosh_toolkit import connection_form, router  # noqa: E402
 
-from ephyra import connection, settings, setup  # noqa: E402
+from ephyra import settings, setup  # noqa: E402
 
 NOWHERE = "http://127.0.0.1:9"
 
@@ -38,7 +38,7 @@ def start(app, monkeypatch):
         for name, value in values.items():
             setattr(account, name, value)
         store.save(account)
-        window = Window(app, connection.Connection(store, watch=False))
+        window = Window(app, connected(store))
         windows.append(window)
         window.set_default_size(360, 720)
         window.present()

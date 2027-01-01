@@ -4,7 +4,7 @@ title: Connection, home network and client certificates
 description: How Ephyra picks the local address on a home Wi-Fi and the remote address elsewhere, checks it is the same server, presents a client certificate for mutual TLS, keeps the token in the keyring, and which errors it shows.
 tags: [connection, network, mtls, tls, wifi, networkmanager, keyring, security]
 resource: ../ephyra/connection.py
-generated: { by: claude-code/2.1.317, at: 2026-11-03T23:30:00Z }
+generated: { by: claude-code/2.1.317, at: 2027-01-01T15:30:00Z }
 sources:
   - id: jf-auth
     resource: https://github.com/jellyfin/jellyfin/blob/master/Jellyfin.Server.Implementations/Security/AuthorizationContext.cs
@@ -192,8 +192,36 @@ prompt and blocks until it is answered, so saving asks it in a worker
 - The login of the upload folder is read and saved in a worker as well
   ([uploads](uploads.md#the-login), #181), and so are the cookies of the
   proxy's login page (phosh-toolkit `v0.31.0`).
-- **Still on the main thread**: token, certificate password and proxy
-  cookies at the start, and the token at Sign Out (#182).
+
+# The start and Sign Out
+
+The window shows at once (#182). When the account file names a user,
+`Connection.read_login()` reads token, certificate password and proxy
+cookies in a worker (`stored_login.py`) and emits `login-read`; until then
+nobody is signed in and nothing of the library or the downloads exists.
+`StartPage` (`start_page.py`) stands in: empty for 0.4 s, so that nothing
+flashes with an unlocked keyring, then a spinner with "Waiting for the
+keyring". After that:
+
+| The keyring | The window |
+|---|---|
+| has the token | looks for the route, shows the library |
+| has none | the setup page |
+| could not be asked (`KeyringUnavailable`: prompt dismissed, no keyring) | "Can't Open the Keyring" with **Try Again** and **Sign In Again** |
+
+- After a failure nothing else is asked, and never again by itself: every
+  question may open the prompt again. The account file stays as it is.
+- Sign In Again is for a system without a keyring, where Try Again never
+  helps: the token is then kept in memory until the app quits.
+- Nobody signed in, or no token: the start reads nothing else, the setup
+  form reads certificate and cookies itself.
+- **Sign Out** and a `401` drop the token at once; a worker removes it from
+  the keyring. Storing and removing it run one after the other
+  (`Connection._change_token()`), so a removal that still waits for the
+  prompt does not take the token of the next sign-in. The app's process
+  ends only when the keyring has answered.
+- What is on the phone stays out of reach while the keyring is locked, as
+  before: showing the downloads meanwhile would flash at every start.
 
 # Sign-in and secrets
 
@@ -240,6 +268,9 @@ once a new one is saved.
 - `tests/test_keyring_worker_ui.py` (2027-01-01): saving and signing in
   with a keyring that refuses the main thread and waits like a prompt, and
   with a full disk. Not a real keyring's prompt.
+- `tests/test_keyring_start_ui.py` (2027-01-01): the start and Sign Out with
+  the same stand-in, a dismissed prompt, and a sign-in right after a
+  sign-out that still waits.
 - Not yet on the phone: NetworkManager access from the Flatpak and the
   owner's real reverse proxy ([owner checks](owner-checks.md)).
 
