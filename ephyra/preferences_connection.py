@@ -1,10 +1,12 @@
 """Preferences → Connection: the account and the setup form. Unlike the
 other pages it is saved with a button, since the server is asked first; a
 bar with it is in view while something is unsaved (docs/connection.md)."""
+from dataclasses import replace
+
 from gi.repository import Adw, GLib, Gtk
 from phosh_toolkit.widgets import weakly
 
-from ephyra.setup import connection_form
+from ephyra.setup import connection_form, not_saved
 
 
 class ConnectionPage(Adw.PreferencesPage):
@@ -31,6 +33,8 @@ class ConnectionPage(Adw.PreferencesPage):
         self._add_bar()
         self._saved = self._values()
         self.asking = False     # the server, before saving
+        self.keeping = False    # what it agreed to, in the keyring
+        self._next = None       # a save() that waits for that
         self._follow_form()
 
     def _add_bar(self):
@@ -80,8 +84,12 @@ class ConnectionPage(Adw.PreferencesPage):
 
     def save(self, done):
         """Ask the server, then save and reconnect. done(False) when nothing
-        was saved; the form says why."""
-        conn, form = self.window.connection, self.form
+        was saved; the form says why. Not called when the dialog was closed
+        meanwhile."""
+        if self.keeping:    # one after the other, or an older one may win
+            self._next = lambda: self.save(done)
+            return
+        form = self.form
         name = form.add_named.get_text().strip()
         if name:
             form.home_networks.add(name)
@@ -91,10 +99,15 @@ class ConnectionPage(Adw.PreferencesPage):
             self.asking = False
             if self.dialog.closed:
                 return      # discarded meanwhile
+            if self.keeping:    # another save() was answered first
+                self._next = lambda: self.save(done)
+                return
             self.save_button.set_sensitive(True)
             # Edited while the server was asked: the bar stays for it.
-            done(answers is not None and self._values() == asked
-                 and self._apply(conn, answers))
+            if answers is not None and self._values() == asked:
+                self._apply(answers, done)
+            else:
+                done(False)
 
         self.save_button.set_sensitive(False)
         self.asking = form.check(checked)
@@ -104,21 +117,51 @@ class ConnectionPage(Adw.PreferencesPage):
             self.save_button.set_sensitive(True)
             done(False)
 
-    def _apply(self, conn, answers):
+    def _apply(self, answers, done):
+        """Keep the form's values, in a worker: the keyring's unlock prompt
+        may be in the way for long. They count as saved from here on, since
+        Discard could not take them back."""
+        conn = self.window.connection
         ids = {a["Id"] for a in answers.values() if isinstance(a, dict)}
         if conn.account.server_id and conn.account.server_id not in ids:
             self.form.server_message.show(
                 "That is a different server. Sign out first to use it.",
                 self.form.remote)
-            return False
-        self.form.apply(conn.account)
-        conn.save()
-        conn.load_certificate()
-        conn.jellyfin.base_url = ""
-        conn.resolve()
+            done(False)
+            return
+        before = self._saved
+
+        def kept(error):
+            if error is None:
+                conn.reconnect_as(account, finished)
+            else:
+                finished(error)
+
+        def finished(error):
+            self.keeping = False
+            if self.dialog.closed:
+                if error is not None:
+                    self.window.toast(not_saved(error))
+                return
+            self.save_button.set_sensitive(True)
+            if error is not None:
+                self._saved = before
+                self.form.server_message.show(not_saved(error))
+            self._update()
+            # Edited meanwhile: the bar stays for it.
+            done(error is None and not self.unsaved)
+            following, self._next = self._next, None
+            if following is not None:
+                following()
+
+        # Until all is kept the account stays as it is: other preferences
+        # save it, and the route is looked for with it.
+        account = replace(conn.account)
+        self.keeping = True
+        self.save_button.set_sensitive(False)
+        self.form.apply(account, kept)
         self._saved = self._values()
         self._update()
-        return True
 
 
 def _account_group(account, sign_out):

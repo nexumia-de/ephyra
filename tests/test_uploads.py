@@ -402,12 +402,18 @@ def test_another_server_does_not_get_the_upload_folder_of_the_last(offline, webd
     answer = {"AccessToken": conn.jellyfin.token,
               "User": {"Id": conn.account.user_id, "Name": "robin"}}
     same = {"Id": conn.account.server_id}
+
+    def sign_in(info):
+        done = []
+        conn.signed_in_as(answer, info, done.append)
+        run_until(lambda: done)
+        assert done == [None]
     conn.sign_out(tell_server=False)
-    conn.signed_in_as(answer, same)
+    sign_in(same)
     assert conn.account.upload_url == webdav.url and login.get() == ("me", "secret")
     assert conn.account.upload_libraries == LIBRARIES
     conn.sign_out(tell_server=False)
-    conn.signed_in_as(answer, {"Id": "another"})
+    sign_in({"Id": "another"})
     assert conn.account.upload_url == "" and conn.account.upload_libraries == {}
     assert login.get() == ("", "")
 

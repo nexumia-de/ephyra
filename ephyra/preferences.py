@@ -103,9 +103,9 @@ class PreferencesDialog(Adw.PreferencesDialog):
 
     @property
     def waiting(self):
-        """The server is still asked about the connection: the toolkit
-        keeps the form until its answer (docs/closed-pages.md)."""
-        return self.connection_page.asking
+        """The server is still asked about the connection, or the keyring
+        keeps it: the form stays until the answer (docs/closed-pages.md)."""
+        return self.connection_page.asking or self.connection_page.keeping
 
     # --- unsaved changes (docs/design.md) ----------------------------
 
@@ -116,7 +116,7 @@ class PreferencesDialog(Adw.PreferencesDialog):
                                 or self.upload_folder.unsaved))
         if self._question is not None and self.get_can_close():
             # The server answered while the question was open: everything
-            # is saved, so Discard would be a lie.
+            # is being saved, so Discard would be a lie.
             question, self._question = self._question, None
             question.force_close()
             self.force_close()

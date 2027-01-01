@@ -14,6 +14,9 @@ from ephyra.api import Jellyfin
 from ephyra.stream_health import WatchedClient
 
 log = logging.getLogger("ephyra.connection")
+# What the connection form writes into an account.
+FORM_FIELDS = ("remote_url", "local_url", "home_networks", "certificate",
+               "certificate_hosts")
 
 
 class Connection(Router):
@@ -46,35 +49,83 @@ class Connection(Router):
     def signed_in(self):
         return self.account.signed_in and bool(self.jellyfin.token)
 
-    def load_certificate(self):
-        self.certificate_error = None
-        self.jellyfin.http.certificate = None
-        if not self.account.certificate:
-            return
-        try:
-            self.jellyfin.http.certificate = settings.certificates().load()
-        except (OSError, tls.CertificateError) as e:
-            self.certificate_error = str(e)
-            log.warning("client certificate: %s", e)
+    def load_certificate(self, done=None):
+        """Read the saved certificate, whose password is in the keyring.
+        With `done` in a worker, since the keyring's unlock prompt blocks,
+        then done() on the main loop; until then the one before is used.
+        Without it blocks: at the start, when there is no window yet."""
+        file = settings.certificates() if self.account.certificate else None
+
+        def loaded(result, error):
+            self.jellyfin.http.certificate, self.certificate_error = \
+                result or (None, str(error))
+            if done is not None:
+                done()
+        if done is None:
+            loaded(_read_certificate(file), None)
+        else:
+            tasks.run(_read_certificate, loaded, file)
 
     def save(self):
         self.store.save(self.account)
 
-    def signed_in_as(self, result, info):
-        """Store the answer of AuthenticateByName."""
-        if self.account.server_id not in ("", info["Id"]):
+    def signed_in_as(self, result, info, done):
+        """Store the answer of AuthenticateByName, its token in a worker
+        (load_certificate()); then done(error), signed in when it is None."""
+        other = self.account.server_id not in ("", info["Id"])
+
+        def work():
+            if other:
+                upload_channel.Credentials(keyring.KEYRING).set("", "")
+            keyring.store(keyring.TOKEN, result["AccessToken"])
+
+        def stored(_result, error):
+            if error is None:
+                error = self._sign_in(result, info, other)
+            done(error)
+        tasks.run(work, stored)
+
+    def _sign_in(self, result, info, other):
+        """The error that kept the account from being saved, or None."""
+        if other:
             # The upload folder belongs to the server before: videos meant
             # for this one, and its login, must not go there.
             self.account.upload_url, self.account.upload_libraries = "", {}
-            upload_channel.Credentials(keyring.KEYRING).set("", "")
         self.account.server_id = info["Id"]
         self.account.server_name = info.get("ServerName", "")
         self.account.user_id = result["User"]["Id"]
         self.account.user_name = result["User"].get("Name", "")
-        keyring.store(keyring.TOKEN, result["AccessToken"])
+        try:
+            self.save()
+        except OSError as e:
+            self.account.user_id = ""
+            return e
         self.jellyfin.token = result["AccessToken"]
         self.jellyfin.user_id = self.account.user_id
-        self.save()
+        return None
+
+    def reconnect_as(self, account, done):
+        """Take over what the connection form wrote into `account`, save it
+        and look for the route again; done(error) once that began. After an
+        error everything is as before."""
+        before = {name: getattr(self.account, name) for name in FORM_FIELDS}
+        self._take({name: getattr(account, name) for name in FORM_FIELDS})
+        try:
+            self.save()
+        except OSError as e:
+            self._take(before)
+            done(e)
+            return
+
+        def loaded():
+            self.jellyfin.base_url = ""
+            self.resolve()
+            done(None)
+        self.load_certificate(loaded)
+
+    def _take(self, values):
+        for name, value in values.items():
+            setattr(self.account, name, value)
 
     def sign_out(self, tell_server=True):
         if tell_server and self.jellyfin.token and self.jellyfin.base_url:
@@ -134,6 +185,18 @@ class Connection(Router):
         self.stream_lost = lost
 
 
+def _read_certificate(file):
+    """(certificate, error text) of a CertificateFile or None; blocks on
+    the keyring."""
+    if file is None:
+        return None, None
+    try:
+        return file.load(), None
+    except (OSError, tls.CertificateError) as e:
+        log.warning("client certificate: %s", e)
+        return None, str(e)
+
+
 def probe_through(http, url, timeout):
     """The probe in the form phosh_toolkit.proxy_login wants."""
     return probe_with(http)(url, timeout)
@@ -147,9 +210,13 @@ def probe_with(http):
     return probe
 
 
-def sign_in(connection, url, user, password, done):
+def sign_in(connection, url, user, password, done, keep=None):
     """Authenticate at `url`; done(result, error) with result
-    (auth answer, server info)."""
+    (auth answer, server info).
+
+    keep(then) is called once the server accepted the password and stores
+    what else belongs to the account, then calls then(error). After an
+    error the account is not signed in."""
     jellyfin = Jellyfin(http=connection.jellyfin.http,
                         device_id=connection.account.device_id)
 
@@ -159,10 +226,20 @@ def sign_in(connection, url, user, password, done):
         return jellyfin.authenticate(user, password), info
 
     def finished(result, error):
-        if error is None:
-            connection.jellyfin.base_url = url
-            connection.base_url = url
-            connection.signed_in_as(*result)
-        done(result, error)
+        if error is not None:
+            done(None, error)
+        elif keep is None:
+            kept(result, None)
+        else:
+            keep(lambda error: kept(result, error))
+
+    def kept(result, error):
+        if error is not None:
+            done(None, error)
+            return
+        connection.jellyfin.base_url = url
+        connection.base_url = url
+        connection.signed_in_as(*result, lambda error: done(
+            result if error is None else None, error))
 
     tasks.run(work, finished)
