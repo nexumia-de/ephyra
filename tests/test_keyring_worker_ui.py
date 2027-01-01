@@ -13,13 +13,15 @@ if not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
     pytest.skip("needs a display", allow_module_level=True)
 
 from phosh_toolkit.certificate import CertificateFile  # noqa: E402
-from phosh_toolkit.keyring import CERTIFICATE_PASSWORD  # noqa: E402
+from phosh_toolkit.http import origin  # noqa: E402
+from phosh_toolkit.keyring import (CERTIFICATE_PASSWORD, Keyring,  # noqa: E402
+                                   KeyringUnavailable)
 from phosh_toolkit.testing import P12_PASSWORD  # noqa: E402
 
 from ephyra import keyring, settings, setup  # noqa: E402
 from ephyra.demo import PASSWORD, TOKEN  # noqa: E402
-from test_preferences_ui import (answer, asked, dialog, saved,  # noqa: E402,F401
-                                 wait, window)
+from test_preferences_ui import (PreferencesDialog, answer, asked,  # noqa: E402,F401
+                                 dialog, saved, wait, window)
 from test_setup_ui import start  # noqa: E402,F401
 
 
@@ -105,6 +107,28 @@ def test_an_account_file_that_cannot_be_written(window, dialog, monkeypatch):  #
     assert dialog.connection_page.unsaved
     save(dialog)
     run_until(lambda: saved().home_networks == ["Home"])
+
+
+def test_saving_after_a_dismissed_prompt_keeps_the_proxy_login(window, demo,  # noqa: F811
+                                                               monkeypatch):
+    """The prompt was dismissed when the preferences opened, and the keyring
+    answers again when the person saves something else (#184)."""
+    def dismissed(self, kind):
+        raise KeyringUnavailable("dismissed")
+    cookies = window.connection.proxy_cookies
+    cookies.save({origin(demo.url): "s=1"})
+    with monkeypatch.context() as patch:
+        patch.setattr(Keyring, "read", dismissed)
+        dialog = PreferencesDialog(window)  # noqa: F811
+        dialog.present(window)
+        dialog.set_visible_page(dialog.connection_page)
+        run_until(lambda: dialog.form.reading.arrived)
+    dialog.form.home_networks.add("Home")
+    save(dialog)
+    run_until(lambda: saved().home_networks == ["Home"])
+    run_until(lambda: not dialog.connection_page.keeping)
+    assert cookies.load() == {origin(demo.url): "s=1"}
+    dialog.force_close()
 
 
 @pytest.mark.parametrize("fails", (False, True))
