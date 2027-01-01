@@ -89,8 +89,11 @@ What differs there and matters to a test:
 - The video has a sink that draws and keeps time. On Ubuntu the frames
   are dropped and the position runs ahead of the clock, so "the position
   has passed x" can be true there without a reason.
-- A jump lands on the key frame before its target, in both. In
-  `tests/data/media/tracks.mkv` these are at 0, 12.8 and 25.6 s.
+- A jump lands on the key frame before its target, in both, or on the
+  target itself when that key frame is before the place a jump forward
+  started from ([player](playback.md#player-playerpy-phosh_toolkitmedia)).
+  In `tests/data/media/tracks.mkv` the key frames are at 0, 12.8 and
+  25.6 s.
 - Each frame of the video makes the widgets around it redraw, and until
   that is done a `Gtk.WidgetPaintable` of them is empty.
 

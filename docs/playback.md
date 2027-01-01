@@ -291,6 +291,14 @@ pipeline either), so `Media` reads the pipeline state directly every
 250 ms; and pausing on `BUFFERING` messages left the pipeline stuck after
 `hlsdemux2`'s start-up buffering, so `Media` doesn't.
 
+Jumps in a video land on the key frame before the target, which is
+quick. When that lies before the place a jump forward started from,
+`Media` repeats the jump exactly (since toolkit `v0.33.2`,
+nexumia-de/phosh-toolkit#322); before, a short jump forward in a film
+with few key frames went back (#195). The exact jump decodes everything
+from the key frame on; how long that takes on the phone with a large
+film is not measured.
+
 Resume: after `prepared` it seeks to the stored position. Reports to the
 server[^jf-playstate]: `/Sessions/Playing` when prepared, `/Progress`
 every 10 s and on play/pause, `/Stopped` whenever a stream is left
