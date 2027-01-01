@@ -6,8 +6,8 @@ from gi.repository import Adw, GLib, Gtk
 from phosh_toolkit.route import AddressError
 from phosh_toolkit.upload_form import UploadForm
 
-from ephyra import download_actions, preferences_downloads, upload_library
-from ephyra.videos.upload_keyring import AddressedKeyring
+from ephyra import download_actions, keyring, preferences_downloads, upload_library
+from ephyra.videos import upload_keyring
 
 
 class UploadFolder:
@@ -18,9 +18,8 @@ class UploadFolder:
     def __init__(self, window, dialog):
         self.window, self._dialog = window, dialog.weak_ref()
         conn = window.connection
-        self._stored = AddressedKeyring(conn.account)
         self.form = UploadForm(
-            conn.account, self._stored, lambda: conn.jellyfin.http,
+            conn.account, keyring.KEYRING, lambda: conn.jellyfin.http,
             description="A WebDAV folder on your server that holds the folders of "
                         "your libraries. Videos that are only on this device can be "
                         "copied there. Leave it empty to turn uploads off.")
@@ -92,7 +91,7 @@ class UploadFolder:
 
         def kept(error):
             finish(error)
-            self._stored.kept()     # the account has the address now
+            upload_keyring.save_ended()     # the account has the address now
 
         def finish(error):
             if self._keeping is not values:
@@ -111,9 +110,7 @@ class UploadFolder:
             self._show_kept(error)
 
         self._keeping = values
-        # The form stores one login after the other and calls kept() after
-        # each, so the first address is that of the login it stores now.
-        self._stored.expect(values[0])
+        upload_keyring.save_begins()
         self.form.apply(account, kept)
 
     def _show_kept(self, error):
