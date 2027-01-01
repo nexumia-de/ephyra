@@ -3,7 +3,7 @@ type: Playbook
 title: Development environment
 description: Hosts the cloud environment needs, host packages, and how to run, test, screenshot and build Ephyra.
 tags: [development, environment, hosts, testing]
-generated: { by: claude-code/2.1.358, at: 2027-01-01T18:45:00Z }
+generated: { by: claude-code/2.1.358, at: 2027-01-01T20:00:00Z }
 ---
 
 # Hosts
@@ -75,11 +75,14 @@ dbus-run-session flatpak-builder --user --install --disable-rofiles-fuse --force
 ```
 
 It tests the checkout's code with the `phosh_toolkit` of the installed
-build, and needs a toolkit with the fix for
-nexumia-de/phosh-toolkit#314 (newer than `v0.33.0`): before, a player
-test hangs. On 2027-01-01 the whole suite passed that way in a cloud
-session (x86_64, toolkit commit `4e28fcd`, test files split over four
-runs); aarch64 was not tried. CI does not run it yet (#186).
+build.
+
+CI runs the whole suite this way on every pull request and push to
+`main`, on x86_64 and aarch64 (`runtime-tests: require` in
+`.github/workflows/flatpak.yml`): the jobs *Tests in the runtime*. A
+failure there fails *Flatpak OK*, which the ruleset requires, so a test
+has to pass on both GTK versions. One that needs something only the host
+has is skipped there with the reason. The step stops after 20 minutes.
 
 What differs there and matters to a test:
 
