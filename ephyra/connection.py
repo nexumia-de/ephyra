@@ -12,6 +12,7 @@ from phosh_toolkit.router import CONNECTING, OFFLINE, Router  # noqa: F401
 
 from ephyra import keyring, settings, stored_login
 from ephyra.api import Jellyfin
+from ephyra.stored_token import StoredToken
 from ephyra.stream_health import WatchedClient
 
 log = logging.getLogger("ephyra.connection")
@@ -43,7 +44,7 @@ class Connection(Router):
         # The keyring has not answered read_login() yet, or could not be
         # asked: nobody is signed in then, but maybe only for now.
         self.reading_login = self.keyring_failed = False
-        self._token_work = None     # the last _change_token()
+        self._stored_token = StoredToken(self.store, self.account)
         if self.account.signed_in:
             self.read_login()
 
@@ -60,7 +61,7 @@ class Connection(Router):
             return
         self.reading_login, self.keyring_failed = True, False
         tasks.run(stored_login.read, self._on_login_read,
-                  self.account.certificate, self.proxy_cookies)
+                  self.account, self.proxy_cookies)
 
     def _on_login_read(self, login, _error):
         self.reading_login = False
@@ -72,6 +73,10 @@ class Connection(Router):
             self.jellyfin.http.certificate = login.certificate
             self.certificate_error = login.certificate_error
             self.jellyfin.http.cookies = login.cookies
+            if login.token:
+                self._stored_token.bind_old(login.token)
+            elif login.foreign_token:
+                self._stored_token.forget()
         self.emit("login-read")
 
     def load_certificate(self, done):
@@ -84,11 +89,11 @@ class Connection(Router):
             done()
         tasks.run(stored_login.read_certificate, loaded, self.account.certificate)
 
-    def _change_token(self, work, done):
-        """Run work(), which stores or clears the token, in a worker after
-        the one before: a Sign Out that still waits for the keyring must
-        not remove the token of the sign-in after it."""
-        self._token_work = tasks.Answer(work, done, after=self._token_work)
+    def forget_left_token(self):
+        """Try again to remove a token the keyring would not let go, after
+        the keyring has answered something else."""
+        if not self.signed_in:
+            self._stored_token.forget_left()
 
     def save(self):
         self.store.save(self.account)
@@ -101,13 +106,15 @@ class Connection(Router):
         def work():
             if other:
                 upload_channel.Credentials(keyring.KEYRING).set("", "")
-            keyring.store(keyring.TOKEN, result["AccessToken"])
 
         def stored(_result, error):
             if error is None:
                 error = self._sign_in(result, info, other)
+            if error is not None:
+                # The account it was stored for does not exist.
+                self._stored_token.forget()
             done(error)
-        self._change_token(work, stored)
+        self._stored_token.store(result["AccessToken"], stored, first=work)
 
     def _sign_in(self, result, info, other):
         """The error that kept the account from being saved, or None."""
@@ -119,6 +126,7 @@ class Connection(Router):
         self.account.server_name = info.get("ServerName", "")
         self.account.user_id = result["User"]["Id"]
         self.account.user_name = result["User"].get("Name", "")
+        self._stored_token.bind(result["AccessToken"])
         try:
             self.save()
         except OSError as e:
@@ -152,12 +160,12 @@ class Connection(Router):
             setattr(self.account, name, value)
 
     def sign_out(self, tell_server=True):
-        """Signed out at once; the keyring forgets the token in a worker."""
+        """Signed out at once; the keyring forgets the token in a worker,
+        or later when it refuses (forget_left_token())."""
         if tell_server and self.jellyfin.token and self.jellyfin.base_url:
             # A copy: ours has no token by the time the worker asks it.
             tasks.run(copy.copy(self.jellyfin).sign_out)
-        self._change_token(lambda: keyring.clear(keyring.TOKEN),
-                           lambda *_: None)
+        self._stored_token.forget()
         self.jellyfin.token = ""
         self.account.user_id = ""
         self.account.recent_searches = []

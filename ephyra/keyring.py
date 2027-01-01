@@ -4,15 +4,35 @@ portal).
 EPHYRA_KEYRING=memory keeps them in memory only, for tests and
 screenshots."""
 from phosh_toolkit import upload_channel
-from phosh_toolkit.keyring import CERTIFICATE_PASSWORD, Keyring
+from phosh_toolkit.keyring import CERTIFICATE_PASSWORD, Keyring, KeyringUnavailable
 
 TOKEN = "token"
 
-KEYRING = Keyring("de.nexumia.Ephyra",
-                  {TOKEN: "Ephyra access token",
-                   CERTIFICATE_PASSWORD: "Ephyra client certificate password",
-                   upload_channel.KIND: f"Ephyra {upload_channel.LABEL}"},
-                  memory_env="EPHYRA_KEYRING")
+
+class AnsweringKeyring(Keyring):
+    """`answers`: whether the keyring answered the last question. Then it is
+    unlocked (or refuses without a prompt), and another call does not open
+    the prompt just for itself."""
+    answers = False
+
+    def read(self, kind):
+        from_memory = self.session_only(kind)
+        try:
+            value = super().read(kind)
+        except KeyringUnavailable:
+            self.answers = False
+            raise
+        if not from_memory:     # that says nothing about the keyring
+            self.answers = True
+        return value
+
+
+KEYRING = AnsweringKeyring(
+    "de.nexumia.Ephyra",
+    {TOKEN: "Ephyra access token",
+     CERTIFICATE_PASSWORD: "Ephyra client certificate password",
+     upload_channel.KIND: f"Ephyra {upload_channel.LABEL}"},
+    memory_env="EPHYRA_KEYRING")
 store = KEYRING.store
 lookup = KEYRING.lookup
 clear = KEYRING.clear

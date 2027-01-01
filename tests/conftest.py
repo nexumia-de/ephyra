@@ -71,6 +71,15 @@ def prompt(monkeypatch):
 
 
 @pytest.fixture
+def secret(monkeypatch):
+    """The real keyring code over a libsecret that can refuse."""
+    from prompting import Secret
+    found = Secret()
+    found.install(monkeypatch)
+    return found
+
+
+@pytest.fixture
 def queue_writes(monkeypatch):
     """The names of the queue files of downloads and uploads, one entry
     for each time one was written whole."""

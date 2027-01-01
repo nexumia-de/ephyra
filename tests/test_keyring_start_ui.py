@@ -262,3 +262,26 @@ def test_a_late_sign_out_keeps_the_token_of_the_next_sign_in(library, demo, prom
     assert done == [None] and conn.signed_in
     prompt.strict = False
     assert keyring.lookup(keyring.TOKEN) == "new"
+
+
+def test_the_setup_page_removes_a_token_that_stayed(account, start, secret):
+    """It asks the keyring for its form, so a refused Sign Out needs no
+    prompt of its own (#188)."""
+    secret.stored[keyring.TOKEN] = "old"
+    account.user_id, account.token_left = "", True
+    settings.Store().save(account)
+    window = start(ask=False)
+    assert isinstance(page_of(window), setup.SetupPage)
+    run_until(lambda: not saved().token_left)
+    assert keyring.TOKEN not in secret.stored
+
+
+def test_the_setup_page_leaves_it_after_a_dismissed_prompt(account, start, secret):
+    secret.stored[keyring.TOKEN] = "old"
+    account.user_id, account.token_left = "", True
+    settings.Store().save(account)
+    secret.dismissed = True
+    window = start(ask=False)
+    run_until(lambda: page_of(window).form.reading.arrived)
+    wait(0.2)
+    assert ("clear", keyring.TOKEN) not in secret.calls and saved().token_left

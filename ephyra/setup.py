@@ -54,6 +54,7 @@ class SetupPage(Adw.NavigationPage):
         self.window = window
         conn = window.connection
         self.form = connection_form(window, conn.account)
+        self.form.reading.then(conn.forget_left_token)
         page = Adw.PreferencesPage()
         intro = Adw.PreferencesGroup()
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
