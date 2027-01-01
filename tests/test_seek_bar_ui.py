@@ -92,6 +92,22 @@ def test_a_tap_a_key_and_the_wheel_jump_at_once(player, pointer):
     assert len(player.jumps) == 3
 
 
+@pytest.mark.parametrize("jump", [
+    lambda player: player.skip(10),
+    lambda player: player.scale.emit("move-slider", Gtk.ScrollType.STEP_RIGHT),
+], ids=["skip", "key"])
+def test_a_jump_forward_between_two_key_frames_does_not_go_back(player, jump):
+    """#195: the key frame before the target is at 0 s, the next at 12.8."""
+    player.media.pause()
+    wait(300)
+    start = player.position()
+    assert start < 2
+    jump(player)
+    assert player.jumps == [pytest.approx(start + 10, abs=0.5)]
+    wait(1000)      # the jump to the key frame, then the exact one
+    assert player.position() == pytest.approx(player.jumps[0], abs=0.5)
+
+
 def test_touching_the_thumb_without_moving_it_does_not_jump(player, pointer):
     player.media.pause()
     wait(300)
