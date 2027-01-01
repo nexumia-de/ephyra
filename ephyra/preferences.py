@@ -104,8 +104,10 @@ class PreferencesDialog(Adw.PreferencesDialog):
     @property
     def waiting(self):
         """The server is still asked about the connection, or the keyring
-        keeps it: the form stays until the answer (docs/closed-pages.md)."""
-        return self.connection_page.asking or self.connection_page.keeping
+        keeps a form's values: it stays until the answer
+        (docs/closed-pages.md)."""
+        return (self.connection_page.asking or self.connection_page.keeping
+                or self.upload_folder.keeping)
 
     # --- unsaved changes (docs/design.md) ----------------------------
 

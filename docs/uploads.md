@@ -46,6 +46,31 @@ stays.
 - **Preferences → Library → Uploads** also has the libraries and
   *Upload On* (any Wi-Fi by default, as downloads).
 
+# The login
+
+The keyring's unlock prompt blocks whoever asks, so the login is read and
+written in a worker (#181,
+[saving and the keyring](connection.md#saving-and-the-keyring)):
+
+- **Uploads** (`videos/upload_login.py`): nothing is sent, and no folder is
+  checked, before the login is known; an upload asked for earlier shows
+  "Waiting for the keyring". Saving the upload folder reads it again, and
+  only the last answer counts. After such a change a running upload starts
+  again and stopped ones are tried again; the login read at the start of
+  the app leaves stopped ones alone.
+- **The page** fills itself when the keyring has answered;
+  `UploadForm.unsaved` does not count that as a change.
+- **Saving**: `UploadFolder.save()` only says whether the address can be
+  used. Address and login are taken over together once the keyring is done:
+  until then the account, its file and the queue keep the old ones, so a
+  login never goes to the other address. The dialog may be closed meanwhile
+  without a question. Of two saves the last one counts; the same one twice
+  is written once. If another server was signed in to meanwhile, the address
+  is dropped.
+- When the account file can't be written, the row and the page (or a toast)
+  say "not saved"; the new folder is used until the app ends, and the next
+  setting that is saved writes it.
+
 # The library
 
 The first film and the first episode ask for the library
@@ -130,10 +155,11 @@ video can be sent again (a file that is there is skipped).
 toolkit's `tests/lib/webdav_server.py`, hand-over, one scan per batch,
 missing folder, a file that is there, refused login, network, restart)
 and `tests/test_uploads_ui.py` (button, library dialog, Downloads page,
-libraries in the preferences) and `tests/test_preferences_ui.py` (the
-Upload Folder page). The demo server stands in for Jellyfin's scan: the test
+libraries in the preferences), `tests/test_preferences_ui.py` (the
+Upload Folder page) and `tests/test_upload_folder_keyring_ui.py` (that page
+with a keyring that waits like one behind its prompt, `tests/prompting.py`). The demo server stands in for Jellyfin's scan: the test
 adds the item. Not proven: a real Jellyfin, a real WebDAV server behind
-the proxy, and the phone ([owner checks](owner-checks.md#uploads-on-the-phone-issue-74)).
+the proxy, a real unlock prompt, and the phone ([owner checks](owner-checks.md#uploads-on-the-phone-issue-74)).
 
 [^issue-74]: https://github.com/nexumia-de/ephyra/issues/74
 [^toolkit-uploads]: ../../phosh-toolkit/docs/uploads.md

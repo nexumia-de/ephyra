@@ -189,9 +189,11 @@ prompt and blocks until it is answered, so saving asks it in a worker
 - An error (a full disk) is shown as "Connection not saved: …" on the page,
   or as a toast when the preferences were closed meanwhile; the values stay
   in the form.
+- The login of the upload folder is read and saved in a worker as well
+  ([uploads](uploads.md#the-login), #181), and so are the cookies of the
+  proxy's login page (phosh-toolkit `v0.31.0`).
 - **Still on the main thread**: token, certificate password and proxy
-  cookies at the start, and the token at Sign Out (#182); the login of
-  the upload folder (#181).
+  cookies at the start, and the token at Sign Out (#182).
 
 # Sign-in and secrets
 

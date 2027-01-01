@@ -1,7 +1,7 @@
 """Saving the connection and signing in never ask the keyring on the main
 thread, where its unlock prompt would freeze the window (#180). Needs a
 display. What this does not show: a real keyring's prompt; the stand-in
-only waits like one."""
+(prompting.py) only waits like one."""
 import os
 import threading
 
@@ -12,9 +12,8 @@ from conftest import run_until
 if not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
     pytest.skip("needs a display", allow_module_level=True)
 
-from phosh_toolkit import upload_channel  # noqa: E402
 from phosh_toolkit.certificate import CertificateFile  # noqa: E402
-from phosh_toolkit.keyring import CERTIFICATE_PASSWORD, Keyring  # noqa: E402
+from phosh_toolkit.keyring import CERTIFICATE_PASSWORD  # noqa: E402
 from phosh_toolkit.testing import P12_PASSWORD  # noqa: E402
 
 from ephyra import keyring, settings, setup  # noqa: E402
@@ -22,53 +21,6 @@ from ephyra.demo import PASSWORD, TOKEN  # noqa: E402
 from test_preferences_ui import (answer, asked, dialog, saved,  # noqa: E402,F401
                                  wait, window)
 from test_setup_ui import start  # noqa: E402,F401
-
-
-class Prompt:
-    """While `strict` the keyring refuses the main thread; elsewhere every
-    call waits for `answered`, like one behind the unlock prompt."""
-
-    def __init__(self):
-        self.strict = False
-        self.answered = threading.Event()
-        self.answered.set()
-        self.calls, self.refused = [], []
-
-    def ask(self):
-        """The next calls open the prompt."""
-        self.strict = True
-        self.answered.clear()
-
-    def wait(self, call):
-        # The login of the upload folder is still read on the main thread
-        # when the library opens (#181).
-        if not self.strict or call == ("read", upload_channel.KIND):
-            return
-        self.calls.append(call)
-        if threading.current_thread() is threading.main_thread():
-            self.refused.append(call)
-            raise AssertionError(f"{call} on the main thread")
-        assert self.answered.wait(10)
-
-
-@pytest.fixture
-def prompt(monkeypatch):
-    prompt = Prompt()
-
-    def waiting(name):
-        plain = getattr(Keyring, name)
-
-        def call(self, kind, *args):
-            prompt.wait((name, kind))
-            return plain(self, kind, *args)
-        return call
-    for name in ("read", "store", "clear"):
-        monkeypatch.setattr(Keyring, name, waiting(name))
-    for name in ("store", "clear"):     # bound when the module was imported
-        monkeypatch.setattr(keyring, name, getattr(keyring.KEYRING, name))
-    yield prompt
-    prompt.answered.set()
-    assert not prompt.refused
 
 
 @pytest.fixture

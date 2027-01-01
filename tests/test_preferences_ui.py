@@ -200,9 +200,9 @@ def test_the_upload_folder_is_saved_when_its_page_is_left(window, dialog, webdav
     assert saved().upload_url == ""
     dialog.pop_subpage()
     run_until(lambda: page.get_parent() is None)
-    assert saved().upload_url == webdav.url
+    run_until(lambda: saved().upload_url == webdav.url)
     assert upload_channel.Credentials(keyring.KEYRING).get() == ("me", "secret")
-    assert window.offline.uploads.uploader.send.url == webdav.url + "/"
+    run_until(lambda: window.offline.uploads.uploader.send.url == webdav.url + "/")
     assert row.get_subtitle() == webdav.url
     assert all(w.get_sensitive() for w in libraries)
     # An address that can't be used is kept in the form, not saved.
@@ -222,7 +222,7 @@ def test_the_upload_folder_is_saved_when_its_page_is_left(window, dialog, webdav
     form.address.set_text(webdav.url + "/movies")
     dialog.close()
     run_until(lambda: window.get_visible_dialog() is None)
-    assert saved().upload_url == webdav.url + "/movies"
+    run_until(lambda: saved().upload_url == webdav.url + "/movies")
 
 
 def test_show_uploads_opens_the_upload_folder_without_the_keyboard(window):
@@ -244,4 +244,4 @@ def test_the_dialog_still_closes_after_the_server_signed_out(window, dialog):
     dialog.upload_folder.form.address.set_text("https://dav.example.org")
     dialog.close()
     run_until(lambda: window.get_visible_dialog() is None)
-    assert saved().upload_url == "https://dav.example.org"
+    run_until(lambda: saved().upload_url == "https://dav.example.org")

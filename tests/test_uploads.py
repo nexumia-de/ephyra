@@ -3,14 +3,16 @@ widgets: the names on the server, the queue against a WebDAV server, the
 scan and the hand-over of the phone's state against the demo server."""
 import json
 import threading
+from types import SimpleNamespace
 
 import pytest
+from gi.repository import GLib
 from phosh_toolkit import upload_channel
 from phosh_toolkit.http import basic_auth
 from phosh_toolkit.webdav import UploadError
 
 from conftest import run_until
-from ephyra import keyring
+from ephyra import keyring, upload_actions
 from ephyra.offline.service import Offline
 from ephyra.videos import after_upload, matching, scanner, upload_plan, uploads
 from test_local_videos import tree  # noqa: F401
@@ -261,6 +263,33 @@ def test_another_file_on_the_server_is_never_replaced(offline, webdav):
     run_until(lambda: offline.uploads.state(heat)[0] == uploads.UPLOADED)
 
 
+def test_a_stopped_upload_stays_stopped_after_a_restart(offline, webdav):
+    """The login read at the start is no change of the upload folder (#181)."""
+    heat = film(offline, "Heat")
+    folder = webdav.root / "movies/Heat (1995)"
+    folder.mkdir()
+    (folder / "Heat (1995).mkv").write_bytes(b"another cut")
+    assert add(offline, [heat]) is None
+    run_until(lambda: offline.uploads.state(heat)[0] == uploads.STOPPED)
+    offline.uploads.close()
+    sent = len(webdav.requests)
+    again = uploads.Uploads(offline.conn, offline.videos)
+    again.start()
+    try:
+        run_until(lambda: again.uploader.allowed)   # the login is read
+        GLib.usleep(200_000)
+        while GLib.MainContext.default().iteration(False):
+            pass
+        assert again.state(heat)[0] == uploads.STOPPED
+        assert len(webdav.requests) == sent
+        # A change in the preferences tries it again.
+        (folder / "Heat (1995).mkv").unlink()
+        again.configure()
+        run_until(lambda: again.state(heat)[0] == uploads.UPLOADED)
+    finally:
+        again.close()
+
+
 def test_a_kept_nfo_never_shows_the_upload_as_stopped(offline, webdav):
     """Between the worker's failure and the main loop dropping the job:
     Try Again there found no failed video, and the upload then stopped."""
@@ -440,3 +469,70 @@ def test_a_broken_list_of_uploads_starts_empty(offline, text):
     assert uploads.Uploads(offline.conn, offline.videos).uploaded == {}
     path.write_text(json.dumps({"videos": {"a": {"path": "x/y.mkv", "at": 1}}}))
     assert uploads.Uploads(offline.conn, offline.videos).paths() == {"a": "x/y.mkv"}
+
+
+# --- the login, which the keyring may keep behind its prompt (#181) -----------
+
+
+@pytest.fixture
+def waiting(signed_in, webdav, tree, prompt, monkeypatch):  # noqa: F811
+    """`offline` as the app starts while the keyring prompts, with a login
+    the upload folder wants."""
+    upload_channel.Credentials(keyring.KEYRING).set("me", "secret")
+    webdav.auth = basic_auth("me", "secret")
+    monkeypatch.setattr(uploads.download_network, "metered", lambda: False)
+    account = signed_in.account
+    account.video_folders, account.video_default_on = [str(tree)], False
+    account.upload_url, account.upload_libraries = webdav.url, dict(LIBRARIES)
+    prompt.ask()
+    found = Offline(signed_in)
+    found.start()
+    run_until(lambda: found.videos_matched and found.videos.has_videos())
+    yield found
+    found.close()
+
+
+def test_nothing_is_sent_before_the_keyring_has_answered(waiting, webdav, prompt):
+    heat, answers = film(waiting, "Heat"), []
+    waiting.uploads.add([heat], answers.append)
+    waiting.uploads.set_library("movies", {"Id": "m", "Name": "Movies"}, "movies",
+                                answers.append)
+    run_until(lambda: prompt.calls)
+    GLib.usleep(100_000)
+    while GLib.MainContext.default().iteration(False):
+        pass
+    assert waiting.uploads.state(heat)[0] == uploads.WAITING
+    assert upload_actions.status(SimpleNamespace(offline=waiting), heat) == \
+        "Waiting for the keyring"
+    assert not waiting.uploads.uploader.allowed
+    assert not answers and not webdav.requests
+    prompt.answered.set()
+    run_until(lambda: waiting.uploads.state(heat)[0] == uploads.UPLOADED)
+    assert answers == [None, None] and waiting.uploads.blocked() == ""
+
+
+def test_a_late_login_does_nothing_after_sign_out(waiting, webdav, prompt):
+    answers = []
+    waiting.uploads.add([film(waiting, "Heat")], answers.append)
+    run_until(lambda: prompt.calls)
+    waiting.uploads.close()
+    prompt.answered.set()
+    run_until(lambda: waiting.uploads._login.known)
+    GLib.usleep(100_000)
+    while GLib.MainContext.default().iteration(False):
+        pass
+    assert not webdav.requests and not answers
+    assert not waiting.uploads.uploader.allowed
+
+
+def test_the_login_read_last_counts(waiting, webdav, prompt):
+    """The preferences save a new one while the first is still read."""
+    run_until(lambda: prompt.calls)
+    waiting.uploads.configure()
+    assert not waiting.uploads.uploader.allowed
+    prompt.strict = False       # the preferences' worker is through
+    upload_channel.Credentials(keyring.KEYRING).set("you", "new")
+    webdav.auth = basic_auth("you", "new")
+    prompt.answered.set()
+    assert add(waiting, [film(waiting, "Heat")]) is None
+    run_until(lambda: waiting.uploads.uploader.allowed)

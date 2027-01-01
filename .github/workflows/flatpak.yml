@@ -10,7 +10,7 @@ jobs:
   flatpak:
     permissions:
       contents: write
-    uses: nexumia-de/phosh-toolkit/.github/workflows/flatpak.yml@edb355f2c112309d5aa688ad970c1c598fa1dca9 # v0.30.0
+    uses: nexumia-de/phosh-toolkit/.github/workflows/flatpak.yml@328bcc86b6b60a6600bdd072451895d4403d228b # v0.31.0
     with:
       manifest: de.nexumia.Ephyra.yml
       # Tags publish Ephyra, every push to main publishes Ephyra (Nightly);
