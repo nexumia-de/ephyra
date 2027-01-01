@@ -318,6 +318,26 @@ extensions. So `truehd` and `dts` are in the direct-play audio codecs.
 Open: the same check on the phone (aarch64), and whether decoding
 TrueHD 7.1 costs much battery ([owner checks](owner-checks.md)).
 
+**Very short files with sound and video never end in GStreamer 1.24**
+(#196). When such a file arrives whole while `decodebin3` still sets up
+its inputs, one stream is over before the other has begun.
+`unblock_pending_input()` then drops the finished stream, and 1.24.2
+removes its output without passing the end on. The other sink waits for
+it: the position stands at the duration, `ended` stays false and nothing
+follows. Loops of `Media` over HTTP (2027-01-01, x86_64):
+
+| File | 1.24.2 (Ubuntu 24.04) | 1.28.2 (Ubuntu 26.04) |
+| --- | --- | --- |
+| `clip.webm`, sound and video, 3 s | 2 of 196 never ended | 0 of 96 |
+| the same cut to 0.7 s | 25 of 712 | 0 of 240 (without `Media`'s `select-streams`) |
+| its sound alone, 0.7 s | 0 of 328 | 0 of 270 |
+
+From 1.26.0 on `decodebin3` passes the end on before it removes the
+output (read in 1.26.0, 1.26.6, 1.28.2 and 1.28.7; the runtime's 1.28.6
+was not tried). So this concerns the tests on Ubuntu 24.04, not the
+Flatpak, and a song, which has one stream, in neither. A test that waits
+for a track's end plays sound only (`song()` in `tests/test_album_ui.py`).
+
 # Verified (2026-11-04, owner's phone host, GStreamer 1.28.7)
 
 - Audio and subtitles, headless under phoc: `tests/test_media.py` plays
