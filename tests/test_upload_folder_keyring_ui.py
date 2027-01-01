@@ -6,6 +6,7 @@ keyring's prompt (prompting.py only waits like one). Then one that refuses
 (#189): what the next start sends to the new address."""
 import json
 import os
+import threading
 
 import pytest
 
@@ -400,10 +401,31 @@ def test_uploads_that_start_meanwhile_leave_the_new_login(window, saving, secret
 
 def test_a_login_saved_while_the_start_waited_stays(window, released, secret):  # noqa: F811
     """The start asked for the address before, and hears of the new login."""
-    stored = upload_keyring.AddressedKeyring(window.connection.account)
+    account = window.connection.account
+    stored = upload_keyring.of(account)
     change(window, address=released + "/movies", password="new")
-    assert upload_keyring.find(stored, tidy=True) == ("", "")
+    assert upload_keyring.find(stored, account, tidy=True) == ("", "")
     assert next_start(window) == (released + "/movies/", basic_auth("me", "new"))
+
+
+def test_a_login_stored_during_the_removal_stays(window, released, secret,  # noqa: F811
+                                                 monkeypatch):
+    """The start has seen that the login left is for another address and is
+    about to remove it when the page stores the new one."""
+    account, new = window.connection.account, released + "/movies"
+    account.set_upload_url(new)     # OLD is left for the address before
+    store = threading.Thread(target=lambda: upload_keyring.of(account).set("you", "new"))
+    clear = secret.password_clear_sync
+
+    def clear_late(*args):
+        store.start()
+        store.join(0.5)     # time to store, were it not made to wait
+        return clear(*args)
+    monkeypatch.setattr(secret, "password_clear_sync", clear_late)
+    assert upload_keyring.find(upload_keyring.of(account), account, tidy=True) == ("", "")
+    store.join(10)
+    assert json.loads(secret.stored[upload_channel.KIND]) == {
+        "user": "you", "password": "new", "address": new}
 
 
 def test_a_page_opened_meanwhile_does_not_remove_the_new_login(window, saving, secret):  # noqa: F811

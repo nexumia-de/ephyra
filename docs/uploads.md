@@ -4,7 +4,7 @@ title: Uploads of videos on the phone
 description: How Ephyra copies films, episodes, seasons and series that are only on the phone to a library of the server over WebDAV, asks Jellyfin for a scan, recognises them there and hands over the phone's watched state.
 tags: [uploads, webdav, local-videos, jellyfin-api, matching]
 resource: ../ephyra/videos/uploads.py
-generated: { by: claude-code, at: 2027-01-01T16:40:00Z }
+generated: { by: claude-code, at: 2027-01-01T21:45:00Z }
 sources:
   - id: issue-74
     resource: https://github.com/nexumia-de/ephyra/issues/74
@@ -76,8 +76,12 @@ written in a worker (#181,
 A keyring whose unlock prompt is dismissed refuses to store and to remove:
 a new login is then kept in memory until the app quits, and the keyring
 still has the one from before. So that this one never goes to another
-address (#189, `videos/upload_keyring.py`), the entry in the keyring names
-the upload address it was stored for, next to user name and password:
+address (#189), the entry in the keyring names the upload address it was
+stored for, next to user name and password. The rule is the toolkit's
+(`upload_channel.Credentials.of()`, since `v0.34.0`, #199,
+[how it works](../../phosh-toolkit/docs/uploads.md#the-login-and-its-address));
+`videos/upload_keyring.py` adds when to ask the keyring at all and the
+removal of a login left behind. What that means here:
 
 - A login with another address than the account's counts as none, for the
   uploads and on the page. The user enters it again. That is also so when
@@ -85,16 +89,18 @@ the upload address it was stored for, next to user name and password:
   the account file could not be written after the login was stored.
 - Logins of versions up to 0.8.0 have no address. One is used as long as
   the address stays as that version left it: `Account.set_upload_url()`
-  notes every change in the account file (`upload_login_addressed`), and
-  from then on a login without an address is not used. The entry is not
-  rewritten before the next save, and older versions read the new ones. A
-  mismatch such a version already left behind can't be recognised.
+  notes every change in the account file (`upload_login_addressed`, a name
+  the toolkit knows: it stays), and from then on a login without an address
+  is not used. The entry is not rewritten before the next save, and older
+  versions read the new ones. A mismatch such a version already left behind
+  can't be recognised.
 - A login left behind is removed at the next start of the uploads, when the
   keyring has just answered the question for it. Without an upload address
   the keyring is only asked when it answered the last question
   (`keyring.KEYRING.answers`): never with a prompt just for that. Not while
   the page is saving another login, which is in the keyring before the
-  account has its address.
+  account has its address (`save_begins()`, `save_ended()`), and one that is
+  stored during the removal waits for it (`keyring.KEYRING.clear_if()`).
 - On the page a login of another address counts as unknown, like one the
   keyring did not give, not as none: a page opened while the one before
   still saves would otherwise remove the new login.

@@ -3,6 +3,8 @@
 portal).
 EPHYRA_KEYRING=memory keeps them in memory only, for tests and
 screenshots."""
+import threading
+
 from phosh_toolkit import upload_channel
 from phosh_toolkit.keyring import CERTIFICATE_PASSWORD, Keyring, KeyringUnavailable
 
@@ -14,6 +16,11 @@ class AnsweringKeyring(Keyring):
     unlocked (or refuses without a prompt), and another call does not open
     the prompt just for itself."""
     answers = False
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Nothing is stored between the look and the removal of clear_if().
+        self._changing = threading.Lock()
 
     def read(self, kind):
         from_memory = self.session_only(kind)
@@ -27,12 +34,21 @@ class AnsweringKeyring(Keyring):
         return value
 
     def store(self, kind, value):
-        super().store(kind, value)
-        self.answers = not self.session_only(kind)
+        with self._changing:
+            super().store(kind, value)
+            self.answers = not self.session_only(kind)
 
     def clear(self, kind):
         self.answers = super().clear(kind)
         return self.answers
+
+    def clear_if(self, kind, unwanted):
+        """clear() if unwanted(), which looks at the secret, says so. What
+        another worker stores meanwhile is not removed: it waits. In a
+        worker; unwanted() must not store."""
+        with self._changing:
+            if unwanted():
+                self.clear(kind)
 
 
 KEYRING = AnsweringKeyring(

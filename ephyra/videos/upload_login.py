@@ -27,7 +27,7 @@ class UploadLogin:
     def _ask(self, tidy):
         self._reading = tasks.Answer(
             upload_keyring.find, self._on_read,
-            upload_keyring.AddressedKeyring(self._account), tidy,
+            upload_keyring.of(self._account), self._account, tidy,
             after=self._reading)
 
     @property
