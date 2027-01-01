@@ -23,7 +23,10 @@ def forward(jellyfin):
     return lambda path: (jellyfin.http, jellyfin.base_url + path,
                          {"Authorization": jellyfin.authorization()})
 
-CLIP = Path(__file__).resolve().parent / "data" / "media" / "clip.webm"
+# 30 s of sound and video. With a file of 3 s GStreamer 1.24 can read one
+# stream to its end before the other starts, and a later seek or stop then
+# crashes the process (#201, docs/playback.md).
+TRACKS = Path(__file__).resolve().parent / "data" / "media" / "tracks.mkv"
 
 init()
 needed = ("playbin3", "matroskademux", "vp8dec", "vorbisdec", "souphttpsrc")
@@ -34,7 +37,7 @@ pytestmark = [pytest.mark.skipif(bool(missing), reason=f"GStreamer lacks {missin
 
 @pytest.fixture
 def stream(demo):
-    demo.media = CLIP.read_bytes()
+    demo.media = TRACKS.read_bytes()
     jellyfin = Jellyfin(device_id="test")
     jellyfin.base_url = demo.url
     jellyfin.authenticate("robin", PASSWORD)
@@ -58,10 +61,10 @@ def test_plays_pauses_and_seeks_through_the_proxy(stream):
     run_until(lambda: media.get_timestamp() > 500_000 or media.get_error(), 15)
     assert not media.get_error()
     assert media.is_prepared() and media.get_playing()
-    assert 2_900_000 < media.get_duration() < 4_500_000
+    assert 29_900_000 < media.get_duration() < 31_500_000
     media.pause()
     run_until(lambda: not media.get_playing(), 5)
-    media.seek(2_000_000)
+    media.seek(28_000_000)   # lands on the key frame at 25.6 s
     media.play()
     run_until(lambda: media.get_ended() or media.get_error(), 15)
     assert media.get_ended() and not media.get_error()
