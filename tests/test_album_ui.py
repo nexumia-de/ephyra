@@ -2,8 +2,9 @@
 docs/player-controls.md#albums): cover, artist and Play, the rest of
 the album after a track, Previous / Next Track and the music player's
 bar. Needs a display (CI runs pytest under xvfb-run)."""
+import io
 import os
-from pathlib import Path
+import wave
 
 import pytest
 
@@ -19,7 +20,20 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gtk  # noqa: E402
 
 ALBUM = "2a33ffb1b642d37b6a4aedc133886b96"   # Tidal Sketches, 4 tracks
-CLIP = Path(__file__).resolve().parent / "data" / "media" / "clip.webm"
+
+
+def song(seconds=3, rate=8000):
+    """A silent WAV file, short, so a track ends quickly. Sound only, as an
+    album's tracks are: of a short file with sound and video GStreamer
+    1.24 sometimes drops one stream without its end, and playback never
+    ends (#196, docs/playback.md)."""
+    out = io.BytesIO()
+    with wave.open(out, "wb") as file:
+        file.setnchannels(1)
+        file.setsampwidth(2)
+        file.setframerate(rate)
+        file.writeframes(bytes(2 * seconds * rate))
+    return out.getvalue()
 
 
 def widgets_of(root, kind):
@@ -81,7 +95,7 @@ def test_album_resumes_after_the_track_listened_to_last(app, demo, signed_in):
 
 def test_a_track_plays_the_rest_of_the_album(app, demo, signed_in):
     from ephyra.player import PlayerPage
-    demo.media = CLIP.read_bytes()   # 3 s, so a track ends quickly
+    demo.media = song()
     window, page = album_page(app, signed_in)
     with owning_main_context():
         page._play(page.tracks[1], 0)
@@ -123,7 +137,7 @@ def test_music_player_fits_a_landscape_phone(app, demo, signed_in):
     the header or the bottom bar."""
     from ephyra import audio_view
     from ephyra.widgets import Artwork
-    demo.media = CLIP.read_bytes()
+    demo.media = song()
     window, page = album_page(app, signed_in, size=(720, 360))
     with owning_main_context():
         page._play(page.tracks[0], 0)
