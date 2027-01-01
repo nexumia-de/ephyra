@@ -91,7 +91,10 @@ class UploadFolder:
         account, server = replace(conn.account), conn.account.server_id
 
         def kept(error):
-            self._stored.addresses.pop(0)
+            finish(error)
+            self._stored.kept()     # the account has the address now
+
+        def finish(error):
             if self._keeping is not values:
                 return      # a newer save() follows, and the login is its own
             self._keeping = None
@@ -110,7 +113,7 @@ class UploadFolder:
         self._keeping = values
         # The form stores one login after the other and calls kept() after
         # each, so the first address is that of the login it stores now.
-        self._stored.addresses.append(values[0])
+        self._stored.expect(values[0])
         self.form.apply(account, kept)
 
     def _show_kept(self, error):

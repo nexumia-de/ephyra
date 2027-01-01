@@ -92,8 +92,12 @@ the upload address it was stored for, next to user name and password:
 - A login left behind is removed at the next start of the uploads, when the
   keyring has just answered the question for it. Without an upload address
   the keyring is only asked when it answered the last question
-  (`keyring.KEYRING.answers`): never with a prompt just for that. Not after
-  a save: the page may be storing another login at that moment.
+  (`keyring.KEYRING.answers`): never with a prompt just for that. Not while
+  the page is saving another login, which is in the keyring before the
+  account has its address.
+- On the page a login of another address counts as unknown, like one the
+  keyring did not give, not as none: a page opened while the one before
+  still saves would otherwise remove the new login.
 
 The address stands in the entry and not as a digest of the login in the
 account file, as for the [token](connection.md#the-token-and-its-account):

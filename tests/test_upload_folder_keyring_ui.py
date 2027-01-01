@@ -20,6 +20,7 @@ from phosh_toolkit.http import basic_auth  # noqa: E402
 from ephyra import keyring, settings  # noqa: E402
 from ephyra.demo import TOKEN  # noqa: E402
 from ephyra.preferences import PreferencesDialog  # noqa: E402
+from ephyra.videos import upload_keyring  # noqa: E402
 from ephyra.videos.uploads import Uploads  # noqa: E402
 from test_preferences_ui import answer, asked, saved, wait, window  # noqa: E402,F401
 
@@ -357,3 +358,62 @@ def test_another_server_s_folder_does_not_get_the_login_left(window, released, s
     secret.dismissed = False
     assert next_start(window) == (released + "/shows/", "")
     assert secret.stored == {}
+
+
+# --- a login that is just being saved (#189) ----------------------------------
+
+@pytest.fixture
+def saving(window, released, secret, monkeypatch):  # noqa: F811
+    """Saves another folder with its login and holds the answer back: the
+    keyring has the login, the account still the address before. Gives
+    (the new address, a function that lets the answer arrive)."""
+    dialog = open_dialog(window)
+    page = dialog.upload_folder
+    run_until(lambda: page.form.reading.arrived)
+    answers, apply = [], page.form.apply
+    monkeypatch.setattr(page.form, "apply", lambda account, done: apply(
+        account, lambda error: answers.append(lambda: done(error))))
+    page.form.address.set_text(released + "/movies")
+    page.form.password.set_text("new")
+    dialog.close()
+    run_until(lambda: closed(window) and answers)
+    assert window.connection.account.upload_url == released
+
+    def arrive():
+        answers.pop()()
+        assert not page.keeping
+        run_until(lambda: window.offline.uploads.login_known)
+    return released + "/movies", arrive
+
+
+def test_uploads_that_start_meanwhile_leave_the_new_login(window, saving, secret):  # noqa: F811
+    """After a sign-in, say: then the page of before may still be saving."""
+    address, arrive = saving
+    uploads = Uploads(window.connection, window.offline.videos)
+    run_until(lambda: uploads.login_known)
+    assert uploads.uploader.send._auth == ""    # not for the address before
+    uploads.close()
+    arrive()
+    assert window.offline.uploads.uploader.send._auth == basic_auth("me", "new")
+    assert next_start(window) == (address + "/", basic_auth("me", "new"))
+
+
+def test_a_login_saved_while_the_start_waited_stays(window, released, secret):  # noqa: F811
+    """The start asked for the address before, and hears of the new login."""
+    stored = upload_keyring.AddressedKeyring(window.connection.account)
+    change(window, address=released + "/movies", password="new")
+    assert upload_keyring.find(stored, tidy=True) == ("", "")
+    assert next_start(window) == (released + "/movies/", basic_auth("me", "new"))
+
+
+def test_a_page_opened_meanwhile_does_not_remove_the_new_login(window, saving, secret):  # noqa: F811
+    address, arrive = saving
+    dialog = open_dialog(window)
+    page = dialog.upload_folder
+    run_until(lambda: page.form.reading.arrived)
+    assert page.form.user.get_text() == ""      # not for the address before
+    arrive()
+    page.form.address.set_text(address)
+    dialog.close()
+    run_until(lambda: closed(window) and not page.keeping)
+    assert next_start(window) == (address + "/", basic_auth("me", "new"))
