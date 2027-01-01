@@ -175,7 +175,8 @@ def test_the_time_follows_the_thumb_in_the_turned_player(player, pointer):
     wait(200)
     drag(player, pointer, [0.3, 0.6])
     bubble = player.seek_bar.bubble
-    run_until(lambda: bubble.get_width() > 0)
+    # The press at 0.3 already shows the time; wait for the move to 0.6.
+    run_until(lambda: bubble.get_width() > 0 and player.scale.get_value() > 16)
     box, bar = bounds(bubble, player), bounds(player.scale, player)
     assert box.get_center().x == pytest.approx(thumb(player), abs=2)
     assert box.get_y() + box.get_height() < bar.get_y()

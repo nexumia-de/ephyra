@@ -342,9 +342,37 @@ follows. Loops of `Media` over HTTP (2027-01-01, x86_64):
 
 From 1.26.0 on `decodebin3` passes the end on before it removes the
 output (read in 1.26.0, 1.26.6, 1.28.2 and 1.28.7; the runtime's 1.28.6
-was not tried). So this concerns the tests on Ubuntu 24.04, not the
-Flatpak, and a song, which has one stream, in neither. A test that waits
-for a track's end plays sound only (`song()` in `tests/test_album_ui.py`).
+was not tried for this table). So this concerns the tests on Ubuntu 24.04,
+not the Flatpak, and a song, which has one stream, in neither. A test that
+waits for a track's end plays sound only (`song()` in
+`tests/test_album_ui.py`).
+
+**The same fault crashes GStreamer 1.24 with a segmentation fault**
+(#201). `remove_input_stream()` frees the finished stream but leaves its
+event probe on the pad. From C backtraces of 1.24.2 (2027-01-01, x86_64;
+function names from a build of Ubuntu's source with debug symbols):
+
+- **After a seek**: the file is read again, its next end reaches that probe
+  (`parse_chain_output_probe()` -> `all_inputs_are_eos()`), which reads the
+  freed stream, on a streaming thread while Python waits in the main loop.
+- **On stop**: `gst_decodebin3_reset()` -> `reset_input()` looks the stream
+  up, finds none and passes `NULL` to `remove_input_stream()`.
+
+1.26.0 and later remove the probe and check for `NULL` (read in 1.26.0,
+1.26.6, 1.28.2, 1.28.6 and 1.28.7). 1.24.2 with only these two changes
+did not crash in 480 plays of a 0.7 s clip; without them each of 8
+processes did, after at most 57. In the GNOME 51 runtime (1.28.6) the 3 s
+clip played, sought and ended 228 times without a fault.
+
+So a test with sound and video plays `tests/data/media/tracks.mkv`, 30 s
+long: its streams do not end while playback starts. The 3 s `clip.webm` of
+the table is no longer in the repository. Runs of one test in several
+loops at once, on 1.24.2:
+
+| Test | 3 s clip | `tracks.mkv` |
+| --- | --- | --- |
+| `test_plays_pauses_and_seeks_through_the_proxy` | 3 crashes, 2 timeouts in 115 | 0 in 90 |
+| `test_setup_sign_in_browse_and_play` | 4 crashes in 42 | 0 in 46 |
 
 # Verified (2026-11-04, owner's phone host, GStreamer 1.28.7)
 
@@ -362,7 +390,7 @@ for a track's end plays sound only (`song()` in `tests/test_album_ui.py`).
 
 # Verified (2026-11-04, cloud container, GStreamer 1.24)
 
-- `tests/test_media.py`: a VP8/Vorbis clip through the demo server and
+- `tests/test_media.py`: a VP8/Vorbis clip (3 s then) through the demo server and
   the proxy plays, pauses, seeks and ends; undecodable data is an error.
 - Locally (not in CI, needs `hlsdemux2` and `openh264enc`): a
   Jellyfin-shaped HLS stream (master → main playlist → `hls1/main/N.ts`,

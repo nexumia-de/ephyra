@@ -24,8 +24,7 @@ from phosh_toolkit.http import Client  # noqa: E402
 from ephyra import connection, settings, setup  # noqa: E402
 from ephyra.demo import PASSWORD, TOKEN  # noqa: E402
 
-CLIP = Path(__file__).resolve().parent / "data" / "media" / "clip.webm"
-TRACKS = CLIP.with_name("tracks.mkv")
+TRACKS = Path(__file__).resolve().parent / "data" / "media" / "tracks.mkv"   # 30 s
 
 
 def visible(window):
@@ -144,7 +143,7 @@ def test_setup_sign_in_browse_and_play(app, mtls_demo, pki, trust, monkeypatch,
 
         # A real clip: double tap seeks and shows the bubble, the rotate
         # button turns the player and goes fullscreen (docs/player-controls.md).
-        mtls_demo.media = CLIP.read_bytes()
+        mtls_demo.media = TRACKS.read_bytes()
         window.play(detail.item, 2)
         player = visible(window)
         run_until(lambda: player.media is not None and player.media.is_seekable()
