@@ -97,11 +97,14 @@ def queue_writes(monkeypatch):
 def webdav(tmp_path):
     """An upload folder with the folders of a film and a series library:
     the toolkit's own WebDAV test server, from the same checkout as
-    phosh_toolkit."""
+    phosh_toolkit. The installed package has no tests beside it: there
+    the toolkit's scripts/test-in-runtime.sh names their folder."""
     import importlib.util
 
     import phosh_toolkit
-    path = Path(phosh_toolkit.__file__).resolve().parents[2] / "tests/lib/webdav_server.py"
+    folder = (os.environ.get("PHOSH_TOOLKIT_TESTS")
+              or Path(phosh_toolkit.__file__).resolve().parents[2] / "tests/lib")
+    path = Path(folder) / "webdav_server.py"
     spec = importlib.util.spec_from_file_location("webdav_server", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)

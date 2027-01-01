@@ -130,13 +130,16 @@ def test_a_stream_that_cannot_jump_keeps_its_thumb(player, pointer):
 def test_the_film_ending_during_a_drag_waits_for_the_release(player, pointer):
     player.seek_to(27)
     player.jumps.clear()
-    drag(player, pointer, [0.9, 0.5, 0.4])
+    drag(player, pointer, [0.9, 0.6, 0.5])
     run_until(lambda: player.media.get_ended(), 20)
     wait(200)
     assert not player.stopped
     release(pointer)
-    assert player.jumps == [pytest.approx(12, abs=GRAB)]
-    run_until(lambda: player.media.get_playing() and player.position() > 14, 10)
+    assert player.jumps == [pytest.approx(15, abs=GRAB)]
+    # It plays from the key frame before (0, 12.8 or 25.6 s in this file)
+    # past the place of the jump.
+    run_until(lambda: player.media.get_playing()
+              and player.position() > player.jumps[0] + 1, 10)
     assert not player.stopped
 
 
