@@ -17,11 +17,14 @@ installs no licence files.
 
 | Module | Version | Licence | Licence files |
 |---|---|---|---|
-| `phosh-toolkit` | tag `v0.31.0` (commit `328bcc8`) | GPL-3.0-or-later (own code, same author) | `LICENSE` → `/app/share/licenses/<app id>/phosh-toolkit/` |
+| `phosh-toolkit` | tag `v0.32.0` (commit `f6b4e2d`) | GPL-3.0-or-later (own code, same author) | `LICENSE` → `/app/share/licenses/<app id>/phosh-toolkit/` |
 | `noto-cjk` | tag `Sans2.004`, `Sans/Variable/OTC/NotoSansCJK-VF.otf.ttc` | OFL-1.1 (read from the tag's `LICENSE`) | `LICENSE` → `/app/share/licenses/<app id>/noto-cjk/` |
 
 Only `lib/phosh_toolkit/` is installed: the shared connection and
 playback code ([shared connection](../../phosh-toolkit/docs/shared-connection.md)).
+The toolkit's own `scripts/install-lib.sh` installs it, so the manifest
+names none of its files
+([toolkit usage](../../phosh-toolkit/docs/toolkit-usage.md#3c-shared-python-package)).
 GPL-3.0-or-later code may be combined with Ephyra's AGPL-3.0-or-later
 (section 13 of both licences).
 

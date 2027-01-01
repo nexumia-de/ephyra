@@ -192,6 +192,10 @@ prompt and blocks until it is answered, so saving asks it in a worker
 - The login of the upload folder is read and saved in a worker as well
   ([uploads](uploads.md#the-login), #181), and so are the cookies of the
   proxy's login page (phosh-toolkit `v0.31.0`).
+- When the prompt was dismissed while the preferences read the proxy's
+  cookies, saving leaves the stored ones as they are (#184; phosh-toolkit
+  `v0.32.0`). Before, it deleted them and the proxy asked for its login
+  again.
 
 # The start and Sign Out
 
