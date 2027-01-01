@@ -1,0 +1,1 @@
+* **Update**: #196, `test_a_track_plays_the_rest_of_the_album` no longer times out now and then: it plays a song without video. GStreamer 1.24 (Ubuntu 24.04) sometimes never ends a very short file with sound and video; 1.26 and later do not have the fault: [playback](../playback.md#player-playerpy-phosh_toolkitmedia). No app code changed.
