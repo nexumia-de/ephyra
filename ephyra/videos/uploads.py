@@ -94,7 +94,7 @@ class Uploads(GObject.Object):
         self._handlers = []
         self._retry = False             # configure() waits for the login
         # Nothing is sent before the keyring has answered.
-        self._login = UploadLogin(self._on_login)
+        self._login = UploadLogin(connection.account, self._on_login)
         self.uploader = Uploader(self.root, self._folder(), self._from_worker)
 
     # --- life -------------------------------------------------------------

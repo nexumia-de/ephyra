@@ -2,7 +2,9 @@
 be unlocked first (#181): the window never waits for it, a login that
 arrives late is no unsaved change, and what was typed is saved once the
 keyring has answered. Needs a display. What this does not show: a real
-keyring's prompt (prompting.py only waits like one)."""
+keyring's prompt (prompting.py only waits like one). Then one that refuses
+(#189): what the next start sends to the new address."""
+import json
 import os
 
 import pytest
@@ -13,9 +15,12 @@ if not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
     pytest.skip("needs a display", allow_module_level=True)
 
 from phosh_toolkit import upload_channel  # noqa: E402
+from phosh_toolkit.http import basic_auth  # noqa: E402
 
 from ephyra import keyring, settings  # noqa: E402
+from ephyra.demo import TOKEN  # noqa: E402
 from ephyra.preferences import PreferencesDialog  # noqa: E402
+from ephyra.videos.uploads import Uploads  # noqa: E402
 from test_preferences_ui import answer, asked, saved, wait, window  # noqa: E402,F401
 
 LOGIN = ("me", "secret")
@@ -206,3 +211,149 @@ def test_a_wrong_address_is_refused_while_the_keyring_prompts(window, folder, pr
     answer(alert, "discard")
     run_until(lambda: closed(window))
     assert saved().upload_url == folder and login(prompt) == LOGIN
+
+
+# --- a keyring that refuses to store or to remove (#189) ----------------------
+
+OLD = json.dumps({"user": "me", "password": "secret"})
+
+
+@pytest.fixture
+def released(window, webdav, secret):  # noqa: F811
+    """The address of a folder set up by version 0.8.0, whose login does
+    not name it."""
+    window.connection.account.upload_url = webdav.url
+    window.connection.save()
+    secret.stored[upload_channel.KIND] = OLD
+    window.offline.uploads.configure()
+    run_until(lambda: window.offline.uploads.uploader.send._auth)
+    return webdav.url
+
+
+def change(window, **texts):  # noqa: F811
+    """Type into the page and leave it, until it is saved."""
+    dialog = open_dialog(window)
+    page = dialog.upload_folder
+    run_until(lambda: page.form.reading.arrived)
+    for name, text in texts.items():
+        getattr(page.form, name).set_text(text)
+    dialog.close()
+    run_until(lambda: closed(window) and not page.keeping)
+    run_until(lambda: window.offline.uploads.login_known)
+
+
+def next_start(window):  # noqa: F811
+    """(address, Authorization header) of the uploads at the next start."""
+    keyring.KEYRING.forget_memory()
+    conn = window.connection
+    conn.account = settings.Store().load()
+    uploads = Uploads(conn, window.offline.videos)
+    run_until(lambda: uploads.login_known)
+    send = uploads.uploader.send
+    uploads.close()
+    return send.url, send._auth
+
+
+def test_a_login_of_a_released_version_still_works(window, released, secret):  # noqa: F811
+    assert next_start(window) == (released + "/", basic_auth(*LOGIN))
+    assert secret.stored == {upload_channel.KIND: OLD}
+
+
+def test_a_login_works_at_the_next_start_with_its_address(window, released, secret):  # noqa: F811
+    change(window, address=released + "/movies", password="new")
+    assert next_start(window) == (released + "/movies/", basic_auth("me", "new"))
+    # A version before this one still reads it.
+    assert upload_channel.Credentials(keyring.KEYRING).get() == ("me", "new")
+
+
+@pytest.mark.parametrize("how", ("dismissed", "locked"))
+@pytest.mark.parametrize("login", ({"user": "you", "password": "new"},
+                                   {"user": "", "password": ""}), ids=("login", "none"))
+@pytest.mark.parametrize("named", (False, True))
+def test_an_old_login_is_not_sent_to_a_new_address(window, released, secret,  # noqa: F811
+                                                   how, login, named):
+    if named:       # the old one is of this version
+        change(window, password="other")
+    old = dict(secret.stored)
+    dialog = open_dialog(window)
+    page = dialog.upload_folder
+    run_until(lambda: page.form.reading.arrived)
+    setattr(secret, how, True)
+    page.form.address.set_text(released + "/movies")
+    page.form.user.set_text(login["user"])
+    page.form.password.set_text(login["password"])
+    dialog.close()
+    run_until(lambda: closed(window) and not page.keeping)
+    uploads = window.offline.uploads
+    run_until(lambda: uploads.login_known)
+    # The new one is used until the app quits.
+    assert uploads.uploader.send._auth == (
+        basic_auth("you", "new") if login["user"] else "")
+    assert secret.stored == old
+    setattr(secret, how, False)
+    assert next_start(window) == (released + "/movies/", "")
+    assert secret.stored == {}
+
+
+def test_a_new_password_the_keyring_refused_leaves_the_old_one(window, released, secret):  # noqa: F811
+    """The address is the same, so the old login is its own."""
+    dialog = open_dialog(window)
+    page = dialog.upload_folder
+    run_until(lambda: page.form.reading.arrived)
+    secret.dismissed = True
+    page.form.password.set_text("new")
+    dialog.close()
+    run_until(lambda: closed(window) and not page.keeping)
+    secret.dismissed = False
+    assert next_start(window) == (released + "/", basic_auth(*LOGIN))
+
+
+def test_an_unread_login_does_not_follow_the_address(window, released, secret):  # noqa: F811
+    secret.dismissed = True
+    change(window, address=released + "/movies")
+    secret.dismissed = False
+    assert next_start(window) == (released + "/movies/", "")
+
+
+def test_an_account_not_saved_does_not_get_the_new_login(window, released, secret,  # noqa: F811
+                                                         monkeypatch):
+    def refuse(self, account):
+        raise OSError(28, "No space left on device")
+    with monkeypatch.context() as patch:
+        patch.setattr(settings.Store, "save", refuse)
+        change(window, address=released + "/movies", user="you", password="new")
+    assert next_start(window) == (released + "/", "")
+
+
+def test_the_login_of_uploads_turned_off_is_removed_later(window, released, secret):  # noqa: F811
+    dialog = open_dialog(window)
+    page = dialog.upload_folder
+    run_until(lambda: page.form.reading.arrived)
+    secret.dismissed = True
+    page.form.address.set_text("")
+    secret.calls.clear()
+    dialog.close()
+    run_until(lambda: closed(window) and not page.keeping)
+    run_until(lambda: window.offline.uploads.login_known)
+    # Refused once, and not asked again just for that: here or at a start
+    # where the keyring has not answered anything else.
+    assert secret.calls == [("clear", upload_channel.KIND)]
+    next_start(window)
+    assert secret.calls == [("clear", upload_channel.KIND)]
+    secret.dismissed = False
+    keyring.lookup(keyring.TOKEN)
+    assert next_start(window) == ("/", "")
+    assert secret.stored == {}
+
+
+def test_another_server_s_folder_does_not_get_the_login_left(window, released, secret):  # noqa: F811
+    conn, done = window.connection, []
+    secret.dismissed = True
+    conn.signed_in_as({"AccessToken": TOKEN, "User": {"Id": "kim"}},
+                      {"Id": "another"}, done.append)
+    run_until(lambda: done)
+    assert conn.account.upload_url == "" and secret.stored == {upload_channel.KIND: OLD}
+    change(window, address=released + "/shows")
+    secret.dismissed = False
+    assert next_start(window) == (released + "/shows/", "")
+    assert secret.stored == {}

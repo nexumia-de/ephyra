@@ -4,7 +4,7 @@ title: Uploads of videos on the phone
 description: How Ephyra copies films, episodes, seasons and series that are only on the phone to a library of the server over WebDAV, asks Jellyfin for a scan, recognises them there and hands over the phone's watched state.
 tags: [uploads, webdav, local-videos, jellyfin-api, matching]
 resource: ../ephyra/videos/uploads.py
-generated: { by: claude-code, at: 2026-12-22T18:00:00Z }
+generated: { by: claude-code, at: 2027-01-01T16:40:00Z }
 sources:
   - id: issue-74
     resource: https://github.com/nexumia-de/ephyra/issues/74
@@ -70,6 +70,34 @@ written in a worker (#181,
 - When the account file can't be written, the row and the page (or a toast)
   say "not saved"; the new folder is used until the app ends, and the next
   setting that is saved writes it.
+
+# The login and its address
+
+A keyring whose unlock prompt is dismissed refuses to store and to remove:
+a new login is then kept in memory until the app quits, and the keyring
+still has the one from before. So that this one never goes to another
+address (#189, `videos/upload_keyring.py`), the entry in the keyring names
+the upload address it was stored for, next to user name and password:
+
+- A login with another address than the account's counts as none, for the
+  uploads and on the page. The user enters it again. That is also so when
+  only the address was changed while the login could not be read, and when
+  the account file could not be written after the login was stored.
+- Logins of versions up to 0.8.0 have no address. One is used as long as
+  the address stays as that version left it: `Account.set_upload_url()`
+  notes every change in the account file (`upload_login_addressed`), and
+  from then on a login without an address is not used. The entry is not
+  rewritten before the next save, and older versions read the new ones. A
+  mismatch such a version already left behind can't be recognised.
+- A login left behind is removed at the next start of the uploads, when the
+  keyring has just answered the question for it. Without an upload address
+  the keyring is only asked when it answered the last question
+  (`keyring.KEYRING.answers`): never with a prompt just for that. Not after
+  a save: the page may be storing another login at that moment.
+
+The address stands in the entry and not as a digest of the login in the
+account file, as for the [token](connection.md#the-token-and-its-account):
+a password can be guessed from its digest.
 
 # The library
 
@@ -157,7 +185,8 @@ missing folder, a file that is there, refused login, network, restart)
 and `tests/test_uploads_ui.py` (button, library dialog, Downloads page,
 libraries in the preferences), `tests/test_preferences_ui.py` (the
 Upload Folder page) and `tests/test_upload_folder_keyring_ui.py` (that page
-with a keyring that waits like one behind its prompt, `tests/prompting.py`). The demo server stands in for Jellyfin's scan: the test
+with a keyring that waits like one behind its prompt, and with one that
+refuses, `tests/prompting.py`). The demo server stands in for Jellyfin's scan: the test
 adds the item. Not proven: a real Jellyfin, a real WebDAV server behind
 the proxy, a real unlock prompt, and the phone ([owner checks](owner-checks.md#uploads-on-the-phone-issue-74)).
 

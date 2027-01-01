@@ -26,6 +26,14 @@ class AnsweringKeyring(Keyring):
             self.answers = True
         return value
 
+    def store(self, kind, value):
+        super().store(kind, value)
+        self.answers = not self.session_only(kind)
+
+    def clear(self, kind):
+        self.answers = super().clear(kind)
+        return self.answers
+
 
 KEYRING = AnsweringKeyring(
     "de.nexumia.Ephyra",
