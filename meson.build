@@ -71,6 +71,7 @@ python.install_sources(
   'ephyra/skipper.py',
   'ephyra/start_page.py',
   'ephyra/stored_login.py',
+  'ephyra/stored_token.py',
   'ephyra/stream_health.py',
   'ephyra/subtitle_view.py',
   'ephyra/subtitles.py',
