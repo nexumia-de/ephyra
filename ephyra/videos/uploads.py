@@ -92,6 +92,7 @@ class Uploads(GObject.Object):
         self._preparing = set()         # entry ids being looked up
         self._route = None              # the last route to the server
         self._handlers = []
+        self._retry = False             # configure() waits for the login
         # Nothing is sent before the keyring has answered.
         self._login = UploadLogin(self._on_login)
         self.uploader = Uploader(self.root, self._folder(), self._from_worker)
@@ -131,14 +132,22 @@ class Uploads(GObject.Object):
 
     def configure(self):
         """The address or the login changed in the preferences. The queue
-        goes on once the login is read."""
+        goes on once the login is read, with what had stopped."""
+        self._retry = True
         self._login.read()
         self.update_allowed()
 
     def _on_login(self):
         self.uploader.send = self._folder()
         self.update_allowed()
-        self.uploader.resume()
+        if self._retry:     # not at the start: what stopped waits for a tap
+            self._retry = False
+            self.uploader.resume()
+
+    @property
+    def login_known(self):
+        """False while the keyring may still wait to be unlocked."""
+        return self._login.known
 
     def update_allowed(self):
         account, watcher = self.conn.account, self.conn.watcher

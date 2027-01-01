@@ -54,8 +54,10 @@ written in a worker (#181,
 
 - **Uploads** (`videos/upload_login.py`): nothing is sent, and no folder is
   checked, before the login is known; an upload asked for earlier shows
-  "Waiting". Saving the upload folder reads it again, and only the last
-  answer counts. After such a change a running upload starts again.
+  "Waiting for the keyring". Saving the upload folder reads it again, and
+  only the last answer counts. After such a change a running upload starts
+  again and stopped ones are tried again; the login read at the start of
+  the app leaves stopped ones alone.
 - **The page** fills itself when the keyring has answered;
   `UploadForm.unsaved` does not count that as a change.
 - **Saving**: `UploadFolder.save()` only says whether the address can be

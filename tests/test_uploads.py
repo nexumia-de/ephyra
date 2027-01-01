@@ -3,6 +3,7 @@ widgets: the names on the server, the queue against a WebDAV server, the
 scan and the hand-over of the phone's state against the demo server."""
 import json
 import threading
+from types import SimpleNamespace
 
 import pytest
 from gi.repository import GLib
@@ -11,7 +12,7 @@ from phosh_toolkit.http import basic_auth
 from phosh_toolkit.webdav import UploadError
 
 from conftest import run_until
-from ephyra import keyring
+from ephyra import keyring, upload_actions
 from ephyra.offline.service import Offline
 from ephyra.videos import after_upload, matching, scanner, upload_plan, uploads
 from test_local_videos import tree  # noqa: F401
@@ -262,6 +263,33 @@ def test_another_file_on_the_server_is_never_replaced(offline, webdav):
     run_until(lambda: offline.uploads.state(heat)[0] == uploads.UPLOADED)
 
 
+def test_a_stopped_upload_stays_stopped_after_a_restart(offline, webdav):
+    """The login read at the start is no change of the upload folder (#181)."""
+    heat = film(offline, "Heat")
+    folder = webdav.root / "movies/Heat (1995)"
+    folder.mkdir()
+    (folder / "Heat (1995).mkv").write_bytes(b"another cut")
+    assert add(offline, [heat]) is None
+    run_until(lambda: offline.uploads.state(heat)[0] == uploads.STOPPED)
+    offline.uploads.close()
+    sent = len(webdav.requests)
+    again = uploads.Uploads(offline.conn, offline.videos)
+    again.start()
+    try:
+        run_until(lambda: again.uploader.allowed)   # the login is read
+        GLib.usleep(200_000)
+        while GLib.MainContext.default().iteration(False):
+            pass
+        assert again.state(heat)[0] == uploads.STOPPED
+        assert len(webdav.requests) == sent
+        # A change in the preferences tries it again.
+        (folder / "Heat (1995).mkv").unlink()
+        again.configure()
+        run_until(lambda: again.state(heat)[0] == uploads.UPLOADED)
+    finally:
+        again.close()
+
+
 def test_a_kept_nfo_never_shows_the_upload_as_stopped(offline, webdav):
     """Between the worker's failure and the main loop dropping the job:
     Try Again there found no failed video, and the upload then stopped."""
@@ -474,6 +502,8 @@ def test_nothing_is_sent_before_the_keyring_has_answered(waiting, webdav, prompt
     while GLib.MainContext.default().iteration(False):
         pass
     assert waiting.uploads.state(heat)[0] == uploads.WAITING
+    assert upload_actions.status(SimpleNamespace(offline=waiting), heat) == \
+        "Waiting for the keyring"
     assert not waiting.uploads.uploader.allowed
     assert not answers and not webdav.requests
     prompt.answered.set()

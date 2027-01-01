@@ -61,6 +61,8 @@ def status(window, entry_id, jobs=None):
     if state == uploads.STOPPED:
         problem = uploads_.problem(entry_id, jobs)
         return f"Failed{': ' + problem if problem else ''} · tap to try again"
+    if not uploads_.login_known:
+        return "Waiting for the keyring"
     if not uploads_.uploader.allowed:
         return "Waiting for a network that is allowed"
     return "Waiting"
