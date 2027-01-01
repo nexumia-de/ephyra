@@ -10,3 +10,10 @@ updates:
     groups:
       actions:
         patterns: ['*']
+    # Dependabot skips releases younger than three days by default. The
+    # toolkit is our own and is tagged more often than that, so its
+    # newest tag would wait another week (phosh-toolkit
+    # docs/dependency-updates.md, "Dependabot's waiting time").
+    cooldown:
+      default-days: 3
+      exclude: ['nexumia-de/phosh-toolkit/*']
