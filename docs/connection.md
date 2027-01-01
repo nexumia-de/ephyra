@@ -4,7 +4,7 @@ title: Connection, home network and client certificates
 description: How Ephyra picks the local address on a home Wi-Fi and the remote address elsewhere, checks it is the same server, presents a client certificate for mutual TLS, keeps the token in the keyring, and which errors it shows.
 tags: [connection, network, mtls, tls, wifi, networkmanager, keyring, security]
 resource: ../ephyra/connection.py
-generated: { by: claude-code/2.1.317, at: 2027-01-01T15:30:00Z }
+generated: { by: claude-code/2.1.317, at: 2027-01-01T16:30:00Z }
 sources:
   - id: jf-auth
     resource: https://github.com/jellyfin/jellyfin/blob/master/Jellyfin.Server.Implementations/Security/AuthorizationContext.cs
@@ -210,7 +210,7 @@ keyring". After that:
 | The keyring | The window |
 |---|---|
 | has the token | looks for the route, shows the library |
-| has none | the setup page |
+| has none, or [another account's](#the-token-and-its-account) | the setup page |
 | could not be asked (`KeyringUnavailable`: prompt dismissed, no keyring) | "Can't Open the Keyring" with **Try Again** and **Sign In Again** |
 
 - After a failure nothing else is asked, and never again by itself: every
@@ -221,11 +221,38 @@ keyring". After that:
   form reads certificate and cookies itself.
 - **Sign Out** and a `401` drop the token at once; a worker removes it from
   the keyring. Storing and removing it run one after the other
-  (`Connection._change_token()`), so a removal that still waits for the
+  (`stored_token.StoredToken`), so a removal that still waits for the
   prompt does not take the token of the next sign-in. The app's process
   ends only when the keyring has answered.
 - What is on the phone stays out of reach while the keyring is locked, as
   before: showing the downloads meanwhile would flash at every start.
+
+# The token and its account
+
+A keyring whose unlock prompt is dismissed refuses to store and to remove.
+A new token is then kept in memory until the app quits, and the keyring
+still has the one from before. So that this one is never sent to another
+server or as another user (#188, `stored_token.py`), the account file says
+which token is its own:
+
+- `token_digest` is the SHA-256 of server id, user id and token. It is
+  written with every sign-in. A token that does not match is not used: the
+  setup page shows, and the keyring, which has just answered, is asked to
+  remove it. If it refuses, the next start does the same.
+- Files of versions up to 0.8.0 have no digest. Their token is taken as it
+  is and the digest added at that start. A mismatch such a version already
+  left behind can't be recognised. The entry in the keyring is unchanged, so
+  an older version still reads it.
+- `token_left` is set by Sign Out (and a `401`) and goes once the keyring
+  says the token is gone. Until then the next sign-in replaces the token, or
+  the setup page has it removed as soon as its form got an answer from the
+  keyring (`keyring.KEYRING.answers`): never with a prompt just for that.
+- When the account of a sign-in can't be saved (a full disk), its token is
+  removed again.
+
+The digest gives nothing away: the token is long and random. Instead of
+the digest, server and user could stand next to the token in the keyring;
+then an older version could no longer read the entry.
 
 # Sign-in and secrets
 
@@ -240,9 +267,9 @@ signs out and shows the setup page.
 
 The account file `$XDG_CONFIG_HOME/ephyra/account.json` (version 1)
 holds addresses, home networks, server and user ids and names, the
-device id, the quality settings and the last search terms
-([design](design.md) rule 4), which Sign Out and a `401` remove. A
-broken file is kept as `.bad`, one that could not be read as `.unread`
+device id, which token is its own, the quality settings and the last
+search terms ([design](design.md) rule 4), which Sign Out and a `401`
+remove. A broken file is kept as `.bad`, one that could not be read as `.unread`
 once a new one is saved.
 
 # Security notes
@@ -275,6 +302,9 @@ once a new one is saved.
 - `tests/test_keyring_start_ui.py` (2027-01-01): the start and Sign Out with
   the same stand-in, a dismissed prompt, and a sign-in right after a
   sign-out that still waits.
+- `tests/test_stored_token.py` (2027-01-01): a keyring that refuses to store
+  or remove, with the toolkit's keyring code over a stand-in for libsecret,
+  and an account file without a digest. Not a real keyring.
 - Not yet on the phone: NetworkManager access from the Flatpak and the
   owner's real reverse proxy ([owner checks](owner-checks.md)).
 

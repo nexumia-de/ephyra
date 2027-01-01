@@ -34,6 +34,11 @@ class Account:
     server_name: str = ""
     user_id: str = ""
     user_name: str = ""
+    # Which token in the keyring is this account's (ephyra/stored_token.py);
+    # missing in files of versions up to 0.8.0.
+    token_digest: str = ""
+    # The keyring may still have the token of an account signed out of.
+    token_left: bool = False
     device_id: str = field(default_factory=lambda: uuid.uuid4().hex)
     quality_home: int = 0
     quality_away: int = 4_000_000

@@ -8,7 +8,7 @@ from typing import Any, NamedTuple
 from phosh_toolkit import tls
 from phosh_toolkit.keyring import KeyringUnavailable
 
-from ephyra import keyring, settings
+from ephyra import keyring, settings, stored_token
 
 log = logging.getLogger("ephyra.stored_login")
 
@@ -18,13 +18,14 @@ class StoredLogin(NamedTuple):
     certificate: Any = None
     certificate_error: str | None = None
     cookies: dict = {}
+    foreign_token: bool = False     # it has one, but of another account
 
 
-def read(has_certificate, cookie_jar):
-    """The StoredLogin, or None when the keyring could not be asked: whether
-    someone is signed in is then unknown. Without a token nothing else is
-    asked for, since every question may open the prompt again; the setup
-    page reads the rest itself."""
+def read(account, cookie_jar):
+    """The StoredLogin of `account`, or None when the keyring could not be
+    asked: whether someone is signed in is then unknown. Without its token
+    nothing else is asked for, since every question may open the prompt
+    again; the setup page reads the rest itself."""
     try:
         token = keyring.KEYRING.read(keyring.TOKEN)
     except KeyringUnavailable as e:
@@ -32,7 +33,10 @@ def read(has_certificate, cookie_jar):
         return None
     if not token:
         return StoredLogin()
-    return StoredLogin(token, *read_certificate(has_certificate),
+    if not stored_token.belongs(account, token):
+        log.warning("the keyring has the token of another sign-in")
+        return StoredLogin(foreign_token=True)
+    return StoredLogin(token, *read_certificate(account.certificate),
                        cookie_jar.load())
 
 
