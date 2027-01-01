@@ -167,8 +167,31 @@ dialog asks "Save Changes?" (Cancel, Discard, Save; #117). A Wi-Fi name
 typed but not added counts as a change and is added on saving. Save in
 the question closes the dialog only when the server answered; otherwise
 the page shows why. Discard while the server is asked saves nothing; when
-the server answers while the question is open, everything is saved and
-both close.
+the server answers while the question is open, everything is being saved
+and both close.
+
+# Saving and the keyring
+
+With a locked keyring every call that needs a secret opens the unlock
+prompt and blocks until it is answered, so saving asks it in a worker
+(#180; the form does since phosh-toolkit `v0.30.0`).
+
+- **Preferences**: once the server has agreed, `form.apply(account, done)`
+  writes into a copy of the account. `Connection.reconnect_as()` takes it
+  over when the keyring is done, saves, reads the certificate
+  (`load_certificate(done)`) and looks for the route. Until then the
+  account, its file and the certificate in use stay as they were. The
+  dialog can be closed meanwhile without a question: Discard could no
+  longer take back what is being written. Later changes are saved after it.
+- **Sign In**: `connection.sign_in(…, keep=…)` keeps the form first, then
+  the token (`signed_in_as()`), then saves the account: after an error
+  nobody is signed in.
+- An error (a full disk) is shown as "Connection not saved: …" on the page,
+  or as a toast when the preferences were closed meanwhile; the values stay
+  in the form.
+- **Still on the main thread**: token, certificate password and proxy
+  cookies at the start, and the token at Sign Out (#182); the login of
+  the upload folder (#181).
 
 # Sign-in and secrets
 
@@ -185,7 +208,8 @@ The account file `$XDG_CONFIG_HOME/ephyra/account.json` (version 1)
 holds addresses, home networks, server and user ids and names, the
 device id, the quality settings and the last search terms
 ([design](design.md) rule 4), which Sign Out and a `401` remove. A
-broken file is kept as `.bad`.
+broken file is kept as `.bad`, one that could not be read as `.unread`
+once a new one is saved.
 
 # Security notes
 
@@ -211,6 +235,9 @@ broken file is kept as `.bad`.
   focused field, the main menu on both pages.
 - `tests/test_ui.py`: the setup page marks the certificate row without
   a certificate, then signs in with it.
+- `tests/test_keyring_worker_ui.py` (2027-01-01): saving and signing in
+  with a keyring that refuses the main thread and waits like a prompt, and
+  with a full disk. Not a real keyring's prompt.
 - Not yet on the phone: NetworkManager access from the Flatpak and the
   owner's real reverse proxy ([owner checks](owner-checks.md)).
 

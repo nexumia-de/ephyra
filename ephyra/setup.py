@@ -24,6 +24,12 @@ def connection_form(window, account):
                          "use the server address.")
 
 
+def not_saved(error):
+    """Why the connection could not be saved; an OSError's own text has the
+    path of the file in it."""
+    return f"Connection not saved: {getattr(error, 'strerror', None) or error}"
+
+
 def _busy_button(label):
     button = Gtk.Button(label=label, halign=Gtk.Align.CENTER, margin_top=12)
     button.add_css_class("pill")
@@ -141,16 +147,19 @@ class SignInPage(Adw.NavigationPage):
         conn = self.window.connection
         self.button.set_sensitive(False)
 
-        def done(result, error):
-            if error is not None:
-                if not closing.closed(self):    # went back meanwhile
-                    self.button.set_sensitive(True)
+        def done(_result, error):
+            if error is None:
+                conn.load_certificate(loaded)
+            elif not closing.closed(self):      # went back meanwhile
+                self.button.set_sensitive(True)
+                if isinstance(error, OSError):
+                    self.message.show(not_saved(error))
+                else:
                     self.message.show(describe_error(error), self.password)
-                return
-            self.form.apply(conn.account)
-            conn.save()
-            conn.load_certificate()
+
+        def loaded():
             conn.resolve()
             self.window.show_library()
 
-        connection.sign_in(conn, self.url, user, self.password.get_text(), done)
+        connection.sign_in(conn, self.url, user, self.password.get_text(), done,
+                           lambda then: self.form.apply(conn.account, then))

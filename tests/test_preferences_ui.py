@@ -109,7 +109,8 @@ def test_a_save_that_ends_under_the_question_closes_both(window, dialog, by_butt
     go_on.set()
     # Not left behind with a Discard that discards nothing.
     run_until(lambda: window.get_visible_dialog() is None)
-    assert saved().home_networks == ["Home"] and dialog.closed
+    assert dialog.closed
+    run_until(lambda: saved().home_networks == ["Home"])
 
 
 def test_a_save_that_fails_keeps_the_dialog_and_says_why(window, dialog, demo):
