@@ -3,7 +3,7 @@ type: Reference
 title: Bundled dependencies
 description: Ephyra bundles phosh-toolkit's shared package and the Noto Sans CJK font; everything else comes from the GNOME runtime.
 tags: [dependencies, licensing, flatpak]
-generated: { by: claude-code/2.1.317, at: 2026-11-04T20:30:00Z }
+generated: { by: claude-code/2.1.358, at: 2027-01-01T20:00:00Z }
 ---
 
 # Rules
@@ -17,7 +17,7 @@ installs no licence files.
 
 | Module | Version | Licence | Licence files |
 |---|---|---|---|
-| `phosh-toolkit` | tag `v0.32.0` (commit `f6b4e2d`) | GPL-3.0-or-later (own code, same author) | `LICENSE` → `/app/share/licenses/<app id>/phosh-toolkit/` |
+| `phosh-toolkit` | tag `v0.33.1` (commit `4e28fcd`) | GPL-3.0-or-later (own code, same author) | `LICENSE` → `/app/share/licenses/<app id>/phosh-toolkit/` |
 | `noto-cjk` | tag `Sans2.004`, `Sans/Variable/OTC/NotoSansCJK-VF.otf.ttc` | OFL-1.1 (read from the tag's `LICENSE`) | `LICENSE` → `/app/share/licenses/<app id>/noto-cjk/` |
 
 Only `lib/phosh_toolkit/` is installed: the shared connection and
