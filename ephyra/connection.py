@@ -121,7 +121,8 @@ class Connection(Router):
         if other:
             # The upload folder belongs to the server before: videos meant
             # for this one, and its login, must not go there.
-            self.account.upload_url, self.account.upload_libraries = "", {}
+            self.account.set_upload_url("")
+            self.account.upload_libraries = {}
         self.account.server_id = info["Id"]
         self.account.server_name = info.get("ServerName", "")
         self.account.user_id = result["User"]["Id"]

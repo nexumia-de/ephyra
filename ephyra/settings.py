@@ -83,12 +83,21 @@ class Account:
     # and per kind of library ("movies", "tvshows") the one the user chose:
     # {"id", "name", "folder"}, the folder below the upload folder.
     upload_url: str = ""
+    # The address was set by a version that stores it with the login: a
+    # login without one is older and not for it (set_upload_url()).
+    upload_login_addressed: bool = False
     upload_network: str = "wifi"
     upload_libraries: dict = field(default_factory=dict)
 
     @property
     def signed_in(self):
         return bool(self.user_id and self.server_id)
+
+    def set_upload_url(self, url):
+        """Another upload folder; the login of the one before is not for
+        it (ephyra/videos/upload_keyring.py)."""
+        if url != self.upload_url:
+            self.upload_url, self.upload_login_addressed = url, True
 
 
 def config_dir():

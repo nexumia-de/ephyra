@@ -6,7 +6,8 @@ from gi.repository import Adw, GLib, Gtk
 from phosh_toolkit.route import AddressError
 from phosh_toolkit.upload_form import UploadForm
 
-from ephyra import download_actions, keyring, preferences_downloads, upload_library
+from ephyra import download_actions, preferences_downloads, upload_library
+from ephyra.videos.upload_keyring import AddressedKeyring
 
 
 class UploadFolder:
@@ -17,8 +18,9 @@ class UploadFolder:
     def __init__(self, window, dialog):
         self.window, self._dialog = window, dialog.weak_ref()
         conn = window.connection
+        self._stored = AddressedKeyring(conn.account)
         self.form = UploadForm(
-            conn.account, keyring.KEYRING, lambda: conn.jellyfin.http,
+            conn.account, self._stored, lambda: conn.jellyfin.http,
             description="A WebDAV folder on your server that holds the folders of "
                         "your libraries. Videos that are only on this device can be "
                         "copied there. Leave it empty to turn uploads off.")
@@ -89,13 +91,17 @@ class UploadFolder:
         account, server = replace(conn.account), conn.account.server_id
 
         def kept(error):
+            finish(error)
+            self._stored.kept()     # the account has the address now
+
+        def finish(error):
             if self._keeping is not values:
                 return      # a newer save() follows, and the login is its own
             self._keeping = None
             if conn.account.server_id != server:
                 return      # signed in elsewhere: not that server's folder
             if error is None:
-                conn.account.upload_url = account.upload_url
+                conn.account.set_upload_url(account.upload_url)
                 if self.window.offline is not None:     # signed out meanwhile
                     self.window.offline.uploads.configure()
                 try:
@@ -105,6 +111,9 @@ class UploadFolder:
             self._show_kept(error)
 
         self._keeping = values
+        # The form stores one login after the other and calls kept() after
+        # each, so the first address is that of the login it stores now.
+        self._stored.expect(values[0])
         self.form.apply(account, kept)
 
     def _show_kept(self, error):

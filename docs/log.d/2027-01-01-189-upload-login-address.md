@@ -1,0 +1,3 @@
+* **Update**: #189, the upload folder's login is only used with the address it was stored for, and one the keyring refused to remove is removed later ([uploads](../uploads.md#the-login-and-its-address)). New `videos/upload_keyring.py`; the keyring entry names its address, the account file has the new field `upload_login_addressed`, and entries and files without them still work.
+* Review of #193: the login that is just being saved is neither removed by uploads that start meanwhile nor by a page opened meanwhile.
+* Tests: eleven in `tests/test_upload_folder_keyring_ui.py`, with a stand-in for libsecret, not a real keyring; not tested in the Flatpak or on a phone. On `ab59ffe` the old login is used with a new address (`test_an_old_login_is_not_sent_to_a_new_address`).
