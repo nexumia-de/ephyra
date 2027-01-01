@@ -1,0 +1,1 @@
+* **Update**: `test_the_time_follows_the_thumb_in_the_turned_player` no longer fails now and then on a busy host (found in the checks of #206): it looked at the time while the drag's last move was still on its way, and now waits for it. No app code changed.
