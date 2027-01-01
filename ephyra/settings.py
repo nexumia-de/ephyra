@@ -5,6 +5,7 @@ in the data directory (phosh_toolkit.certificate). No GTK."""
 import uuid
 from dataclasses import dataclass, field
 
+from phosh_toolkit import upload_channel
 from phosh_toolkit.certificate import CertificateFile
 from phosh_toolkit.settings import JsonStore, app_dir
 
@@ -84,7 +85,8 @@ class Account:
     # {"id", "name", "folder"}, the folder below the upload folder.
     upload_url: str = ""
     # The address was set by a version that stores it with the login: a
-    # login without one is older and not for it (set_upload_url()).
+    # login without one is older and not for it. The toolkit knows the name
+    # of this field (upload_channel.ADDRESSED).
     upload_login_addressed: bool = False
     upload_network: str = "wifi"
     upload_libraries: dict = field(default_factory=dict)
@@ -95,9 +97,8 @@ class Account:
 
     def set_upload_url(self, url):
         """Another upload folder; the login of the one before is not for
-        it (ephyra/videos/upload_keyring.py)."""
-        if url != self.upload_url:
-            self.upload_url, self.upload_login_addressed = url, True
+        it (docs/uploads.md#the-login-and-its-address)."""
+        upload_channel.set_address(self, url)
 
 
 def config_dir():
