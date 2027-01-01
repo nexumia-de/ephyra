@@ -69,6 +69,8 @@ python.install_sources(
   'ephyra/setup_home.py',
   'ephyra/shelf_page.py',
   'ephyra/skipper.py',
+  'ephyra/start_page.py',
+  'ephyra/stored_login.py',
   'ephyra/stream_health.py',
   'ephyra/subtitle_view.py',
   'ephyra/subtitles.py',

@@ -1,15 +1,16 @@
 """The signed-in account and the route to the server: local address on a
 home network, remote address elsewhere (docs/connection.md). The route
 itself is phosh_toolkit.router.Router."""
+import copy
 import logging
 
 from gi.repository import GObject
-from phosh_toolkit import tasks, tls, upload_channel
+from phosh_toolkit import tasks, upload_channel
 from phosh_toolkit.proxy_login import CookieJar
 from phosh_toolkit.http import NETWORK, HttpError
 from phosh_toolkit.router import CONNECTING, OFFLINE, Router  # noqa: F401
 
-from ephyra import keyring, settings
+from ephyra import keyring, settings, stored_login
 from ephyra.api import Jellyfin
 from ephyra.stream_health import WatchedClient
 
@@ -24,6 +25,8 @@ class Connection(Router):
     __gsignals__ = {
         # The server rejected the token: the UI shows the sign-in page.
         "signed-out": (GObject.SignalFlags.RUN_FIRST, None, ()),
+        # read_login() has its answer.
+        "login-read": (GObject.SignalFlags.RUN_FIRST, None, ()),
     }
 
     def __init__(self, store=None, watch=True):
@@ -35,13 +38,14 @@ class Connection(Router):
         # The last request for a stream failed because the server could
         # not be reached; set in the media proxy's threads.
         self.stream_lost = False
-        if self.account.signed_in:
-            self.jellyfin.token = keyring.lookup(keyring.TOKEN) or ""
-            self.jellyfin.user_id = self.account.user_id
-        self.load_certificate()
         # A reverse proxy's own login (docs/connection.md).
         self.proxy_cookies = CookieJar(keyring.KEYRING)
-        self.jellyfin.http.cookies = self.proxy_cookies.load()
+        # The keyring has not answered read_login() yet, or could not be
+        # asked: nobody is signed in then, but maybe only for now.
+        self.reading_login = self.keyring_failed = False
+        self._token_work = None     # the last _change_token()
+        if self.account.signed_in:
+            self.read_login()
 
     # --- account -----------------------------------------------------
 
@@ -49,29 +53,49 @@ class Connection(Router):
     def signed_in(self):
         return self.account.signed_in and bool(self.jellyfin.token)
 
-    def load_certificate(self, done=None):
-        """Read the saved certificate, whose password is in the keyring.
-        With `done` in a worker, since the keyring's unlock prompt blocks,
-        then done() on the main loop; until then the one before is used.
-        Without it blocks: at the start, when there is no window yet."""
-        file = settings.certificates() if self.account.certificate else None
+    def read_login(self):
+        """Ask the keyring (again) for what it keeps of the account, in a
+        worker, since its unlock prompt blocks; then "login-read"."""
+        if self.reading_login:
+            return
+        self.reading_login, self.keyring_failed = True, False
+        tasks.run(stored_login.read, self._on_login_read,
+                  self.account.certificate, self.proxy_cookies)
 
+    def _on_login_read(self, login, _error):
+        self.reading_login = False
+        if login is None:
+            self.keyring_failed = True
+        else:
+            self.jellyfin.token = login.token
+            self.jellyfin.user_id = self.account.user_id
+            self.jellyfin.http.certificate = login.certificate
+            self.certificate_error = login.certificate_error
+            self.jellyfin.http.cookies = login.cookies
+        self.emit("login-read")
+
+    def load_certificate(self, done):
+        """Read the saved certificate, whose password is in the keyring, in
+        a worker (read_login()), then done() on the main loop; until then
+        the one before is used."""
         def loaded(result, error):
             self.jellyfin.http.certificate, self.certificate_error = \
                 result or (None, str(error))
-            if done is not None:
-                done()
-        if done is None:
-            loaded(_read_certificate(file), None)
-        else:
-            tasks.run(_read_certificate, loaded, file)
+            done()
+        tasks.run(stored_login.read_certificate, loaded, self.account.certificate)
+
+    def _change_token(self, work, done):
+        """Run work(), which stores or clears the token, in a worker after
+        the one before: a Sign Out that still waits for the keyring must
+        not remove the token of the sign-in after it."""
+        self._token_work = tasks.Answer(work, done, after=self._token_work)
 
     def save(self):
         self.store.save(self.account)
 
     def signed_in_as(self, result, info, done):
         """Store the answer of AuthenticateByName, its token in a worker
-        (load_certificate()); then done(error), signed in when it is None."""
+        (read_login()); then done(error), signed in when it is None."""
         other = self.account.server_id not in ("", info["Id"])
 
         def work():
@@ -83,7 +107,7 @@ class Connection(Router):
             if error is None:
                 error = self._sign_in(result, info, other)
             done(error)
-        tasks.run(work, stored)
+        self._change_token(work, stored)
 
     def _sign_in(self, result, info, other):
         """The error that kept the account from being saved, or None."""
@@ -128,9 +152,12 @@ class Connection(Router):
             setattr(self.account, name, value)
 
     def sign_out(self, tell_server=True):
+        """Signed out at once; the keyring forgets the token in a worker."""
         if tell_server and self.jellyfin.token and self.jellyfin.base_url:
-            tasks.run(self.jellyfin.sign_out)
-        keyring.clear(keyring.TOKEN)
+            # A copy: ours has no token by the time the worker asks it.
+            tasks.run(copy.copy(self.jellyfin).sign_out)
+        self._change_token(lambda: keyring.clear(keyring.TOKEN),
+                           lambda *_: None)
         self.jellyfin.token = ""
         self.account.user_id = ""
         self.account.recent_searches = []
@@ -183,18 +210,6 @@ class Connection(Router):
 
     def _stream_answered(self, lost):
         self.stream_lost = lost
-
-
-def _read_certificate(file):
-    """(certificate, error text) of a CertificateFile or None; blocks on
-    the keyring."""
-    if file is None:
-        return None, None
-    try:
-        return file.load(), None
-    except (OSError, tls.CertificateError) as e:
-        log.warning("client certificate: %s", e)
-        return None, str(e)
 
 
 def probe_through(http, url, timeout):

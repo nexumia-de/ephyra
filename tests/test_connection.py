@@ -11,7 +11,7 @@ from phosh_toolkit.http import AUTH, CERTIFICATE_REQUIRED, Client, HttpError
 from phosh_toolkit.proxy import MediaProxy
 from phosh_toolkit.route import LOCAL, REMOTE
 
-from conftest import P12_PASSWORD, run_until
+from conftest import P12_PASSWORD, connected, run_until
 from ephyra import USER_AGENT, connection, keyring, playback, settings
 from ephyra.api import Jellyfin
 from ephyra.demo import PASSWORD, TOKEN
@@ -93,7 +93,7 @@ def _connection(local, remote, networks=(), ssids=None, monkeypatch=None):
     account.server_id = "f" * 32 if local == "bad" else ""
     store.save(account)
     monkeypatch.setattr(router.network, "current_ssids", lambda: ssids)
-    return connection.Connection(store, watch=False)
+    return connected(store)
 
 
 def _resolve(conn):
@@ -140,7 +140,7 @@ def test_sign_in_stores_the_token(demo, monkeypatch):
     run_until(lambda: done)
     assert done[0] is None and conn.signed_in
     assert keyring.lookup(keyring.TOKEN) == TOKEN
-    again = connection.Connection(conn.store, watch=False)
+    again = connected(conn.store)
     assert again.signed_in and again.account.user_name == "Robin"
 
 

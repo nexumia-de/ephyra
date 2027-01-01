@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import P12_PASSWORD, owning_main_context, run_until
+from conftest import P12_PASSWORD, connected, owning_main_context, run_until
 
 if not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
     pytest.skip("needs a display", allow_module_level=True)
@@ -263,7 +263,7 @@ def test_server_rejecting_the_token_shows_setup(app, demo, monkeypatch):
     account.user_id = demo.library["user"]["Id"]
     store.save(account)
     keyring.store(keyring.TOKEN, "revoked")
-    conn = connection.Connection(store, watch=False)
+    conn = connected(store)
     calls = []
     views = conn.jellyfin.views
     monkeypatch.setattr(conn.jellyfin, "views",
@@ -299,7 +299,7 @@ def test_library_sort_and_filters_are_kept_per_library(app, demo, monkeypatch):
     keyring.store(keyring.TOKEN, TOKEN)
 
     def open_movies():
-        conn = connection.Connection(store, watch=False)
+        conn = connected(store)
         window = Window(app, conn)
         window.present()
         main = window.main
@@ -382,7 +382,7 @@ def test_proxy_login_opens_the_login_page(app, demo, monkeypatch):
     account.certificate_hosts = ["auth.example.org"]
     store.save(account)
     keyring.store(keyring.TOKEN, "t")
-    conn = connection.Connection(store, watch=False)
+    conn = connected(store)
     assert conn.jellyfin.http.cookies == {origin(demo.url): "s=1"}
     calls = []
     monkeypatch.setattr(proxy_login, "sign_in",
@@ -440,7 +440,7 @@ def test_playing_video_follows_the_route(app, demo, monkeypatch):
     account.user_id = demo.library["user"]["Id"]
     store.save(account)
     keyring.store(keyring.TOKEN, "demo")
-    conn = connection.Connection(store, watch=False)
+    conn = connected(store)
     window = Window(app, conn)
     calls = []
     monkeypatch.setattr(window.proxy, "reroute", lambda: calls.append(1))
@@ -469,7 +469,7 @@ def test_player_never_leaves_a_transcode_running(app, demo, monkeypatch):
     account.user_id = demo.library["user"]["Id"]
     store.save(account)
     keyring.store(keyring.TOKEN, "demo-token")
-    conn = connection.Connection(store, watch=False)
+    conn = connected(store)
     conn.jellyfin.token = "demo-token"
     conn.jellyfin.user_id = account.user_id
     conn.base_url = conn.jellyfin.base_url = demo.url
@@ -581,7 +581,7 @@ def _episode_window(app, demo, monkeypatch):
     account.user_id = demo.library["user"]["Id"]
     store.save(account)
     keyring.store(keyring.TOKEN, "demo-token")
-    conn = connection.Connection(store, watch=False)
+    conn = connected(store)
     conn.jellyfin.token = "demo-token"
     conn.jellyfin.user_id = account.user_id
     conn.base_url = conn.jellyfin.base_url = demo.url

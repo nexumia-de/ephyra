@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import DEMO, owning_main_context, run_until
+from conftest import DEMO, connected, owning_main_context, run_until
 
 if not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
     pytest.skip("needs a display", allow_module_level=True)
@@ -21,7 +21,7 @@ from phosh_toolkit import router  # noqa: E402
 from phosh_toolkit.http import NETWORK, HttpError  # noqa: E402
 from phosh_toolkit.route import REMOTE  # noqa: E402
 
-from ephyra import connection, keyring, settings  # noqa: E402
+from ephyra import keyring, settings  # noqa: E402
 from ephyra.connection import OFFLINE  # noqa: E402
 from ephyra.demo import DemoServer  # noqa: E402
 from ephyra.offline import demo_seed, manager, outbox  # noqa: E402
@@ -64,7 +64,7 @@ def window_for(app, server, monkeypatch, seed=False):
     keyring.store(keyring.TOKEN, "demo-token")
     if seed:
         demo_seed.seed(manager.downloads_root(account), DEMO, server.library)
-    conn = connection.Connection(store, watch=False)
+    conn = connected(store)
     window = Window(app, conn)
     window.set_default_size(360, 720)
     window.present()
